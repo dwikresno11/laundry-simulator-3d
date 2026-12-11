@@ -20,13 +20,16 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 
 ## Adegan 3D
 
-Metode `bangunRuangan()` di `src/panggung.ts` dihasilkan model Gemini-4-Argon lewat OpenCode Go, lalu divalidasi dengan `tsc`, build, dan uji kanvas di peramban.
+Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. Semua geometri dibuat dari kode, tanpa berkas model.
 
-- Semua geometri dibuat dari kode Three.js, tanpa berkas model.
-- Kamera ortografis isometrik; putar dan perbesar terbatas. Klik mesin membuka panel aksi.
-- Drum berputar saat mesin bekerja, lampu status hijau, kuning, atau merah saat rusak.
-- Tokoh pelanggan muncul di konter mengikuti status pesanan.
-- Bayangan 512 px dan pixel ratio maksimal 1,5 untuk menjaga beban ponsel.
+- **Pelanggan berjalan.** Tiap pesanan punya tokoh sendiri: masuk lewat pintu (yang membuka otomatis), antre di loket sambil membawa tas cucian, duduk di bangku setelah diterima, kembali ke loket saat siap, lalu pulang membawa lipatan baju. Tawaran yang ditolak atau telat pulang dengan tasnya.
+- **Staf bergerak.** Pemilik berjaga di loket. Staf laundry berjalan ke mesin setiap kali pesanan dimulai atau selesai, pemilik berjalan memperbaiki mesin, staf antar keluar pintu saat mengantar.
+- **Keranjang berpindah.** Keranjang cucian melayang melengkung dari tangan pelanggan ke rak antrean, ke samping mesin, lalu ke loket sebagai lipatan berplastik.
+- **Mesin beranimasi.** Mesin cuci bergetar dan bergantian fase cuci dan peras, air dan gelembung di jendela; pengering menyala jingga dan mengeluarkan uap; setrika bergerak maju mundur dengan uap; mesin rusak berasap dan lampunya berkedip. Pintu drum terbuka saat kosong. Mesin baru muncul dengan animasi, naik level memercikkan kilau.
+- **Label dan gelembung.** Di atas mesin ada label nama, level, bilah progres, dan sisa menit. Di atas pelanggan ada harga tawaran, "Ambil!", atau peringatan tenggat merah. Teks melayang muncul untuk Diterima, Selesai, Rusak, dan uang masuk.
+- **Waktu dan cahaya.** Jarum jam dinding mengikuti jam permainan. Pagi hangat, siang terang, sore jingga, lampu dinding menyala menjelang tutup, dan warna langit di jendela ikut berubah.
+- **Kontrol.** Seret untuk memutar, gulir atau cubit untuk zoom, klik kanan atau dua jari untuk menggeser. Klik mesin membuka panel mesin; klik pelanggan atau keranjang membuka panel pesanan (Terima, Tolak, Mulai, Batalkan, Serahkan). Klik ganda mendekatkan kamera. Tombol **Kamera** mengembalikan sudut awal, tombol **Layar penuh** membuat adegan memenuhi layar dengan HUD ringkas (Esc untuk keluar).
+- **Beban.** Bayangan 1024 px, pixel ratio maksimal 1,5, partikel didaur ulang dari kolam maksimal 260.
 
 ## Jam buka dan laporan harian
 
