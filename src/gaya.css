@@ -367,3 +367,22 @@ button.chip { cursor: pointer; }
 .profit-rekapan strong { display: block; font-family: var(--serif); font-size: 1.3rem; margin-top: 2px; }
 .profit-rekapan.uang-masuk { background: #eef4ea; border-color: #bcd0b8; }
 .profit-rekapan.uang-keluar { background: #fbe9e7; border-color: #e2b7b3; }
+
+.tombol-notif { position: relative; }
+.tombol-notif.ada { border-color: var(--salah); color: var(--salah); }
+.lencana-notif {
+  position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--salah); color: #fffdf8;
+  border: 2px solid var(--kertas-2); font: 700 0.68rem var(--sans); line-height: 1;
+}
+.panel-notif { max-height: 72dvh; }
+.jumlah-notif { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--salah); color: #fffdf8; font: 700 0.72rem var(--sans); vertical-align: middle; }
+.baris-notif { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin: 8px 0; border: 1px solid var(--garis); border-radius: 9px; background: var(--kertas); }
+.baris-notif.penting { border-left: 4px solid var(--salah); }
+.baris-notif .baris-teks { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.baris-notif strong { font-size: 0.88rem; }
+.baris-notif .kecil { font-size: 0.78rem; color: var(--tinta-3); }
+.baris-notif .tombol { flex: none; }
+.titik-notif { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--biru); }
+.baris-notif.penting .titik-notif { background: var(--salah); }

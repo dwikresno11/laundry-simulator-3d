@@ -199,7 +199,7 @@ type Tab = 'antrean' | 'mesin' | 'toko' | 'keuangan' | 'laporan';
 const NAMA_MENU: Record<Tab, string> = { antrean: 'Antrean', mesin: 'Mesin', toko: 'Toko', keuangan: 'Keuangan', laporan: 'Laporan' };
 
 /** Ikon garis sederhana untuk menu dan tombol di atas adegan 3D. */
-function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' | 'peta' | 'masuk' }) {
+function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' | 'peta' | 'masuk' | 'lonceng' }) {
   const isi: Record<string, ReactNode> = {
     antrean: (<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 13.5h7M8.5 17h4" /></>),
     mesin: (<><rect x="4" y="3" width="16" height="18" rx="2.5" /><circle cx="12" cy="13" r="4.5" /><path d="M7 6.5h3M15.5 6.5h1" /><path d="M9.5 14c1.2.9 3.8.9 5 0" /></>),
@@ -211,6 +211,7 @@ function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' | 'peta' |
     tutup: (<path d="M6 6l12 12M18 6 6 18" />),
     peta: (<><path d="M3.5 6.5 9 4l6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></>),
     masuk: (<><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9v11h12V9" /><path d="M10 20v-5.5h4V20" /></>),
+    lonceng: (<><path d="M6 16.5h12l-1.4-2.2V10a4.6 4.6 0 0 0-9.2 0v4.3z" /><path d="M10 19a2 2 0 0 0 4 0" /><path d="M12 5.2V3.6" /></>),
   };
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -233,6 +234,7 @@ export default function App() {
   const [volume, setVolume] = useState(suara.volume);
   const simLama = useRef<SimulasiState | null>(null);
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
+  const [notifTerbuka, setNotifTerbuka] = useState(false);
   const [ubahProfil, setUbahProfil] = useState(false);
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
@@ -346,7 +348,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null;
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka;
 
   useEffect(() => {
     if (jeda) return;
@@ -385,6 +387,91 @@ export default function App() {
   const proses = useMemo(() => sim.pesanan.filter((p) => p.status === 'proses'), [sim]);
   const siap = useMemo(() => sim.pesanan.filter((p) => p.status === 'siap'), [sim]);
 
+  type Notifikasi = { id: string; judul: string; ket: string; penting: boolean; label?: string; aksi?: () => void };
+  const notifikasi: Notifikasi[] = [];
+  const keMenu = (id: Tab) => () => { setTab(id); suara.aksi('tab'); };
+
+  for (const m of sim.mesin.filter((x) => x.rusak)) {
+    notifikasi.push({
+      id: `rusak-${m.id}`, penting: true,
+      judul: `${NAMA_MESIN[m.jenis]} #${m.id} rusak`,
+      ket: `Perbaiki ${rupiah(BIAYA_PERBAIKAN * m.level)} lewat menu Mesin.`,
+      label: 'Lihat mesin', aksi: keMenu('mesin'),
+    });
+  }
+  for (const m of sim.mesin.filter((x) => !x.rusak && kondisiMesin(x) < 35)) {
+    notifikasi.push({
+      id: `servis-${m.id}`, penting: false,
+      judul: `${NAMA_MESIN[m.jenis]} #${m.id} perlu servis`,
+      ket: `Kondisi ${kondisiMesin(m)} persen. Servis ${rupiah(biayaServis(m))}.`,
+      label: 'Lihat mesin', aksi: keMenu('mesin'),
+    });
+  }
+  const hampirTelat = sim.pesanan.filter((q) => (q.status === 'proses' || q.status === 'antrian') && q.tenggat - sim.menit <= 15 && q.tenggat >= sim.menit);
+  if (hampirTelat.length > 0) {
+    notifikasi.push({
+      id: 'hampir-telat', penting: true,
+      judul: `${hampirTelat.length} pesanan hampir telat`,
+      ket: 'Tenggat kurang dari 15 menit lagi.',
+      label: 'Lihat antrean', aksi: keMenu('antrean'),
+    });
+  }
+  if (sim.acara && (sim.acara.id === 'padam' || sim.acara.id === 'inspeksi')) {
+    notifikasi.push({
+      id: `acara-${sim.acara.id}`, penting: true,
+      judul: NAMA_ACARA[sim.acara.id],
+      ket: `Berlangsung ${sim.acara.sisa} menit lagi.`,
+      label: 'Lihat keuangan', aksi: keMenu('keuangan'),
+    });
+  }
+  if (sim.deterjen <= BATAS_STOK_DETERJEN && !sim.kasirStok) {
+    notifikasi.push({
+      id: 'deterjen', penting: false,
+      judul: 'Deterjen hampir habis',
+      ket: `Sisa ${sim.deterjen} takaran. Beli 5 takaran ${rupiah(HARGA_DETERJEN)}.`,
+      label: 'Buka toko', aksi: keMenu('toko'),
+    });
+  }
+  if (siap.length > 0) {
+    notifikasi.push({
+      id: 'siap-antar', penting: false,
+      judul: `${siap.length} pesanan siap diantar`,
+      ket: 'Uang masuk saat pesanan diantar.',
+      label: 'Lihat antrean', aksi: keMenu('antrean'),
+    });
+  }
+  if (tawaran.length > 0) {
+    notifikasi.push({
+      id: 'tawaran', penting: false,
+      judul: `${tawaran.length} pelanggan menunggu`,
+      ket: 'Terima sebelum mereka pergi.',
+      label: 'Lihat antrean', aksi: keMenu('antrean'),
+    });
+  }
+  if (sim.utang > 0) {
+    notifikasi.push({
+      id: 'utang', penting: false,
+      judul: `Utang tagihan ${rupiah(sim.utang)}`,
+      ket: 'Dicicil otomatis dari kas.',
+      label: 'Lihat keuangan', aksi: keMenu('keuangan'),
+    });
+  }
+  if (sim.tawaranInvestor.length > 0) {
+    notifikasi.push({
+      id: 'investor', penting: false,
+      judul: `${sim.tawaranInvestor.length} tawaran investor menunggu`,
+      ket: 'Jawab sebelum masa berlakunya habis.',
+      label: 'Lihat keuangan', aksi: keMenu('keuangan'),
+    });
+  }
+  const jumlahNotif = notifikasi.length;
+  const jumlahPenting = notifikasi.filter((n) => n.penting).length;
+  const pentingLama = useRef(jumlahPenting);
+  useEffect(() => {
+    if (jumlahPenting > pentingLama.current) suara.ting();
+    pentingLama.current = jumlahPenting;
+  }, [jumlahPenting]);
+
   const mesinUntuk = (fase: number, kg: number) =>
     sim.mesin.filter(
       (m) => m.jenis === TAHAP[fase] && !m.rusak && m.pesananId === null && m.kapasitas >= kg,
@@ -409,6 +496,15 @@ export default function App() {
             <span className="chip" title="Uang"><Ikon nama="koin" kelas="ikon-chip" />{singkat(sim.uang)}</span>
             <span className="chip" title="Reputasi"><Ikon nama="pelanggan" kelas="ikon-chip" />{Math.round(sim.reputasi)}</span>
           </div>
+          <button
+            className={`tombol-bulat tombol-notif${jumlahNotif > 0 ? ' ada' : ''}`}
+            onClick={() => { suara.aksi('tab'); setNotifTerbuka((v) => !v); }}
+            aria-label={jumlahNotif > 0 ? `Notifikasi, ${jumlahNotif} perlu diperhatikan` : 'Notifikasi'}
+            aria-pressed={notifTerbuka} title="Notifikasi"
+          >
+            <IkonUI nama="lonceng" />
+            {jumlahNotif > 0 && <span className="lencana-notif">{jumlahNotif > 9 ? '9+' : jumlahNotif}</span>}
+          </button>
           <button className="tombol-bulat" onClick={() => bukaJendela('pengaturan')} aria-label="Pengaturan" title="Pengaturan">
             <IkonUI nama="gerigi" />
           </button>
@@ -459,6 +555,27 @@ export default function App() {
           </Info>
         )}
       </div>
+
+      {notifTerbuka && (
+        <section className="panel-mesin panel-notif" aria-label="Notifikasi">
+          <div className="panel-kepala">
+            <h2>Notifikasi {jumlahNotif > 0 && <span className="jumlah-notif">{jumlahNotif}</span>}</h2>
+            <button className="tombol kecil" onClick={() => setNotifTerbuka(false)}>Tutup</button>
+          </div>
+          <p className="ket">Permainan dijeda selama panel ini terbuka.</p>
+          {jumlahNotif === 0 && <p className="ket">Belum ada yang perlu diperhatikan.</p>}
+          {notifikasi.map((n) => (
+            <div className={`baris-notif${n.penting ? ' penting' : ''}`} key={n.id}>
+              <span className="titik-notif" aria-hidden="true" />
+              <div className="baris-teks">
+                <strong>{n.judul}</strong>
+                <span className="kecil">{n.ket}</span>
+              </div>
+              {n.aksi && <button className="tombol kecil" onClick={() => { n.aksi!(); setNotifTerbuka(false); }}>{n.label}</button>}
+            </div>
+          ))}
+        </section>
+      )}
 
       {pesan && <div className="toast" role="status">{pesan}</div>}
 
