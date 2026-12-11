@@ -30,7 +30,7 @@ export interface Pesanan {
 }
 
 export interface SimulasiState {
-  versi: 5;
+  versi: 6;
   benih: number;
   menit: number;
   uang: number;
@@ -45,6 +45,15 @@ export interface SimulasiState {
   jumlahPesanan: number;
   jumlahMesin: number;
   catatan: string[];
+  promosiSisa: number;
+  promosiTingkat: number;
+  masukHari: number;
+  keluarHari: number;
+  promosiHari: number;
+  selesaiHari: number;
+  telatHari: number;
+  laporanTerakhir: LaporanHari | null;
+  riwayatLaporan: LaporanHari[];
   tagihanListrik: number;
   tagihanAir: number;
   tagihanSewa: number;
@@ -61,4 +70,27 @@ export interface SimulasiState {
 export interface HasilAksi {
   state: SimulasiState;
   pesan: string;
+}
+
+export interface LaporanHari {
+  hari: number;
+  pemasukan: number;
+  pengeluaran: number;
+  laba: number;
+  listrik: number;
+  air: number;
+  sewa: number;
+  gaji: number;
+  promosi: number;
+  selesai: number;
+  telat: number;
+  saldo: number;
+}
+
+export interface PaketPromosi {
+  id: string;
+  nama: string;
+  biaya: number;
+  durasi: number;
+  tambah: number;
 }

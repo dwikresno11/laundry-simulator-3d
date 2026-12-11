@@ -120,3 +120,9 @@ h2 { font-family: var(--serif); font-size: 1.05rem; margin: 0 0 8px; }
 .sub-tab { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
 .sub-tab button { min-height: 44px; border: 1px solid var(--garis); border-radius: 9px; background: var(--kertas-2); font-size: 0.78rem; padding: 6px 8px; }
 .sub-tab button.aktif { background: var(--biru); border-color: var(--biru); color: #fffdf8; font-weight: 600; }
+
+.baris-laporan { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--garis); font-size: 0.84rem; }
+.baris-laporan:last-of-type { border-bottom: 0; }
+.laporan-popup .angka-iq { margin: 10px 0; }
+.laporan-popup .angka-iq strong { font-family: var(--serif); font-size: 1.6rem; }
+.laporan-popup .tombol-utama { margin-top: 12px; }

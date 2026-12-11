@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, kapasitasRuangan, level, menitBerikut, totalTagihan, TARIF_SIAGA } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiPromosi, aksiTerima, aksiTutupLaporan, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, hari, kapasitasRuangan, level, menitBerikut, totalTagihan, waktu, TARIF_SIAGA, GAJI_HARIAN, PAKET_PROMOSI } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -73,7 +73,10 @@ if (!setrikaOtomatis) process.exit(1);
 
 // Tagihan listrik, air, sewa, dan gaji harus menumpuk lalu dibayar.
 let tagihan = buatAwal(999);
-for (let i = 0; i < 1440; i += 1) tagihan = menitBerikut(tagihan);
+for (let i = 0; i < 900; i += 1) {
+  if (tagihan.laporanTerakhir) tagihan = aksiTutupLaporan(tagihan).state;
+  else tagihan = menitBerikut(tagihan);
+}
 const tagihanOk = tagihan.biayaDibayar > 0 && tagihan.catatan.some((c) => c.includes('Tagihan harian dibayar'));
 console.log('tagihan harian:', tagihanOk ? 'LULUS' : 'GAGAL', '| dibayar', Math.round(tagihan.biayaDibayar).toLocaleString('id-ID'));
 if (!tagihanOk) process.exit(1);
@@ -168,3 +171,51 @@ const jalan3 = aksiUpgradeRuangan(jalan2);
 const gerbangOk = jalan3.state === jalan2 && jalan3.pesan.includes('Butuh level 2');
 console.log('upgrade kedua tetap dijaga level:', gerbangOk ? 'LULUS' : 'GAGAL', '|', jalan3.pesan);
 if (!gerbangOk) process.exit(1);
+
+// Jam buka 07.00 sampai 21.00 dan laporan keuangan saat tutup.
+console.log('jam buka:', waktu(0), '| jam tutup:', waktu(840));
+let tutup = buatAwal(3131);
+for (let i = 0; i < 840; i += 1) tutup = menitBerikut(tutup);
+const lapor = tutup.laporanTerakhir;
+const tutupOk = !!lapor && lapor.hari === 1 && lapor.sewa > 0 && lapor.gaji === 0
+  && waktu(tutup.menit) === '07:00' && hari(tutup.menit) === 2;
+console.log('popup laporan jam 21.00:', tutupOk ? 'LULUS' : 'GAGAL', '|', lapor ? `laba ${lapor.laba}` : 'tidak ada');
+if (!tutupOk) process.exit(1);
+
+const diam = menitBerikut(tutup);
+console.log('waktu jeda saat popup:', diam === tutup ? 'LULUS' : 'GAGAL');
+if (diam !== tutup) process.exit(1);
+const bukaLagi = aksiTutupLaporan(tutup).state;
+console.log('buka lagi:', bukaLagi.laporanTerakhir === null && menitBerikut(bukaLagi).menit === bukaLagi.menit + 1 ? 'LULUS' : 'GAGAL');
+if (bukaLagi.laporanTerakhir !== null) process.exit(1);
+
+// Gaji staf per hari.
+let gaji = buatAwal(4141);
+gaji = aksiBeliStaf(gaji).state;
+for (let i = 0; i < 840; i += 1) gaji = menitBerikut(gaji);
+const gajiOk = gaji.laporanTerakhir?.gaji === GAJI_HARIAN;
+console.log('gaji staf per hari:', gajiOk ? 'LULUS' : 'GAGAL', '|', gaji.laporanTerakhir?.gaji);
+if (!gajiOk) process.exit(1);
+
+// Promosi menaikkan peluang pelanggan lalu berakhir.
+const promoPaket = PAKET_PROMOSI[0];
+let promo = buatAwal(5151);
+promo = aksiPromosi(promo, promoPaket.id).state;
+const promoAwalOk = promo.promosiSisa === promoPaket.durasi && promo.promosiTingkat === promoPaket.tambah && promo.promosiHari === promoPaket.biaya;
+console.log('promosi aktif:', promoAwalOk ? 'LULUS' : 'GAGAL');
+if (!promoAwalOk) process.exit(1);
+for (let i = 0; i < promoPaket.durasi; i += 1) promo = menitBerikut(promo);
+const promoSelesaiOk = promo.promosiSisa === 0 && promo.promosiTingkat === 0;
+console.log('promosi berakhir:', promoSelesaiOk ? 'LULUS' : 'GAGAL');
+if (!promoSelesaiOk) process.exit(1);
+
+function jumlahTawaran(seed: number, denganPromosi: boolean): number {
+  let x = buatAwal(seed);
+  if (denganPromosi) x = aksiPromosi(x, promoPaket.id).state;
+  for (let i = 0; i < 240; i += 1) x = menitBerikut(x);
+  return x.pesanan.filter((q) => q.status === 'tawaran').length + x.jumlahPesanan;
+}
+const tanpa = jumlahTawaran(6161, false);
+const dengan = jumlahTawaran(6161, true);
+console.log('promosi datangkan pelanggan:', dengan > tanpa ? 'LULUS' : 'GAGAL', '| tanpa', tanpa, 'dengan', dengan);
+if (dengan <= tanpa) process.exit(1);

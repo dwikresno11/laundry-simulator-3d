@@ -8,7 +8,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Terima atau tolak tawaran. Tanpa staf, pesanan dimasukkan manual ke mesin.
 - Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Mengantar tetap manual.
 - Pesanan di antrean bisa dibatalkan, terutama bila tidak ada mesin yang muat beratnya. Reputasi turun 2, tidak dihitung telat.
-- Tiap tahap butuh mesin yang sesuai, mesin bekerja beberapa jam, dan pesanan siap diantar setelah tahap ketiga.
+- Tiap tahap butuh mesin yang sesuai. Lama kerja berbanding lurus dengan berat: cuci 12, kering 9, setrika 6 menit per kg dibagi level mesin, ditambah penalti noda saat mencuci. Estimasi menit tampil di tombol mulai.
 - Mengantar masuk uang dan menaikkan reputasi. Telat membatalkan pesanan dan menurunkan reputasi.
 - Mesin bisa rusak saat dipakai. Perbaiki, naikkan level, atau beli unit baru.
 - Deterjen memangkas waktu mencuci pakaian bernoda, parfum menaikkan pendapatan, staf mengantar otomatis.
@@ -26,6 +26,18 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Tokoh pelanggan muncul di konter mengikuti status pesanan.
 - Bayangan 512 px dan pixel ratio maksimal 1,5 untuk menjaga beban ponsel.
 
+## Jam buka dan laporan harian
+
+- Toko buka 07.00 sampai 21.00, jadi 840 menit permainan per hari. 1 detik nyata = 1 menit.
+- Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan, pengeluaran, laba, rincian listrik, air, sewa, gaji, promosi, pesanan selesai, telat, dan saldo.
+- Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Laporan.
+- Staf direkrut dengan biaya Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagihkan saat tutup, bukan per menit.
+
+## Promosi
+
+Brosur, iklan online, atau diskon pembuka menaikkan peluang pelanggan datang per menit selama durasinya.
+Biaya promosi masuk laporan keuangan hari itu.
+
 ## Ruangan dan level
 
 - Kapasitas mesin = 3 kali level ruangan, jadi jumlah mesin berbanding lurus dengan upgrade ruangan.
@@ -41,7 +53,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 
 ## Biaya operasional
 
-- Listrik dan air mengikuti pemakaian alat. Mesin bekerja kena tarif penuh, mesin menganggur cuma Rp 2 per menit, dan air hanya jalan saat mencuci. Sewa dan gaji tetap berjalan walau tidak ada pesanan.
+- Listrik dan air mengikuti pemakaian alat. Mesin bekerja kena tarif penuh, mesin menganggur cuma Rp 2 per menit, dan air hanya jalan saat mencuci. Sewa 185 per menit berjalan walau tidak ada pesanan, gaji staf ditagih per hari.
 - Tiap 1440 menit permainan tagihan dibayar dari kas. Bila kas kurang, selisihnya jadi utang dan dicicil otomatis saat ada uang.
 - Pembelian deterjen dan perbaikan mesin juga masuk total biaya. Semua rincian ada di tab Laporan.
 
