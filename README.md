@@ -41,7 +41,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 
 ## Biaya operasional
 
-- Listrik dan air menumpuk per menit saat mesin bekerja, sewa tempat dan gaji staf menumpuk terus.
+- Listrik dan air mengikuti pemakaian alat. Mesin bekerja kena tarif penuh, mesin menganggur cuma Rp 2 per menit, dan air hanya jalan saat mencuci. Sewa dan gaji tetap berjalan walau tidak ada pesanan.
 - Tiap 1440 menit permainan tagihan dibayar dari kas. Bila kas kurang, selisihnya jadi utang dan dicicil otomatis saat ada uang.
 - Pembelian deterjen dan perbaikan mesin juga masuk total biaya. Semua rincian ada di tab Laporan.
 

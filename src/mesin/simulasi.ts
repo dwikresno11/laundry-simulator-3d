@@ -20,6 +20,7 @@ export const BIAYA_NAIK_LEVEL = 800000;
 export const SIKLUS_TAGIHAN = 1440;
 export const TARIF_LISTRIK: Record<JenisMesin, number> = { cuci: 18, kering: 35, setrika: 12 };
 export const TARIF_AIR = 20;
+export const TARIF_SIAGA = 2;
 export const SEWA_PER_MENIT = 185;
 export const GAJI_PER_MENIT = 81;
 export const BUNGA_HARIAN = 0.003;
@@ -184,9 +185,13 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
 
 function akumulasiTagihan(s: SimulasiState): void {
   for (const m of s.mesin) {
-    if (m.pesananId === null || m.rusak) continue;
-    s.tagihanListrik += TARIF_LISTRIK[m.jenis];
-    if (m.jenis === 'cuci') s.tagihanAir += TARIF_AIR;
+    if (m.rusak) continue;
+    if (m.pesananId !== null) {
+      s.tagihanListrik += TARIF_LISTRIK[m.jenis];
+      if (m.jenis === 'cuci') s.tagihanAir += TARIF_AIR;
+    } else {
+      s.tagihanListrik += TARIF_SIAGA;
+    }
   }
   s.tagihanSewa += SEWA_PER_MENIT;
   if (s.staf > 0) s.tagihanGaji += GAJI_PER_MENIT;

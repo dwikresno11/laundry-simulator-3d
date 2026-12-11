@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, kapasitasRuangan, level, menitBerikut, totalTagihan } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, kapasitasRuangan, level, menitBerikut, totalTagihan, TARIF_SIAGA } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -133,3 +133,21 @@ const r3 = aksiBeliMesin(r2, 'cuci').state;
 const beliOk = r3.mesin.length === 4;
 console.log('beli mesin setelah upgrade:', beliOk ? 'LULUS' : 'GAGAL');
 if (!beliOk) process.exit(1);
+
+// Listrik dan air mengikuti pemakaian alat.
+let menganggur = buatAwal(8080);
+for (let i = 0; i < 60; i += 1) menganggur = menitBerikut(menganggur);
+const siagaOk = menganggur.tagihanAir === 0 && Math.abs(menganggur.tagihanListrik - 3 * TARIF_SIAGA * 60) < 1;
+console.log('60 menit tanpa alat jalan:', siagaOk ? 'LULUS' : 'GAGAL', '| listrik', menganggur.tagihanListrik, '| air', menganggur.tagihanAir);
+if (!siagaOk) process.exit(1);
+
+let bekerja = buatAwal(8081);
+const t = bekerja.pesanan.find((p) => p.status === 'tawaran')!;
+t.kg = 8;
+bekerja = aksiTerima(bekerja, t.id).state;
+const mesinCuci = bekerja.mesin.find((m) => m.jenis === 'cuci')!;
+bekerja = aksiMulai(bekerja, t.id, mesinCuci.id).state;
+for (let i = 0; i < 60; i += 1) bekerja = menitBerikut(bekerja);
+const pakaiOk = bekerja.tagihanListrik > menganggur.tagihanListrik && bekerja.tagihanAir > 0;
+console.log('60 menit mesin cuci jalan:', pakaiOk ? 'LULUS' : 'GAGAL', '| listrik', bekerja.tagihanListrik, '| air', bekerja.tagihanAir);
+if (!pakaiOk) process.exit(1);

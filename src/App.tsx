@@ -159,7 +159,7 @@ export default function App() {
             <strong className="judul">{sim.profil.laundry} · Lv {level(sim)} · Ruang {sim.ruangan}</strong>
           </div>
         </div>
-        <p className="kecil catatan-waktu">Waktu berjalan. 1 detik = 1 menit. Tagihan berjalan {singkat(totalTagihan(sim))}{sim.utang > 0 ? ` · Utang ${singkat(sim.utang)}` : ''}.</p>
+        <p className="kecil catatan-waktu">Waktu berjalan. 1 detik = 1 menit. Listrik + air {singkat(sim.tagihanListrik + sim.tagihanAir)}{sim.utang > 0 ? ` · Utang ${singkat(sim.utang)}` : ''}.</p>
         <div className="bar xp"><span style={{ width: `${xp(sim) * 20}%` }} /></div>
         <div className="statistik">
           <div><Ikon nama="koin" kelas="ikon-stat" /><span className="label">Uang</span><strong>{singkat(sim.uang)}</strong></div>
@@ -431,7 +431,11 @@ export default function App() {
                 <div><span className="label">Pinjaman bank</span><strong>{rupiah(sim.pinjaman)}</strong></div>
                 <div><span className="label">Tagihan berjalan</span><strong>{rupiah(totalTagihan(sim))}</strong></div>
               </div>
-              <p className="kecil">Tagihan listrik, air, sewa, dan gaji dibayar tiap 1440 menit permainan atau satu hari kerja penuh.</p>
+              <p className="kecil">
+                Listrik hanya besar saat mesin bekerja: cuci 18, pengering 35, setrika 12 per menit, mesin menganggur 2 per menit.
+                Air 20 per menit hanya saat mencuci. Sewa 185 dan gaji 81 per menit tetap berjalan.
+                Semua dibayar tiap 1440 menit permainan.
+              </p>
             </section>
             <section className="kartu">
               <h2>Profil</h2>
