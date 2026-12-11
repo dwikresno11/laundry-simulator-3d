@@ -98,7 +98,7 @@ if (berat) {
 console.log('tagihan berjalan akhir:', Number.isFinite(totalTagihan(tagihan)) ? 'LULUS' : 'GAGAL');
 
 // Bank, profil, level, dan reset.
-const bank0 = buatAwal(555);
+const bank0 = { ...buatAwal(555), selesai: 24, reputasi: 80 };
 const bank1 = aksiPinjam(bank0, 5000000).state;
 const bank2 = aksiBayarPinjaman(bank1, 1000000).state;
 const bankOk = bank1.pinjaman === 5000000 && bank1.uang === bank0.uang + 5000000
@@ -107,7 +107,7 @@ console.log('pinjam dan cicil bank:', bankOk ? 'LULUS' : 'GAGAL');
 if (!bankOk) process.exit(1);
 
 const profil = aksiUbahProfil(bank2, 'Dwi', 'Laundry Cecil').state;
-const profilOk = profil.profil.nama === 'Dwi' && profil.profil.laundry === 'Laundry Cecil' && level(profil) === 1;
+const profilOk = profil.profil.nama === 'Dwi' && profil.profil.laundry === 'Laundry Cecil' && level(profil) === 3;
 console.log('edit profil dan level:', profilOk ? 'LULUS' : 'GAGAL');
 if (!profilOk) process.exit(1);
 
@@ -125,7 +125,7 @@ console.log('ruangan penuh menolak mesin:', penuhOk ? 'LULUS' : 'GAGAL');
 if (!penuhOk) process.exit(1);
 
 let r1 = structuredClone(r0);
-r1.selesai = 5;
+r1.selesai = 8;
 r1.uang = 20000000;
 const r2 = aksiUpgradeRuangan(r1).state;
 const naikOk = r2.ruangan === 2 && kapasitasRuangan(r2) === 6 && level(r2) === 2;
@@ -552,7 +552,7 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   let s = F.buatAwal(1616);
   s.uang = 60_000_000;
   const terkunci = !F.aksiBeliCabang(s, 'kampus').state.cabang[1];
-  s.selesai = 20;
+  s.selesai = 48;
   const idPusat = s.mesin.map((m) => m.id);
   s = F.aksiRekrut(s, 'laundry').state;
   s = F.aksiRekrut(s, 'kasir').state;
@@ -578,7 +578,7 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   const dalamKota = F.LOKASI.every((l) => Math.abs(l.blok[0]) <= 2 && Math.abs(l.blok[1]) <= 2 && l.petak >= 0 && l.petak <= 3);
   let s = F.buatAwal(1919);
   s.uang = 200_000_000;
-  s.selesai = 200;
+  s.selesai = 528;
   const kosong = F.cabangDi(s, 'kantor') === -1 && F.cabangDi(s, 'pusat') === 0;
   for (const l of F.LOKASI) if (l.id !== 'pusat') s = F.aksiBeliCabang(s, l.id).state;
   const semua = s.cabang.length === F.LOKASI.length && F.cabangDi(s, 'taman') === s.cabangAktif;
@@ -634,4 +634,75 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   for (let i = 0; i < 60; i += 1) s = F.menitBerikut(s);
   const aman = s.telat === telat && s.reputasi >= rep - 0.001 && s.pesanan.find((x) => x.id === 801)!.status === 'antrian';
   cek('lanjut besok tanpa denda', besok && aman && l.lanjutBesok === 1, { besok, aman, lanjut: l.lanjutBesok, sisa: p.tenggat - s.menit });
+}
+
+// Level progresif, bonus naik level, pencapaian bisa diklaim, target mengikuti level.
+{
+  let s = F.buatAwal(3131);
+  const pelan = F.level(s) === 1;
+  s.selesai = 7;
+  const belum = F.level(s) === 1;
+  s.selesai = 8;
+  const naik = F.level(s) === 2;
+  const bonusMembesar = F.bonusLevel(3) > F.bonusLevel(2) && F.bonusLevel(4) > F.bonusLevel(3);
+  cek('level pelan dan bonus membesar', pelan && belum && naik && bonusMembesar,
+    { pelan, belum, naik, bonus2: F.bonusLevel(2), bonus3: F.bonusLevel(3) });
+
+  let t = F.buatAwal(3132);
+  t.selesai = 7;
+  t.levelBonus = 1;
+  const q = t.pesanan[0];
+  q.status = 'siap'; q.fase = 3; q.tenggat = t.menit + 60;
+  const uang0 = t.uang;
+  const t2 = F.aksiAntar(t, q.id).state;
+  const bonusOk = t2.levelBonus === 2 && t2.masukHari >= F.bonusLevel(2) && t2.uang > uang0;
+  cek('bonus level dibayar sekali', bonusOk, { levelBonus: t2.levelBonus, masukHari: t2.masukHari });
+
+  const klaim = F.aksiKlaimLencana(t2, 'pertama');
+  const klaimOk = klaim.state.uang === t2.uang + 150000 && klaim.state.lencanaDiambil.includes('pertama');
+  const dobel = F.aksiKlaimLencana(klaim.state, 'pertama');
+  const dobelOk = dobel.state === klaim.state;
+  cek('pencapaian diklaim sekali', klaimOk && dobelOk, { klaimOk, dobelOk, siap: F.lencanaSiap(klaim.state) });
+
+  let naikTarget = 0; let sama = 0;
+  for (let i = 0; i < 200; i += 1) {
+    const a = F.buatAwal(5000 + i); a.target = null;
+    const b = F.buatAwal(5000 + i); b.target = null; b.selesai = 528;
+    const x = F.normalisasi(a).target!; const y = F.normalisasi(b).target!;
+    if (x.jenis === 'pemasukan' && y.jenis === 'pemasukan') { if (y.angka > x.angka) naikTarget += 1; else if (y.angka === x.angka) sama += 1; }
+  }
+  cek('target pendapatan naik mengikuti level', naikTarget > 0 && sama === 0, { naikTarget, sama });
+}
+
+// Bank: plafon, bunga sederhana, angsuran pokok, dan larangan pinjam saat berutang.
+{
+  const a = F.buatAwal(4141);
+  const b = { ...F.buatAwal(4141), selesai: 528, reputasi: 90 };
+  const plafonOk = F.plafonBank(b) > F.plafonBank(a) && F.aksiPinjam(a, 5000000).state === a;
+  const ditolakUtang = F.aksiPinjam({ ...b, utang: 100000 }, 2000000).state.uang === b.uang;
+  let s = F.aksiPinjam(a, 2000000).state;
+  const bungaSebelum = s.bungaDibayar;
+  const pokok0 = s.pinjaman;
+  for (let i = 0; i < 900 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const angsuran = F.angsuranHarian({ ...s, pinjaman: pokok0 });
+  const bankOk = s.pinjaman < pokok0 && s.bungaDibayar > bungaSebelum && s.pinjaman <= pokok0;
+  cek('bank realistis', plafonOk && ditolakUtang && bankOk,
+    { plafonA: F.plafonBank(a), plafonB: F.plafonBank(b), sisa: s.pinjaman, bunga: s.bungaDibayar, angsuran });
+}
+
+// Investor: bagian dibatasi dua kali modal dan keluar setelah tiga hari rugi.
+{
+  let s = F.buatAwal(4242);
+  s.investor = [{ id: 1, nama: 'Pak Uji', modal: 1000000, persen: 50, hari: 10, sisaHari: 10, dibayar: 2000000, rugiBeruntun: 0, berlaku: 99999 }];
+  s.masukHari = 5000000;
+  for (let i = 0; i < 900 && !s.laporanTerakhir; i += 1) { s.masukHari = 5000000; s = F.menitBerikut(s); }
+  const cap = (s.laporanTerakhir?.bagiHasil ?? 0) === 0;
+  let u = F.buatAwal(4343);
+  u.investor = [{ id: 2, nama: 'Bu Uji', modal: 1000000, persen: 20, hari: 10, sisaHari: 10, dibayar: 0, rugiBeruntun: 0, berlaku: 99999 }];
+  for (let i = 0; i < 3; i += 1) {
+    for (let j = 0; j < 900 && !u.laporanTerakhir; j += 1) u = F.menitBerikut(u);
+    u = F.aksiTutupLaporan(u).state;
+  }
+  const keluar = u.investor.length === 0;
+  cek('investor realistis', cap && keluar, { cap, keluar, bagi: s.laporanTerakhir?.bagiHasil });
 }

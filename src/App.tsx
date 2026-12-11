@@ -88,6 +88,13 @@ import {
   durasiTeks,
   MAKS_RUANGAN,
   LENCANA,
+  aksiKlaimLencana,
+  bonusLevel,
+  progresLevel,
+  plafonBank,
+  angsuranHarian,
+  lencanaSiap,
+  BUNGA_HARIAN,
   GAJI_HARIAN,
   JAM_BUKA,
   JAM_TUTUP,
@@ -313,7 +320,11 @@ export default function App() {
       padam: sim.acara?.id === 'padam',
     });
     if (!lama || sim.menit < lama.menit) return;
-    if (level(sim) > level(lama)) suara.naikLevel();
+    if (level(sim) > level(lama)) {
+      suara.naikLevel();
+      setPesan(`Naik level ${level(sim)}. Bonus ${rupiah(bonusLevel(level(sim)))} masuk kas.`);
+      window.setTimeout(() => setPesan(null), 6000);
+    }
     if (sim.telat > lama.telat) suara.telat();
     if (sim.bintangJumlah > lama.bintangJumlah && sim.ulasan[0]) suara.ulasan(sim.ulasan[0].bintang);
     const padamLama = lama.acara?.id === 'padam';
@@ -464,6 +475,14 @@ export default function App() {
       label: 'Lihat keuangan', aksi: keMenu('keuangan'),
     });
   }
+  if (lencanaSiap(sim) > 0) {
+    notifikasi.push({
+      id: 'pencapaian', penting: false,
+      judul: `${lencanaSiap(sim)} pencapaian siap diklaim`,
+      ket: 'Klik pencapaian di menu Profil untuk mengambil bonus uang.',
+      label: 'Buka profil', aksi: () => bukaJendela('profil'),
+    });
+  }
   const jumlahNotif = notifikasi.length;
   const jumlahPenting = notifikasi.filter((n) => n.penting).length;
   const pentingLama = useRef(jumlahPenting);
@@ -490,7 +509,7 @@ export default function App() {
           <div className="hud-nama">
             <strong>{sim.profil.laundry}</strong>
             <span>{infoLokasi(sim.lokasi).nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
-            <div className="bar xp"><span style={{ width: `${xp(sim) * 20}%` }} /></div>
+            <div className="bar xp"><span style={{ width: `${xp(sim) * 100}%` }} /></div>
           </div>
           <div className="hud-angka">
             <span className="chip" title="Uang"><Ikon nama="koin" kelas="ikon-chip" />{singkat(sim.uang)}</span>
@@ -989,7 +1008,7 @@ export default function App() {
               )}
             </section>
             <section className="kartu">
-              <Judul info={`Investor menyetor modal tanpa bunga. Sebagai gantinya mereka mendapat persentase laba harian selama kontrak. Hari rugi, mereka tidak dapat apa-apa. Maksimal ${MAKS_INVESTOR} investor dan total ${MAKS_PERSEN_INVESTOR}% laba. Tawaran datang sesekali tiap pagi mulai level ${LEVEL_INVESTOR}.`}>Investor</Judul>
+              <Judul info={`Investor menyetor modal tanpa bunga, lalu mendapat bagian laba harian selama kontrak. Hari rugi mereka tidak dapat apa-apa, tiga hari rugi beruntun mereka menarik diri. Bagian dibatasi dua kali modal. Tawaran hanya datang mulai level ${LEVEL_INVESTOR}, reputasi 60, tanpa utang, dan pinjaman tidak lebih dari separuh plafon. Maksimal ${MAKS_INVESTOR} investor dan total ${MAKS_PERSEN_INVESTOR}% laba.`}>Investor</Judul>
               {sim.tawaranInvestor.length === 0 && sim.investor.length === 0 && (
                 <p className="ket">{level(sim) < LEVEL_INVESTOR ? `Investor mulai tertarik di level ${LEVEL_INVESTOR}.` : 'Belum ada tawaran. Tawaran datang sesekali tiap pagi.'}</p>
               )}
@@ -1016,18 +1035,19 @@ export default function App() {
               ))}
             </section>
             <section className="kartu">
-              <Judul info="Bunga 0,3% per hari ditambahkan saat tagihan dibayar. Pinjaman maksimal Rp 20 juta. Tagihan yang tidak terbayar jadi utang dan dicicil otomatis.">Bank</Judul>
-              <p className="kecil">Pinjaman {rupiah(sim.pinjaman)}</p>
+              <Judul info={`Bunga ${(BUNGA_HARIAN * 100).toFixed(2).replace('.', ',')}% per hari dari sisa pokok, sekitar ${(BUNGA_HARIAN * 365 * 100).toFixed(1).replace('.', ',')}% per tahun. Cicilan pokok dan bunga ditagih saat tutup hari. Plafon naik mengikuti level, reputasi, dan jumlah cabang. Tidak bisa pinjam saat ada utang tagihan.`}>Bank</Judul>
+              <p className="kecil">Pinjaman {rupiah(sim.pinjaman)} · plafon {rupiah(plafonBank(sim))} · angsuran {rupiah(angsuranHarian(sim))} per hari · bunga berjalan {rupiah(Math.round(sim.pinjaman * BUNGA_HARIAN))} per hari</p>
               <div className="pilih-mesin">
                 {PAKET_PINJAMAN.map((n) => (
-                  <button className="tombol kecil" key={`pinjam-${n}`} onClick={() => beri('beli', aksiPinjam(sim, n))}>Pinjam {singkat(n)}</button>
+                  <button className="tombol kecil" key={`pinjam-${n}`} disabled={sim.pinjaman + n > plafonBank(sim) || sim.utang > 0 || sim.reputasi < 30} onClick={() => beri('beli', aksiPinjam(sim, n))}>Pinjam {singkat(n)}</button>
                 ))}
                 {PAKET_BAYAR.map((n) => (
                   <button className="tombol kecil" key={`bayar-${n}`} onClick={() => beri('klik', aksiBayarPinjaman(sim, n))}>Bayar {singkat(n)}</button>
                 ))}
                 <button className="tombol kecil" onClick={() => beri('klik', aksiBayarPinjaman(sim, 0))}>Lunasi semua</button>
               </div>
-              {(sim.bungaDibayar > 0 || sim.utang > 0) && <p className="kecil">Bunga {rupiah(sim.bungaDibayar)} · utang {rupiah(sim.utang)}</p>}
+              {(sim.bungaDibayar > 0 || sim.utang > 0) && <p className="kecil">Bunga dibayar {rupiah(sim.bungaDibayar)} · utang {rupiah(sim.utang)}</p>}
+              {sim.utang > 0 && <p className="kecil">Ada utang tagihan, pinjaman baru ditolak sampai lunas.</p>}
             </section>
             <section className="kartu">
               <Judul info="Listrik per menit: cuci 18, pengering 35, setrika 12, menganggur 2. Air 20 per menit saat mencuci. Sewa 185 dan gaji tetap berjalan. Semua dibayar tiap 1440 menit permainan.">Biaya operasional</Judul>
@@ -1334,8 +1354,9 @@ export default function App() {
               <div>
                 <strong className="judul">{sim.profil.nama}</strong>
                 <span className="kecil">{sim.profil.laundry}</span>
-                <span className="kecil">Level {level(sim)} · {xp(sim)}/5 pesanan ke level berikutnya</span>
-                <div className="bar xp"><span style={{ width: `${xp(sim) * 20}%` }} /></div>
+                <span className="kecil">Level {level(sim)} · {progresLevel(sim).sudah}/{progresLevel(sim).butuh} pesanan ke level berikutnya</span>
+                <span className="kecil">Bonus level {level(sim) + 1}: {rupiah(bonusLevel(level(sim) + 1))}</span>
+                <div className="bar xp"><span style={{ width: `${xp(sim) * 100}%` }} /></div>
               </div>
             </div>
             {ubahProfil ? (
@@ -1360,11 +1381,26 @@ export default function App() {
               <div><span className="label">Ulasan</span><strong>{rataBintang(sim) === null ? '-' : rataBintang(sim)!.toFixed(1).replace('.', ',')}</strong></div>
               <div><span className="label">Pelanggan tetap</span><strong>{sim.langganan.length}</strong></div>
             </div>
-            <h3 className="sub-judul">Pencapaian {LENCANA.filter((l) => l.cek(sim)).length}/{LENCANA.length}</h3>
+            <h3 className="sub-judul">Pencapaian {sim.lencanaDiambil.length}/{LENCANA.length} diklaim</h3>
+            <p className="kecil">Tercapai lalu diklik untuk mengambil bonus uang. Siap diklaim: {lencanaSiap(sim)}.</p>
             <div className="lencana">
-              {LENCANA.map((l) => (
-                <span key={l.id} className={l.cek(sim) ? 'lencana-aktif' : ''}>{l.nama}</span>
-              ))}
+              {LENCANA.map((l) => {
+                const tercapai = l.cek(sim);
+                const diambil = sim.lencanaDiambil.includes(l.id);
+                return (
+                  <div className={`lencana-item${tercapai ? ' tercapai' : ''}${diambil ? ' diambil' : ''}`} key={l.id}>
+                    <span>{l.nama}</span>
+                    <span className="kecil">{rupiah(l.hadiah)}</span>
+                    {diambil ? (
+                      <span className="kecil">Sudah diklaim</span>
+                    ) : tercapai ? (
+                      <button className="tombol-utama kecil" onClick={() => beri('hadiah', aksiKlaimLencana(sim, l.id))}>Klaim bonus</button>
+                    ) : (
+                      <span className="kecil">Belum tercapai</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         </>

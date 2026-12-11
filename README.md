@@ -67,9 +67,10 @@ Biaya promosi masuk laporan keuangan hari itu.
 - **Energi dan skill staf.** Energi tiap staf turun saat bekerja dan pulih tiap pagi. Di bawah 25, staf duduk istirahat dan staf laundry 30 persen lebih lambat. Kopi untuk tim (Rp 25 ribu per staf) menambah energi 35. Skill naik dari pengalaman sampai level 5, tiap level mempercepat kerja 5 persen.
 - **Dekorasi ruang tunggu.** Tanaman hias (+5), kursi empuk (+10), TV (+15), dan AC (+20, listrik +8 per menit). Kenyamanan membuat pelanggan yang menunggu lebih sabar sampai 40 menit dan memberi bintang lebih baik. Dekorasi tampil di adegan 3D.
 - **Perawatan mesin.** Mesin aus pelan saat bekerja (kondisi 0 persen setelah sekitar 1500 menit kerja). Makin aus, makin sering rusak. Biaya servis sebanding dengan keausan: Rp 150 ribu × level × persen aus, minimal Rp 5 ribu. Perbaikan hanya memulihkan separuh keausan.
-- **Target harian.** Tiap pagi muncul satu target: jumlah pesanan selesai, tanpa telat, rata-rata ulasan, atau pemasukan minimal. Target tercapai memberi hadiah Rp 300 sampai 500 ribu dan reputasi +2, tercatat di laporan harian.
+- **Target harian.** Tiap pagi muncul satu target: jumlah pesanan selesai, tanpa telat, rata-rata ulasan, atau pemasukan minimal. Semua angka target dan hadiah naik 40 persen per level, jadi target pendapatan makin besar seiring level. Target tercapai memberi hadiah dan reputasi +2, tercatat di laporan harian.
 - **Musik dan efek suara.** Musik latar santai bergaya bossa yang disusun langsung oleh Web Audio: lebih riang di siang hari, pelan saat malam, teredam saat hujan, dan berhenti saat listrik padam. Efek suara: bel pintu, mesin mulai (air, angin pengering, uap setrika), ting selesai, koin, kasir "kring", rusak, perbaikan, kopi, ulasan, naik level, target tercapai, pesanan telat, ketukan inspektur, guntur, listrik padam dan menyala. Semua tanpa berkas audio.
 - **Pemilik santai.** Bila staf laundry, antar, dan kasir sudah lengkap, pemilik berkeliling toko sambil main HP, dan tetap datang bila ada mesin yang perlu diperbaiki.
+- **Notifikasi.** Ikon lonceng di HUD berlencana merah berisi jumlah hal yang perlu diperhatikan: mesin rusak, mesin perlu servis, pesanan hampir telat, listrik padam atau inspeksi, deterjen habis tanpa kasir, pesanan siap diantar, pelanggan menunggu, utang, tawaran investor, dan pencapaian siap diklaim. Klik membuka panel berisi rincian dan tombol ke menu terkait. Permainan dijeda saat panel terbuka.
 - **Profil dan Pengaturan.** Tombol avatar di kiri atas membuka profil (level, statistik, pencapaian, ubah nama). Tombol roda gigi membuka pengaturan (musik, efek suara, volume, kamera, layar penuh, reset). Permainan dijeda selama menu terbuka. Penjelasan aturan disembunyikan di ikon i agar layar tidak penuh tulisan.
 
 ## Cabang
@@ -81,13 +82,13 @@ Biaya promosi masuk laporan keuangan hari itu.
 ## Keuangan
 
 - Tab Keuangan berisi kas, laba hari ini, grafik laba 7 hari, investor, bank, biaya operasional, dan laporan harian.
-- **Investor bagi hasil.** Mulai level 3, investor sesekali datang tiap pagi menawarkan modal tanpa bunga dengan imbalan persentase laba harian selama 10 sampai 30 hari. Hari rugi, investor tidak mendapat apa pun. Maksimal 3 investor dan total 50 persen laba. Tawaran berlaku dua hari. Modal investor tidak dihitung sebagai pendapatan.
+- **Investor bagi hasil.** Mulai level 3, reputasi minimal 60, tanpa utang, dan pinjaman tidak lebih separuh plafon bank, investor sesekali datang tiap pagi. Modal dibatasi 3 juta kali level dan persentase laba mengikuti porsi modal terhadap kas, maksimal 25 persen. Bagian investor dibatasi dua kali modal, hari rugi tidak mendapat apa pun, dan tiga hari rugi beruntun membuat mereka menarik diri. Maksimal 3 investor dan total 50 persen laba. Tawaran berlaku dua hari. Modal investor tidak dihitung sebagai pendapatan.
 
 ## Fitur umum game
 
-- Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Bunga 0,3 persen per hari ditambahkan ke pinjaman saat tagihan harian dibayar. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.
+- Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Plafon kredit naik mengikuti level, reputasi, dan jumlah cabang (mulai Rp 2 juta). Reputasi minimal 30 dan utang tagihan harus lunas. Bunga sederhana 0,05 persen per hari dari sisa pokok, sekitar 18,3 persen per tahun, ditagih saat tutup hari dan tidak menambah pokok. Cicilan pokok otomatis sekitar 60 hari, minimal Rp 100 ribu per hari; bila kas kurang, pokok tidak berkurang dan bunga tetap berjalan. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.
 - Profil bisa diedit: nama pemilik dan nama laundry, tampil di kepala halaman.
-- Level naik tiap 5 pesanan selesai, ada bilah XP dan enam pencapaian di tab Laporan.
+- Level naik progresif: 8 pesanan untuk level 2, 24 untuk level 3, 48 untuk level 4, 80 untuk level 5, dan seterusnya. Tiap kenaikan memberi bonus kas 250 ribu kali kuadrat level (level 2 dapat Rp 1 juta, level 3 Rp 2,25 juta), dibayar sekali. Bilah XP ada di profil. Empat belas pencapaian di menu Profil bisa diklik saat tercapai untuk mengambil bonus uang, dari Rp 150 ribu sampai Rp 5 juta.
 - Reset game dengan konfirmasi, mengembalikan uang, mesin, profil, dan pencapaian ke awal.
 
 ## Biaya operasional

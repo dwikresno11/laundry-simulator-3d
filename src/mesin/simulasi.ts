@@ -36,7 +36,8 @@ export function durasiTeks(menit: number): string {
 }
 export const SEWA_PER_MENIT = 185;
 export const GAJI_HARIAN = 350000;
-export const BUNGA_HARIAN = 0.003;
+export const BUNGA_HARIAN = 0.0005;
+export const BATAS_BAGI_HASIL = 2;
 export const MAKS_PINJAMAN = 20000000;
 export const PAKET_PINJAMAN = [2000000, 5000000, 10000000];
 export const PAKET_BAYAR = [500000, 1000000];
@@ -163,29 +164,65 @@ export function biayaUpgradeRuangan(s: SimulasiState): number {
   return BIAYA_UPGRADE_RUANGAN * s.ruangan;
 }
 
+export const BONUS_LEVEL_DASAR = 250000;
+
+/** Jumlah pesanan selesai untuk mencapai level l: 0, 8, 24, 48, 80, 120. */
+export function ambangLevel(l: number): number {
+  return 4 * (l - 1) * l;
+}
+
+/** Bonus kas saat naik level, membesar kuadratik: level 2 dapat 1 juta, level 3 2,25 juta. */
+export function bonusLevel(l: number): number {
+  return BONUS_LEVEL_DASAR * l * l;
+}
+
 export function level(s: SimulasiState): number {
-  return 1 + Math.floor(s.selesai / 5);
+  let l = 1;
+  while (s.selesai >= ambangLevel(l + 1)) l += 1;
+  return l;
 }
 
+/** Progres ke level berikutnya, 0 sampai 1. */
 export function xp(s: SimulasiState): number {
-  return s.selesai % 5;
+  const a = ambangLevel(level(s));
+  const b = ambangLevel(level(s) + 1);
+  return (s.selesai - a) / (b - a);
 }
 
-export const LENCANA: Array<{ id: string; nama: string; cek: (s: SimulasiState) => boolean }> = [
-  { id: 'pertama', nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
-  { id: 'sepuluh', nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
-  { id: 'reputasi', nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
-  { id: 'staf', nama: 'Punya staf laundry', cek: (s) => s.stafLaundry > 0 },
-  { id: 'kurir', nama: 'Punya staf antar', cek: (s) => s.stafAntar > 0 },
-  { id: 'kasir', nama: 'Punya staf kasir', cek: (s) => (s.stafKasir ?? 0) > 0 },
-  { id: 'mesin', nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
-  { id: 'bintang', nama: 'Rata-rata 4,5 bintang', cek: (s) => s.bintangJumlah >= 10 && s.bintangTotal / s.bintangJumlah >= 4.5 },
-  { id: 'member', nama: 'Punya member', cek: (s) => s.langganan.some((p) => p.memberKg > 0) },
-  { id: 'nyaman', nama: 'Ruang tunggu nyaman', cek: (s) => s.dekorasi.length >= 2 },
-  { id: 'bebas-utang', nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
-  { id: 'cabang', nama: 'Buka cabang', cek: (s) => (s.cabang?.length ?? 1) >= 2 },
-  { id: 'jaringan', nama: '4 cabang', cek: (s) => (s.cabang?.length ?? 1) >= 4 },
-  { id: 'raja', nama: 'Raja laundry kota', cek: (s) => (s.cabang?.length ?? 1) >= LOKASI.length },
+export function progresLevel(s: SimulasiState): { sudah: number; butuh: number } {
+  const a = ambangLevel(level(s));
+  const b = ambangLevel(level(s) + 1);
+  return { sudah: s.selesai - a, butuh: b - a };
+}
+
+/** Bonus kenaikan level dibayar sekali per level, termasuk bila beberapa level naik sekaligus. */
+function cekNaikLevel(s: SimulasiState): void {
+  const l = level(s);
+  while ((s.levelBonus ?? 1) < l) {
+    const baru = (s.levelBonus ?? 1) + 1;
+    s.levelBonus = baru;
+    const hadiah = bonusLevel(baru);
+    s.uang += hadiah;
+    catatMasuk(s, hadiah);
+    catat(s, `Naik level ${baru}. Bonus Rp ${hadiah.toLocaleString('id-ID')} masuk kas.`);
+  }
+}
+
+export const LENCANA: Array<{ id: string; nama: string; hadiah: number; cek: (s: SimulasiState) => boolean }> = [
+  { id: 'pertama', hadiah: 150000, nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
+  { id: 'sepuluh', hadiah: 500000, nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
+  { id: 'reputasi', hadiah: 750000, nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
+  { id: 'staf', hadiah: 300000, nama: 'Punya staf laundry', cek: (s) => s.stafLaundry > 0 },
+  { id: 'kurir', hadiah: 300000, nama: 'Punya staf antar', cek: (s) => s.stafAntar > 0 },
+  { id: 'kasir', hadiah: 400000, nama: 'Punya staf kasir', cek: (s) => (s.stafKasir ?? 0) > 0 },
+  { id: 'mesin', hadiah: 600000, nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
+  { id: 'bintang', hadiah: 900000, nama: 'Rata-rata 4,5 bintang', cek: (s) => s.bintangJumlah >= 10 && s.bintangTotal / s.bintangJumlah >= 4.5 },
+  { id: 'member', hadiah: 800000, nama: 'Punya member', cek: (s) => s.langganan.some((p) => p.memberKg > 0) },
+  { id: 'nyaman', hadiah: 500000, nama: 'Ruang tunggu nyaman', cek: (s) => s.dekorasi.length >= 2 },
+  { id: 'bebas-utang', hadiah: 700000, nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
+  { id: 'cabang', hadiah: 1500000, nama: 'Buka cabang', cek: (s) => (s.cabang?.length ?? 1) >= 2 },
+  { id: 'jaringan', hadiah: 3000000, nama: '4 cabang', cek: (s) => (s.cabang?.length ?? 1) >= 4 },
+  { id: 'raja', hadiah: 5000000, nama: 'Raja laundry kota', cek: (s) => (s.cabang?.length ?? 1) >= LOKASI.length },
 ];
 
 /* ---------- Cabang dan jumlah staf ---------- */
@@ -477,6 +514,8 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     tawaranInvestor: [],
     idInvestor: 0,
     kasirStok: true,
+    levelBonus: 1,
+    lencanaDiambil: [],
   };
   s.mesin = mesinAwal(s);
   for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
@@ -519,19 +558,26 @@ export function normalisasi(s: SimulasiState): SimulasiState {
     if (typeof p.member !== 'boolean') p.member = false;
   }
   if (!s.target) s.target = buatTarget(s);
+  if ((s.levelBonus ?? 1) < level(s)) s.levelBonus = level(s);
+  if (!Array.isArray(s.lencanaDiambil)) s.lencanaDiambil = [];
   return s;
 }
 
 function buatTarget(s: SimulasiState): TargetHarian {
   const r = acak(s);
-  const hadiah = 300000 + Math.floor(acak(s) * 3) * 100000;
+  // Target dan hadiah naik mengikuti level, supaya tantangan tetap sepadan dengan usaha yang membesar.
+  const faktor = 1 + 0.4 * (level(s) - 1);
+  const hadiah = Math.round(((300000 + Math.floor(acak(s) * 3) * 100000) * faktor) / 50000) * 50000;
   if (r < 0.3) {
-    const n = 4 + Math.floor(acak(s) * 4);
+    const n = Math.max(3, Math.round((4 + Math.floor(acak(s) * 4)) * faktor));
     return { jenis: 'selesai', angka: n, teks: `Selesaikan ${n} pesanan hari ini`, hadiah };
   }
-  if (r < 0.55) return { jenis: 'tanpa-telat', angka: 3, teks: 'Tanpa pesanan telat, minimal 3 selesai', hadiah };
+  if (r < 0.55) {
+    const n = Math.max(3, Math.round(3 * faktor));
+    return { jenis: 'tanpa-telat', angka: n, teks: `Tanpa pesanan telat, minimal ${n} selesai`, hadiah };
+  }
   if (r < 0.8) return { jenis: 'bintang', angka: 4, teks: 'Rata-rata ulasan minimal 4 bintang (3 ulasan)', hadiah };
-  const n = (12 + Math.floor(acak(s) * 10)) * 100000;
+  const n = Math.round(((12 + Math.floor(acak(s) * 10)) * 100000 * faktor) / 100000) * 100000;
   return { jenis: 'pemasukan', angka: n, teks: `Pemasukan minimal Rp ${n.toLocaleString('id-ID')}`, hadiah };
 }
 
@@ -568,7 +614,8 @@ function mulaiHari(s: SimulasiState): void {
   }
   catat(s, `Target hari ini: ${s.target.teks}. Hadiah Rp ${s.target.hadiah.toLocaleString('id-ID')}.`);
   s.tawaranInvestor = s.tawaranInvestor.filter((t) => t.berlaku > s.menit);
-  if (level(s) >= LEVEL_INVESTOR && s.tawaranInvestor.length < 2 && s.investor.length < MAKS_INVESTOR && acak(s) < 0.35) {
+  if (level(s) >= LEVEL_INVESTOR && s.reputasi >= 60 && s.utang === 0 && s.pinjaman <= plafonBank(s) * 0.5
+    && s.tawaranInvestor.length < 2 && s.investor.length < MAKS_INVESTOR && acak(s) < 0.25) {
     const t = buatTawaranInvestor(s);
     s.tawaranInvestor.push(t);
     catat(s, `${t.nama} menawarkan modal Rp ${t.modal.toLocaleString('id-ID')} untuk bagi hasil ${t.persen}% laba selama ${t.hari} hari.`);
@@ -584,8 +631,10 @@ const NAMA_INVESTOR = ['Pak Hendra', 'Bu Ratna', 'Koperasi Maju Bersama', 'Om Bu
 
 function buatTawaranInvestor(s: SimulasiState): Investor {
   const skala = (1 + 0.4 * (s.cabang.length - 1)) * (0.7 + (s.reputasi / 100) * 0.6);
-  const modal = Math.round(((4 + acak(s) * 8) * 1000000 * skala) / 500000) * 500000;
-  const persen = Math.max(5, Math.round(8 + acak(s) * 17 - (s.reputasi > 80 ? 5 : 0)));
+  const maksModal = Math.max(2000000, 3000000 * level(s));
+  const modal = Math.min(maksModal, Math.round(((4 + acak(s) * 8) * 1000000 * skala) / 500000) * 500000);
+  const porsi = modal / (modal + Math.max(1, s.uang));
+  const persen = Math.min(25, Math.max(5, Math.round(porsi * 30)));
   const hari = [10, 15, 20, 30][Math.floor(acak(s) * 4)];
   s.idInvestor += 1;
   return {
@@ -596,6 +645,7 @@ function buatTawaranInvestor(s: SimulasiState): Investor {
     hari,
     sisaHari: hari,
     dibayar: 0,
+    rugiBeruntun: 0,
     berlaku: s.menit + 1440 * 2,
   };
 }
@@ -610,11 +660,17 @@ function bayarInvestor(s: SimulasiState): number {
   const laba = s.masukHari - s.keluarHari;
   let total = 0;
   for (const inv of s.investor) {
-    const bagian = laba > 0 ? Math.min(Math.max(0, s.uang), Math.round((laba * inv.persen) / 100)) : 0;
+    const sisa = Math.max(0, Math.round(inv.modal * BATAS_BAGI_HASIL) - inv.dibayar);
+    const bagian = laba > 0 ? Math.min(sisa, Math.max(0, s.uang), Math.round((laba * inv.persen) / 100)) : 0;
     s.uang -= bagian;
     inv.dibayar += bagian;
     total += bagian;
     inv.sisaHari -= 1;
+    inv.rugiBeruntun = laba > 0 ? 0 : (inv.rugiBeruntun ?? 0) + 1;
+    if (inv.rugiBeruntun >= 3) {
+      inv.sisaHari = 0;
+      catat(s, `${inv.nama} menarik diri setelah tiga hari rugi beruntun.`);
+    }
   }
   if (total > 0) {
     catatKeluar(s, total);
@@ -735,6 +791,7 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
   }
   s.selesai += 1;
   s.selesaiHari += 1;
+  cekNaikLevel(s);
   p.status = 'selesai';
   p.mesinId = null;
   // Empat bintang menaikkan reputasi sebesar NAIK_REPUTASI; lima lebih, dua ke bawah menurunkan.
@@ -772,37 +829,34 @@ function akumulasiTagihan(s: SimulasiState): void {
 }
 
 function bayarTagihan(s: SimulasiState): void {
-  if (s.pinjaman > 0) {
-    const bunga = Math.round(s.pinjaman * BUNGA_HARIAN);
-    s.pinjaman += bunga;
-    s.bungaDibayar += bunga;
-    catat(s, `Bunga bank Rp ${bunga.toLocaleString('id-ID')} ditambahkan ke pinjaman.`);
-  }
-  const total = totalTagihan(s);
-  const rincian = `listrik Rp ${Math.round(s.tagihanListrik).toLocaleString('id-ID')}, air Rp ${Math.round(s.tagihanAir).toLocaleString('id-ID')}, sewa Rp ${Math.round(s.tagihanSewa).toLocaleString('id-ID')}, gaji Rp ${Math.round(s.tagihanGaji).toLocaleString('id-ID')}`;
-  let dibayar = total;
-  if (s.uang >= total) {
-    s.uang -= total;
-  } else {
-    dibayar = Math.max(0, s.uang);
-    s.utang += total - dibayar;
-    s.uang = 0;
-  }
-  s.biayaDibayar += dibayar;
-  catatKeluar(s, dibayar);
+  const tagihan = totalTagihan(s);
+  const bunga = s.pinjaman > 0 ? Math.round(s.pinjaman * BUNGA_HARIAN) : 0;
+  const angsuran = s.pinjaman > 0 ? angsuranHarian(s) : 0;
+  const beban = tagihan + bunga;
+  let dibayar = 0;
+  const bayarBeban = Math.min(Math.max(0, s.uang), beban);
+  s.uang -= bayarBeban;
+  dibayar += bayarBeban;
+  if (beban > bayarBeban) s.utang += beban - bayarBeban;
+  s.bungaDibayar += bunga;
+  // Pokok pinjaman berkurang hanya sebesar angsuran yang benar-benar terbayar.
+  const bayarPokok = Math.min(Math.max(0, s.uang), angsuran);
+  s.uang -= bayarPokok;
+  s.pinjaman = Math.max(0, s.pinjaman - bayarPokok);
   if (s.uang > 0 && s.utang > 0) {
     const cicilan = Math.min(s.uang, s.utang);
     s.uang -= cicilan;
     s.utang -= cicilan;
-    s.biayaDibayar += cicilan;
-    catatKeluar(s, cicilan);
     dibayar += cicilan;
   }
+  s.biayaDibayar += dibayar;
+  catatKeluar(s, dibayar);
+  const rincian = `listrik Rp ${Math.round(s.tagihanListrik).toLocaleString('id-ID')}, air Rp ${Math.round(s.tagihanAir).toLocaleString('id-ID')}, sewa Rp ${Math.round(s.tagihanSewa).toLocaleString('id-ID')}, gaji Rp ${Math.round(s.tagihanGaji).toLocaleString('id-ID')}`;
   s.tagihanListrik = 0;
   s.tagihanAir = 0;
   s.tagihanSewa = 0;
   s.tagihanGaji = 0;
-  catat(s, `Tagihan harian dibayar Rp ${Math.round(dibayar).toLocaleString('id-ID')}: ${rincian}.${s.utang > 0 ? ` Sisa utang Rp ${Math.round(s.utang).toLocaleString('id-ID')}.` : ''}`);
+  catat(s, `Tagihan harian dibayar Rp ${Math.round(dibayar).toLocaleString('id-ID')}: ${rincian}. Bunga Rp ${bunga.toLocaleString('id-ID')}, angsuran pokok Rp ${bayarPokok.toLocaleString('id-ID')}.${s.utang > 0 ? ` Sisa utang Rp ${Math.round(s.utang).toLocaleString('id-ID')}.` : ''}`);
 }
 
 function tutupHari(s: SimulasiState): void {
@@ -1282,14 +1336,41 @@ export function aksiBeliParfum(masuk: SimulasiState): HasilAksi {
   return { state: s, pesan: 'Pendapatan per pesanan naik 8 persen.' };
 }
 
+export function plafonBank(s: SimulasiState): number {
+  const dasar = 1000000 + 1500000 * (level(s) - 1) + 20000 * s.reputasi
+    + 2000000 * ((s.cabang?.length ?? 1) - 1);
+  return Math.min(MAKS_PINJAMAN, Math.round(dasar / 500000) * 500000);
+}
+export function angsuranHarian(s: SimulasiState): number {
+  return Math.min(s.pinjaman, Math.max(100000, Math.round(s.pinjaman / 60 / 1000) * 1000));
+}
+export function lencanaSiap(s: SimulasiState): number {
+  return LENCANA.filter((l) => l.cek(s) && !(s.lencanaDiambil ?? []).includes(l.id)).length;
+}
+export function aksiKlaimLencana(masuk: SimulasiState, id: string): HasilAksi {
+  const l = LENCANA.find((x) => x.id === id);
+  if (!l) return gagal(masuk, 'Pencapaian tidak ada.');
+  if ((masuk.lencanaDiambil ?? []).includes(id)) return gagal(masuk, 'Bonus sudah diambil.');
+  if (!l.cek(masuk)) return gagal(masuk, 'Pencapaian belum tercapai.');
+  const s = structuredClone(masuk);
+  s.lencanaDiambil.push(id);
+  s.uang += l.hadiah;
+  catatMasuk(s, l.hadiah);
+  catat(s, `Pencapaian ${l.nama} diklaim. Bonus Rp ${l.hadiah.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Pencapaian ${l.nama} diklaim. Bonus ${rupiahKecil(l.hadiah)} masuk kas.` };
+}
+
 export function aksiPinjam(masuk: SimulasiState, jumlah: number): HasilAksi {
   if (!PAKET_PINJAMAN.includes(jumlah)) return gagal(masuk, 'Paket pinjaman tidak tersedia.');
-  if (masuk.pinjaman + jumlah > MAKS_PINJAMAN) return gagal(masuk, 'Pinjaman maksimal Rp 20 juta.');
+  const plafon = plafonBank(masuk);
+  if (masuk.utang > 0) return gagal(masuk, 'Lunasi utang tagihan dulu sebelum pinjam lagi.');
+  if (masuk.reputasi < 30) return gagal(masuk, 'Reputasi minimal 30 untuk mengajukan pinjaman.');
+  if (masuk.pinjaman + jumlah > plafon) return gagal(masuk, `Plafon kredit ${rupiahKecil(plafon)}. Naikkan level dan reputasi untuk plafon lebih besar.`);
   const s = structuredClone(masuk);
   s.pinjaman += jumlah;
   s.uang += jumlah;
-  catat(s, `Pinjam bank Rp ${jumlah.toLocaleString('id-ID')}. Total pinjaman Rp ${s.pinjaman.toLocaleString('id-ID')}.`);
-  return { state: s, pesan: `Pinjaman ${singkatPinjaman(jumlah)} cair. Bunga 0,3 persen per hari.` };
+  catat(s, `Pinjam bank Rp ${jumlah.toLocaleString('id-ID')}. Total pinjaman Rp ${s.pinjaman.toLocaleString('id-ID')}. Plafon Rp ${plafon.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Pinjaman ${singkatPinjaman(jumlah)} cair. Bunga 0,05 persen per hari, angsuran ${rupiahKecil(angsuranHarian(s))} per hari.` };
 }
 
 export function aksiBayarPinjaman(masuk: SimulasiState, jumlah: number): HasilAksi {

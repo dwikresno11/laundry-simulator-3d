@@ -147,6 +147,10 @@ export interface SimulasiState {
   /** Tawaran investor yang menunggu jawaban. */
   tawaranInvestor: Investor[];
   idInvestor: number;
+  /** Level terakhir yang sudah menerima bonus kenaikan level. */
+  levelBonus: number;
+  /** Pencapaian yang bonusnya sudah diklaim. */
+  lencanaDiambil: string[];
   /** Kasir memesan deterjen sendiri saat stok hampir habis. */
   kasirStok: boolean;
 }
@@ -162,6 +166,8 @@ export interface Investor {
   dibayar: number;
   /** Menit terakhir tawaran masih berlaku. */
   berlaku: number;
+  /** Hari rugi beruntun. Tiga kali berturut-turut, investor menarik diri. */
+  rugiBeruntun?: number;
 }
 
 /** Data yang dimiliki tiap cabang. Uang, reputasi, level, dan profil dipakai bersama. */

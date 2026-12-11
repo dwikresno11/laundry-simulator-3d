@@ -386,3 +386,9 @@ button.chip { cursor: pointer; }
 .baris-notif .tombol { flex: none; }
 .titik-notif { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--biru); }
 .baris-notif.penting .titik-notif { background: var(--salah); }
+
+.lencana-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; margin: 6px 0; border: 1px solid var(--garis); border-radius: 9px; background: var(--kertas); font-size: 0.85rem; }
+.lencana-item > span:first-child { flex: 1; min-width: 130px; font-weight: 600; }
+.lencana-item.tercapai:not(.diambil) { border-color: var(--benar); background: #eef4ea; }
+.lencana-item.diambil { opacity: 0.75; }
+.lencana-item .tombol-utama { min-height: 44px; }

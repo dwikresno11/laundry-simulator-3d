@@ -19,7 +19,8 @@ export type EfekAksi =
   | 'perbaiki'
   | 'kopi'
   | 'pagi'
-  | 'tab';
+  | 'tab'
+  | 'hadiah';
 
 type Nada = [number, number, number, number];
 
@@ -363,6 +364,10 @@ export class Suara {
         this.desis(0, 0.9, 0.06, 'bandpass', 700, 3, 1700, 0.1);
         this.nada(1046.5, 0.95, 0.2, 'sine', 0.05);
         this.nada(1318.5, 1.05, 0.3, 'sine', 0.05);
+        break;
+      case 'hadiah':
+        this.koin();
+        this.ting();
         break;
       case 'pagi':
         this.nada(523.3, 0, 0.5, 'sine', 0.07);
