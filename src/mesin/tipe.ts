@@ -11,6 +11,8 @@ export interface Mesin {
   mulaiMenit: number | null;
   pesananId: number | null;
   rusak: boolean;
+  /** Menit kerja sejak servis terakhir. Makin tinggi, makin sering rusak. */
+  aus: number;
 }
 
 export type StatusPesanan = 'tawaran' | 'antrian' | 'proses' | 'siap' | 'selesai' | 'batal';
@@ -29,6 +31,55 @@ export interface Pesanan {
   mesinId: number | null;
   /** true: pelanggan pulang dan pesanan diantar ke rumah; false: pelanggan menunggu dan mengambil di loket. */
   diantar: boolean;
+  /** Pesanan kilat: harga lebih tinggi, tenggat lebih pendek. */
+  kilat: boolean;
+  /** Nama pesanan khusus (Jas pengantin, Karpet, Seragam sekolah) atau null. */
+  khusus: string | null;
+  /** Level mesin minimal yang boleh mengerjakan pesanan ini. */
+  minLevel: number;
+  /** Sisa putaran cuci. Karpet butuh dua putaran. */
+  putaranCuci: number;
+  /** Menit pesanan datang, untuk menghitung lama menunggu. */
+  datang: number;
+  pakaiDeterjen: boolean;
+  /** Pelanggan tetap yang datang lagi. */
+  langganan: boolean;
+  /** Dibayar dari kuota paket member, bukan saat diantar. */
+  member: boolean;
+}
+
+export type Cuaca = 'cerah' | 'mendung' | 'hujan';
+export type IdAcara = 'padam' | 'inspeksi' | 'saingan';
+export type PeranStaf = 'laundry' | 'antar' | 'kasir';
+
+export interface Ulasan {
+  nama: string;
+  bintang: number;
+  alasan: string;
+  hari: number;
+}
+
+export interface PelangganTetap {
+  nama: string;
+  kunjungan: number;
+  /** Rata-rata bintang dari kunjungan pelanggan ini. */
+  puas: number;
+  /** Sisa kuota paket member dalam kg. */
+  memberKg: number;
+}
+
+export interface InfoStaf {
+  energi: number;
+  xp: number;
+}
+
+export type JenisTarget = 'selesai' | 'tanpa-telat' | 'bintang' | 'pemasukan';
+
+export interface TargetHarian {
+  jenis: JenisTarget;
+  angka: number;
+  teks: string;
+  hadiah: number;
 }
 
 export interface SimulasiState {
@@ -70,6 +121,20 @@ export interface SimulasiState {
   pinjaman: number;
   bungaDibayar: number;
   profil: { nama: string; laundry: string };
+  cuaca: Cuaca;
+  cuacaSisa: number;
+  acara: { id: IdAcara; sisa: number } | null;
+  acaraJadwal: { id: IdAcara; menit: number } | null;
+  ulasan: Ulasan[];
+  bintangTotal: number;
+  bintangJumlah: number;
+  bintangHari: number;
+  bintangHariJumlah: number;
+  langganan: PelangganTetap[];
+  stafInfo: Record<PeranStaf, InfoStaf>;
+  kasirTolakKilat: boolean;
+  dekorasi: string[];
+  target: TargetHarian | null;
 }
 
 export interface HasilAksi {
@@ -90,6 +155,8 @@ export interface LaporanHari {
   selesai: number;
   telat: number;
   saldo: number;
+  bintang?: number | null;
+  target?: { teks: string; tercapai: boolean; hadiah: number } | null;
 }
 
 export interface PaketPromosi {

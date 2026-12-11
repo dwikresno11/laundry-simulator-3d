@@ -38,11 +38,25 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 **Kuota seimbang.** Level ruangan N membolehkan maksimal N mesin cuci, N pengering, dan N setrika, total 3N mesin. Ruangan 1 = 1/1/1, ruangan 2 = 2/2/2, maksimal ruangan 4 = 12 mesin. Upgrade pertama langsung bisa, berikutnya butuh level pemain minimal sama dengan level ruangan. Biaya Rp 1,5 juta × level ruangan.
 
-**Staf.** Dua peran: Staf laundry mengotomatiskan tiga tahap mesin, Staf antar mengantar pesanan siap. Tiap peran Rp 500 ribu sekali rekrut dan gaji Rp 350 ribu per hari. Baris rekrut menghilang setelah peran terisi.
+**Staf.** Tiga peran: Staf laundry mengotomatiskan tiga tahap mesin, Staf antar mengantar pesanan antar-rumah, Staf kasir menerima tawaran yang muat di mesin cuci dan menyerahkan pesanan ke pelanggan yang menunggu. Energi turun 0,5 sampai 1 per tugas, pulih 0,04 per menit dan penuh tiap pagi. Di bawah 25 staf istirahat dan staf laundry 1,3 kali lebih lambat. Kopi Rp 25 ribu per staf, energi +35. Skill = 1 + xp/15, maksimal 5, tiap level −5 persen durasi. Tiap peran Rp 500 ribu sekali rekrut dan gaji Rp 350 ribu per hari. Baris rekrut menghilang setelah peran terisi.
 
 **Tagihan.** Listrik per menit: cuci 18, pengering 35, setrika 12, siaga 2. Air 20 per menit hanya saat mencuci. Sewa 185 per menit. Gaji dihitung saat tutup. Bila kas kurang, selisih jadi utang dan dicicil otomatis.
 
 **Bank dan promosi.** Pinjaman Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta, bunga 0,3 persen per hari. Promosi Brosur, Iklan online, atau Diskon pembuka menaikkan peluang pelanggan datang per menit selama durasinya.
+
+**Antar atau ambil sendiri.** 45 persen pelanggan memilih diantar: setelah menyerahkan tas langsung pulang, pesanan diantar setelah siap. Sisanya menunggu di ruang tunggu dan mendapat tambahan waktu kesabaran dari kenyamanan ruangan (maksimal 40 menit).
+
+**Ulasan.** Bintang dasar 3. +1 bila sisa waktu ≥ 35 persen jendela tenggat, −0,5 bila < 10 persen. Noda ≥ 2: +0,5 dengan deterjen, −0,5 tanpa. Parfum +0,25 per level. Kilat +0,5. Pelanggan menunggu: + kenyamanan/40 (maksimal +1), −0,5 bila menunggu > 150 menit. Dibulatkan ke 1–5. Perubahan reputasi = 0,75 × (bintang − 2) / 2.
+
+**Pelanggan tetap dan member.** 35 persen tawaran datang dari pelanggan tetap (member diutamakan). Member: 3 kunjungan, rata-rata ≥ 4 bintang, paket 20 kg = Rp 765 ribu di muka.
+
+**Kilat dan khusus.** Kilat 14 persen: harga ×1,7, jendela tenggat ×0,5. Khusus 12 persen: Jas pengantin 2–3 kg Rp 150 ribu/kg butuh mesin level 2, Karpet 6–8 kg dua putaran cuci, Seragam sekolah 9–12 kg.
+
+**Cuaca dan kejadian.** Hujan: peluang pelanggan ×1,35, pengering ×1,2. 30 persen hari punya kejadian pada menit acak 60–660: padam 60 menit, inspeksi (denda Rp 250 ribu dan reputasi −3 atau reputasi +3), saingan tiga hari (peluang pelanggan ×0,65). Hari pertama selalu cerah tanpa kejadian.
+
+**Perawatan dan dekorasi.** Keausan +1 per menit kerja. Peluang rusak 0,03 persen + 0,1 persen × min(1,5, aus/600) per menit. Servis Rp 75 ribu mengembalikan aus ke 0, perbaikan memotong aus separuh. Dekorasi: tanaman Rp 300 ribu +5, kursi Rp 800 ribu +10, TV Rp 1,5 juta +15, AC Rp 2,5 juta +20 dengan listrik +8 per menit.
+
+**Target harian.** Satu target per hari: selesai 4–7 pesanan, tanpa telat dengan minimal 3 selesai, rata-rata ulasan ≥ 4 dari minimal 3 ulasan, atau pemasukan Rp 1,2–2,1 juta. Hadiah Rp 300–500 ribu dan reputasi +2.
 
 **Level dan pencapaian.** Level naik tiap 5 pesanan selesai. Enam lencana, bilah XP, profil nama pemilik dan nama laundry, reset dengan konfirmasi.
 
@@ -51,7 +65,9 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 | Keputusan | Konsekuensi |
 |---|---|
 | Uang masuk saat antar, bukan saat terima | Pemain menanggung biaya operasional lebih dulu. Satu hari tanpa pesanan saja sudah rugi sekitar Rp 160 ribu (ilustrasi hasil uji 840 menit idle). |
-| Deterjen mengurangi waktu, bukan menambah kualitas | Noda 3 tanpa deterjen butuh tambahan 15 menit, dengan deterjen 6 menit. Deterjen belum memengaruhi kepuasan pelanggan. |
+| Deterjen mengurangi waktu dan menambah bintang | Noda 3 tanpa deterjen butuh tambahan 15 menit, dengan deterjen 6 menit, dan noda ≥ 2 tanpa deterjen mengurangi setengah bintang. |
+| Hujan menambah pelanggan tapi memperlambat pengering | Hari hujan ramai, tapi tanpa pengering cukup antrean menumpuk di tahap kering. |
+| Perbaikan hanya memulihkan separuh keausan | Pemain yang rajin servis membayar Rp 75 ribu, pemain yang menunggu rusak membayar Rp 150 ribu × level dan mesin tetap rawan. |
 | Kapasitas ruangan seimbang per jenis | Tidak bisa menumpuk mesin cuci saja. Ruangan 2 memaksa 2/2/2, sehingga antrean tidak bisa diselesaikan hanya dengan mesin cuci tambahan. |
 | Upgrade pertama bebas syarat level | Menghindari jalan buntu: ruangan penuh 3/3 dan upgrade terkunci level 2. |
 | Gaji staf per hari, bukan per menit | Mempekerjakan dua staf menambah Rp 700 ribu per hari tetap, jadi keputusan rekrut terasa di laporan harian. |
@@ -75,15 +91,17 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 ## Pengujian
 
-- 100 kampanye acak 600 menit: rata-rata Rp 7,9 juta, reputasi 91, 11,5 pesanan selesai, 1,3 telat.
+- 100 kampanye acak 600 menit: rata-rata Rp 8,0 juta, reputasi 54, 11,1 pesanan selesai, 3,0 telat. Sebelum ulasan bintang dan pesanan kilat: reputasi 91 dan 1,3 telat. Bot uji menerima semua tawaran termasuk kilat dan tidak memakai deterjen, jadi rata-rata bintangnya sekitar 3 dan reputasi naik lebih pelan.
+- Pemeriksaan tambahan: ulasan bintang, paket member, pesanan kilat dan khusus, listrik padam dan inspeksi, cuaca dan saingan, energi dan skill staf, dekorasi, servis mesin, target harian, simpanan lama.
 - 20 pemeriksaan khusus: tanpa staf tetap manual, staf tiga tahap otomatis, tagihan harian, pemakaian listrik/air, batal pesanan berat, bank, profil, level, reset, jam buka/tutup, popup laporan, gaji dua staf, antar otomatis, promosi, kuota per jenis, jalan buntu ruangan.
 - Uji peramban pada 390 px: kanvas WebGL aktif, ikon termuat, klik mesin membuka panel, jam berjalan, popup jam 21.00 muncul dan menjeda waktu.
 
 ## Yang belum diputuskan
 
-- Kualitas hasil cucian dan komplain pelanggan, termasuk apakah deterjen berpengaruh langsung ke reputasi dan tips.
+- Akun login dan simpanan di server (ditunda).
+- Komplain pelanggan dan tips.
 - Kontrak langganan hotel, kos, atau klinik dengan volume dan denda tetap.
-- Cuaca, hari raya, gangguan listrik, dan genset.
+- Hari raya dan genset untuk listrik padam.
 - Kurir antar-jemput dengan radius dan ongkos bensin.
 - Beberapa slot simpanan atau sinkronisasi antar perangkat.
 - Apakah laporan harian perlu diekspor ke berkas.

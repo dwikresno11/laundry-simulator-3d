@@ -319,3 +319,189 @@ const kasirSerah = serahKasir.selesai === selesaiKasir + 1;
 const kasirOk = kasirSerah && tawaranAwal > 0 && tanpaKasir && kasirTerima && kasirSekali && gajiKasir && kasir.stafKasir === 1;
 console.log('staf kasir terima otomatis:', kasirOk ? 'LULUS' : 'GAGAL', '|', { tawaranAwal, tanpaKasir, kasirTerima, kasirSekali, gajiKasir, kasirSerah });
 if (!kasirOk) process.exit(1);
+
+// ---------- Fitur lanjutan ----------
+import * as F from '../src/mesin/simulasi';
+function cek(nama: string, ok: boolean, info: unknown = ''): void {
+  console.log(`${nama}:`, ok ? 'LULUS' : 'GAGAL', info === '' ? '' : '|', info === '' ? '' : JSON.stringify(info));
+  if (!ok) process.exit(1);
+}
+
+// Ulasan bintang: deterjen dan cepat lebih tinggi daripada noda membekas dan mepet tenggat.
+{
+  const s = F.buatAwal(1111);
+  const p = { ...s.pesanan[0], noda: 3, kilat: false, diantar: true, datang: 0, tenggat: 200 };
+  s.menit = 50;
+  const bagus = F.hitungBintang(s, { ...p, pakaiDeterjen: true }).bintang;
+  s.menit = 195;
+  const jelek = F.hitungBintang(s, { ...p, pakaiDeterjen: false }).bintang;
+  cek('ulasan bintang', bagus >= 4 && jelek <= 2 && bagus > jelek, { bagus, jelek });
+}
+
+// Pelanggan tetap dan paket member: bayar di muka, pesanan berikutnya memotong kuota.
+{
+  let s = F.buatAwal(2222);
+  s.langganan.push({ nama: 'Sari', kunjungan: 3, puas: 4.5, memberKg: 0 });
+  const uang = s.uang;
+  s = F.aksiTawarMember(s, 'Sari').state;
+  const beli = s.uang === uang + F.HARGA_MEMBER && s.langganan[0].memberKg === F.KG_MEMBER;
+  const p = s.pesanan[0];
+  Object.assign(p, { nama: 'Sari', member: true, langganan: true, kg: 5, status: 'siap', fase: 3, tenggat: s.menit + 100 });
+  const sebelum = s.uang;
+  s = F.aksiAntar(s, p.id).state;
+  const potong = s.uang === sebelum && s.langganan[0].memberKg === F.KG_MEMBER - 5 && s.langganan[0].kunjungan === 4;
+  const tolak = F.aksiTawarMember(s, 'Sari').state === s;
+  cek('paket member', beli && potong && tolak, { beli, potong, tolak });
+}
+
+// Pesanan kilat dan khusus muncul, kasir bisa diatur menolak kilat.
+{
+  let s = F.buatAwal(3333);
+  s.reputasi = 100;
+  const semua: typeof s.pesanan = [];
+  for (let i = 0; i < 2500; i += 1) {
+    s = F.menitBerikut(s);
+    if (s.laporanTerakhir) s = F.aksiTutupLaporan(s).state;
+    for (const p of s.pesanan) if (!semua.some((x) => x.id === p.id)) semua.push(p);
+  }
+  const kilat = semua.filter((p) => p.kilat);
+  const khusus = new Set(semua.filter((p) => p.khusus).map((p) => p.khusus));
+  let k = F.aksiRekrut(F.buatAwal(3434), 'kasir').state;
+  k = F.aksiAturKasir(k, true).state;
+  const q = k.pesanan[0];
+  Object.assign(q, { status: 'tawaran', kilat: true, kg: 3, tenggat: k.menit + 100 });
+  k = F.menitBerikut(k);
+  const ditolak = k.pesanan.find((x) => x.id === q.id)?.status === 'batal';
+  cek('pesanan kilat dan khusus', kilat.length > 0 && khusus.size >= 2 && ditolak, { kilat: kilat.length, khusus: [...khusus], ditolak });
+}
+
+// Jas pengantin butuh mesin level 2, karpet dicuci dua putaran.
+{
+  let s = F.buatAwal(4444);
+  const jas = s.pesanan[0];
+  Object.assign(jas, { status: 'antrian', khusus: 'Jas pengantin', kain: 'Jas pengantin', minLevel: 2, kg: 2, tenggat: s.menit + 500 });
+  const cuci = s.mesin.find((m) => m.jenis === 'cuci')!;
+  const gagalL1 = F.aksiMulai(s, jas.id, cuci.id).state === s;
+  s.uang = 9_000_000;
+  s = F.aksiNaikLevel(s, cuci.id).state;
+  const bisaL2 = F.aksiMulai(s, jas.id, cuci.id).state !== s;
+  let r = F.buatAwal(4545);
+  const karpet = r.pesanan[0];
+  Object.assign(karpet, { status: 'antrian', putaranCuci: 2, kg: 6, noda: 1, tenggat: r.menit + 900 });
+  const mc = r.mesin.find((m) => m.jenis === 'cuci')!;
+  r = F.aksiMulai(r, karpet.id, mc.id).state;
+  for (let i = 0; i < 40; i += 1) r = F.menitBerikut(r);
+  const k2 = r.pesanan.find((x) => x.id === karpet.id)!;
+  const ulang = k2.fase === 0 && k2.putaranCuci === 1 && k2.status === 'antrian';
+  cek('pesanan khusus', gagalL1 && bisaL2 && ulang, { gagalL1, bisaL2, ulang });
+}
+
+// Listrik padam menghentikan mesin dan tagihan listrik; inspeksi mendenda mesin rusak.
+{
+  let s = F.buatAwal(5555);
+  const p = s.pesanan[0];
+  p.status = 'antrian';
+  p.tenggat = s.menit + 900;
+  const mc = s.mesin.find((m) => m.jenis === 'cuci')!;
+  s = F.aksiMulai(s, p.id, mc.id).state;
+  s.acara = { id: 'padam', sisa: 30 };
+  const selesaiAwal = s.mesin.find((m) => m.id === mc.id)!.selesaiMenit!;
+  const listrikAwal = s.tagihanListrik;
+  for (let i = 0; i < 10; i += 1) s = F.menitBerikut(s);
+  const beku = s.mesin.find((m) => m.id === mc.id)!.selesaiMenit === selesaiAwal + 10;
+  const tanpaListrik = s.tagihanListrik === listrikAwal;
+  const tolakMulai = F.aksiMulai(s, s.pesanan[1].id, s.mesin[1].id).pesan.includes('padam');
+  let t = F.buatAwal(5656);
+  t.mesin[0].rusak = true;
+  t.acaraJadwal = { id: 'inspeksi', menit: t.menit + 1 };
+  const uang = t.uang;
+  t = F.menitBerikut(t);
+  const denda = t.uang <= uang - F.DENDA_INSPEKSI;
+  cek('listrik padam dan inspeksi', beku && tanpaListrik && tolakMulai && denda, { beku, tanpaListrik, tolakMulai, denda });
+}
+
+// Hujan menambah pelanggan dan memperlama pengering; saingan mengurangi pelanggan.
+{
+  const s = F.buatAwal(6666);
+  const dasar = F.peluangPelanggan(s);
+  s.cuaca = 'hujan';
+  const hujan = F.peluangPelanggan(s);
+  const p = { ...s.pesanan[0], kg: 6 };
+  const kering = s.mesin.find((m) => m.jenis === 'kering')!;
+  const lamaHujan = F.perkiraanDurasi(s, p, kering);
+  s.cuaca = 'cerah';
+  const lamaCerah = F.perkiraanDurasi(s, p, kering);
+  s.acara = { id: 'saingan', sisa: 100 };
+  const saingan = F.peluangPelanggan(s);
+  cek('cuaca dan saingan', hujan > dasar * 1.3 && lamaHujan > lamaCerah && saingan < dasar, { dasar, hujan, lamaHujan, lamaCerah, saingan });
+}
+
+// Energi staf turun saat bekerja, kopi memulihkan, lelah memperlambat, skill mempercepat.
+{
+  let s = F.aksiRekrut(F.buatAwal(7777), 'laundry').state;
+  s.reputasi = 100;
+  for (let i = 0; i < 300; i += 1) {
+    s = F.menitBerikut(s);
+    for (const p of s.pesanan) if (p.status === 'tawaran') s = F.aksiTerima(s, p.id).state;
+  }
+  const turun = s.stafInfo.laundry.energi < 100 && s.stafInfo.laundry.xp > 0;
+  s.stafInfo.laundry.energi = 10;
+  const lambat = F.faktorStaf(s) > 1;
+  s.uang = 1_000_000;
+  s = F.aksiKopi(s).state;
+  const kopi = s.stafInfo.laundry.energi === 10 + F.TAMBAH_KOPI;
+  s.stafInfo.laundry.energi = 100;
+  s.stafInfo.laundry.xp = 60;
+  const cepat = F.faktorStaf(s) < 1;
+  cek('energi dan skill staf', turun && lambat && kopi && cepat, { turun, lambat, kopi, cepat });
+}
+
+// Dekorasi menambah kesabaran pelanggan yang menunggu; AC menambah listrik.
+{
+  let s = F.buatAwal(8888);
+  s.uang = 10_000_000;
+  for (const d of F.DEKORASI) s = F.aksiBeliDekorasi(s, d.id).state;
+  const nyaman = F.kenyamanan(s) === 50 && F.tambahanSabar(s) === 40;
+  const listrikAwal = s.tagihanListrik;
+  s = F.menitBerikut(s);
+  const ac = s.tagihanListrik - listrikAwal >= F.LISTRIK_AC;
+  cek('dekorasi ruang tunggu', nyaman && ac, { nyaman, ac });
+}
+
+// Mesin aus saat bekerja dan lebih mudah rusak; servis memulihkan.
+{
+  let s = F.buatAwal(9999);
+  const m = s.mesin[0];
+  m.aus = 500;
+  const kondisi = F.kondisiMesin(m);
+  const rawan = F.peluangRusak(m) > F.peluangRusak({ ...m, aus: 0 }) * 2;
+  s = F.aksiServis(s, m.id).state;
+  const pulih = s.mesin[0].aus === 0 && F.kondisiMesin(s.mesin[0]) === 100;
+  cek('servis mesin', kondisi < 20 && rawan && pulih, { kondisi, rawan, pulih });
+}
+
+// Target harian memberi hadiah saat tutup bila tercapai.
+{
+  let s = F.buatAwal(1212);
+  s.target = { jenis: 'selesai', angka: 1, teks: 'Selesaikan 1 pesanan', hadiah: 300000 };
+  const p = s.pesanan[0];
+  Object.assign(p, { status: 'siap', fase: 3, tenggat: s.menit + 900 });
+  s = F.aksiAntar(s, p.id).state;
+  for (let i = 0; i < 900 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const l = s.laporanTerakhir;
+  const ok = l?.target?.tercapai === true && l.target.hadiah === 300000 && s.target !== null;
+  cek('target harian', ok, l?.target);
+}
+
+// Simpanan lama tanpa data fitur baru tetap bisa dimuat.
+{
+  const lama = F.buatAwal(1313) as unknown as Record<string, unknown>;
+  for (const k of ['cuaca', 'ulasan', 'langganan', 'stafInfo', 'dekorasi', 'target', 'kasirTolakKilat']) delete lama[k];
+  const s = F.normalisasi(lama as unknown as ReturnType<typeof F.buatAwal>);
+  let jalan = s;
+  for (let i = 0; i < 1000; i += 1) {
+    jalan = F.menitBerikut(jalan);
+    if (jalan.laporanTerakhir) jalan = F.aksiTutupLaporan(jalan).state;
+  }
+  cek('simpanan lama', s.cuaca === 'cerah' && Array.isArray(s.ulasan) && s.stafInfo.kasir.energi === 100 && !Number.isNaN(jalan.uang));
+}

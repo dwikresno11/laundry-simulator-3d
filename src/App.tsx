@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAHAP } from './mesin/tipe';
 import { Panggung } from './panggung';
-import type { JenisMesin, SimulasiState } from './mesin/tipe';
+import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
   BIAYA_PERBAIKAN,
@@ -14,6 +14,28 @@ import {
   aksiAntar,
   aksiBatal,
   aksiRekrut,
+  normalisasi,
+  aksiServis,
+  aksiKopi,
+  aksiBeliDekorasi,
+  aksiTawarMember,
+  aksiAturKasir,
+  kondisiMesin,
+  BIAYA_SERVIS,
+  HARGA_KOPI,
+  DEKORASI,
+  kenyamanan,
+  tambahanSabar,
+  NAMA_CUACA,
+  NAMA_ACARA,
+  NAMA_PERAN,
+  BATAS_LELAH,
+  levelStaf,
+  rataBintang,
+  progresTarget,
+  bisaMember,
+  HARGA_MEMBER,
+  KG_MEMBER,
   aksiPromosi,
   aksiTutupLaporan,
   aksiUpgradeRuangan,
@@ -70,6 +92,22 @@ function singkat(n: number): string {
   return `${t}Rp ${a}`;
 }
 
+function bintangTeks(n: number): string {
+  const b = Math.max(0, Math.min(5, Math.round(n)));
+  return '★'.repeat(b) + '☆'.repeat(5 - b);
+}
+
+function TagPesanan({ p }: { p: Pesanan }) {
+  return (
+    <span className="deret-tag">
+      <span className={`tag-antar${p.diantar ? ' diantar' : ''}`}>{p.diantar ? 'Diantar ke rumah' : 'Ambil sendiri'}</span>
+      {p.kilat && <span className="tag-antar kilat">Kilat</span>}
+      {p.khusus && <span className="tag-antar khusus">{p.khusus}{p.minLevel > 1 ? ` · mesin L${p.minLevel}+` : ''}{p.putaranCuci > 1 ? ` · cuci ${p.putaranCuci}x` : ''}</span>}
+      {p.member ? <span className="tag-antar member">Member</span> : p.langganan && <span className="tag-antar member">Langganan</span>}
+    </span>
+  );
+}
+
 function Ikon({ nama, kelas = '' }: { nama: string; kelas?: string }) {
   return <img className={`ikon ${kelas}`} src={`${import.meta.env.BASE_URL}aset/${nama}.svg`} alt="" loading="lazy" />;
 }
@@ -87,9 +125,9 @@ function muat(): SimulasiState {
     const d = JSON.parse(t) as Simpan;
     if (!d.sim || d.sim.versi !== 7) return kosong;
     let s = d.sim;
-    // Simpanan lama belum punya pilihan antar: anggap pelanggan mengambil sendiri.
-    for (const p of s.pesanan) if (typeof p.diantar !== 'boolean') p.diantar = false;
+    // Simpanan lama dilengkapi data fitur baru (antar, kasir, cuaca, ulasan, dan lainnya).
     if (typeof s.stafKasir !== 'number') s.stafKasir = 0;
+    s = normalisasi(s);
     // Waktu nyata yang terlewat saat halaman tertutup dikejar, dibatasi 240 menit permainan.
     const lewat = Date.now() - (d.waktuNyata || Date.now());
     const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
@@ -112,6 +150,13 @@ export default function App() {
   const [pilihMesin, setPilihMesin] = useState<number | null>(null);
   const [pilihPesanan, setPilihPesanan] = useState<number | null>(null);
   const [layarPenuh, setLayarPenuh] = useState(false);
+  const [bisu, setBisu] = useState(() => {
+    try {
+      return localStorage.getItem('laundry:bisu') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
   const panggung = useRef<Panggung | null>(null);
@@ -127,7 +172,11 @@ export default function App() {
       onPilihPesanan: (id) => { setPilihMesin(null); setPilihPesanan(id); },
     });
     panggung.current = p;
+    // Peramban baru mengizinkan suara setelah ada sentuhan pertama di halaman.
+    const nyalakan = () => p.aktifkanSuara();
+    window.addEventListener('pointerdown', nyalakan);
     return () => {
+      window.removeEventListener('pointerdown', nyalakan);
       p.hancur();
       panggung.current = null;
     };
@@ -193,6 +242,23 @@ export default function App() {
           Buka {JAM_BUKA} sampai {JAM_TUTUP} · 1 detik = 1 menit · Listrik + air {singkat(sim.tagihanListrik + sim.tagihanAir)}
           {sim.promosiSisa > 0 ? ` · Promosi ${sim.promosiSisa} menit` : ''}{sim.utang > 0 ? ` · Utang ${singkat(sim.utang)}` : ''}.
         </p>
+        <p className="kecil info-hari">
+          <span className={`cuaca cuaca-${sim.cuaca}`}>{NAMA_CUACA[sim.cuaca]}</span>
+          {sim.acara && <span className="acara">{NAMA_ACARA[sim.acara.id]} · {sim.acara.sisa} mnt</span>}
+          {(() => {
+            const t = progresTarget(sim);
+            if (!sim.target || !t) return null;
+            const nilai = sim.target.jenis === 'pemasukan' ? singkat(t.nilai) : t.nilai;
+            const tujuan = sim.target.jenis === 'pemasukan' ? singkat(t.target) : t.target;
+            const gagal = sim.target.jenis === 'tanpa-telat' && sim.telatHari > 0;
+            return (
+              <span className={`target${t.selesai ? ' tercapai' : ''}${gagal ? ' gagal' : ''}`}>
+                Target: {sim.target.teks} {gagal ? '· gagal, ada yang telat' : `(${nilai}/${tujuan})`}{t.selesai ? ' ✓' : ''}
+              </span>
+            );
+          })()}
+          {rataBintang(sim) !== null && <span className="bintang-hud">{bintangTeks(rataBintang(sim)!)} {rataBintang(sim)!.toFixed(1).replace('.', ',')}</span>}
+        </p>
         <div className="bar xp"><span style={{ width: `${xp(sim) * 20}%` }} /></div>
         <div className="statistik">
           <div><Ikon nama="koin" kelas="ikon-stat" /><span className="label">Uang</span><strong>{singkat(sim.uang)}</strong></div>
@@ -209,12 +275,20 @@ export default function App() {
             <div className="hud3d" aria-live="polite">
               <strong>{sim.profil.laundry}</strong>
               <span>Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
-              <span>{singkat(sim.uang)} · Reputasi {Math.round(sim.reputasi)}</span>
+              <span>{singkat(sim.uang)} · Reputasi {Math.round(sim.reputasi)} · {NAMA_CUACA[sim.cuaca]}</span>
+              {sim.acara && <span className="hud3d-acara">{NAMA_ACARA[sim.acara.id]}</span>}
               {tawaran.length > 0 && <span className="hud3d-tawaran">{tawaran.length} tawaran menunggu di loket</span>}
               {pesan && <span className="hud3d-pesan">{pesan}</span>}
             </div>
           )}
           <div className="tombol3d">
+            <button
+              className="tombol kecil"
+              onClick={() => { const b = !bisu; setBisu(b); panggung.current?.setBisu(b); }}
+              aria-pressed={!bisu}
+            >
+              {bisu ? 'Suara mati' : 'Suara'}
+            </button>
             <button className="tombol kecil" onClick={() => panggung.current?.resetKamera()} aria-label="Kembalikan kamera">Kamera</button>
             <button className="tombol kecil" onClick={() => setLayarPenuh((x) => !x)}>
               {layarPenuh ? 'Keluar' : 'Layar penuh'}
@@ -243,7 +317,7 @@ export default function App() {
                     <div className="baris-teks">
                       <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                       <span className="kecil">Noda {p.noda} · tenggat {waktu(p.tenggat)} · {rupiah(p.harga)}</span>
-                      <span className={`tag-antar${p.diantar ? ' diantar' : ''}`}>{p.diantar ? 'Diantar ke rumah' : 'Ambil sendiri, menunggu'}</span>
+                      <TagPesanan p={p} />
                     </div>
                     <div className="dua-tombol">
                       <button className="tombol-utama kecil" onClick={() => beri(aksiTerima(sim, p.id))}>Terima</button>
@@ -267,13 +341,14 @@ export default function App() {
                       <Ikon nama={p.ikon} />
                       <div className="baris-teks">
                         <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
-                        <span className="kecil">Tahap {NAMA_MESIN[TAHAP[p.fase]]} · noda {p.noda} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar' : 'menunggu'}</span>
+                        <span className="kecil">Tahap {NAMA_MESIN[TAHAP[p.fase]]} · noda {p.noda} · tenggat {waktu(p.tenggat)}</span>
+                        <TagPesanan p={p} />
                       </div>
                     </div>
                     {cocok.length === 0 ? (
                       <p className="kecil">
                         {muat.length === 0
-                          ? `Tidak ada ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang muat ${p.kg} kg. Naikkan level atau batalkan.`
+                          ? `Tidak ada ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang muat ${p.kg} kg${p.minLevel > 1 ? ` dengan level ${p.minLevel} ke atas` : ''}. Naikkan level atau batalkan.`
                           : `Semua ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang muat sedang dipakai.`}
                       </p>
                     ) : (
@@ -368,10 +443,18 @@ export default function App() {
                       </div>
                     </div>
                     <p className={`status-mesin ${m.rusak ? 'rusak' : p ? 'sibuk' : 'bebas'}`}>
-                      {m.rusak ? 'Rusak' : p ? `Mengerjakan ${p.kain} ${p.nama}, sisa ${sisa} jam` : 'Siap dipakai'}
+                      {m.rusak ? 'Rusak' : p ? `Mengerjakan ${p.kain} ${p.nama}, sisa ${durasiTeks(sisa)}` : 'Siap dipakai'}
                     </p>
                     {p && <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>}
+                    <p className={`kecil kondisi${kondisiMesin(m) < 40 ? ' buruk' : ''}`}>
+                      Kondisi {kondisiMesin(m)}%{kondisiMesin(m) < 40 ? ' · perlu servis, mudah rusak' : ''}
+                    </p>
                     <div className="dua-tombol">
+                      {!m.rusak && kondisiMesin(m) < 100 && (
+                        <button className="tombol kecil" onClick={() => beri(aksiServis(sim, m.id))} disabled={m.pesananId !== null}>
+                          Servis {singkat(BIAYA_SERVIS * m.level)}
+                        </button>
+                      )}
                       {m.rusak && (
                         <button className="tombol-utama kecil" onClick={() => beri(aksiPerbaiki(sim, m.id))}>
                           Perbaiki {singkat(BIAYA_PERBAIKAN * m.level)}
@@ -475,9 +558,59 @@ export default function App() {
               </div>
 
             </section>
+            {(sim.stafLaundry > 0 || sim.stafAntar > 0 || sim.stafKasir > 0) && (
+              <section className="kartu">
+                <h2>Tim</h2>
+                <p className="kecil">Energi turun saat bekerja dan pulih tiap pagi. Di bawah {BATAS_LELAH}, staf sering istirahat dan staf laundry lebih lambat. Skill naik dari pengalaman dan mempercepat kerja.</p>
+                {(['laundry', 'antar', 'kasir'] as PeranStaf[])
+                  .filter((r) => (r === 'laundry' ? sim.stafLaundry : r === 'antar' ? sim.stafAntar : sim.stafKasir) > 0)
+                  .map((r) => {
+                    const info = sim.stafInfo[r];
+                    return (
+                      <div className="baris" key={r}>
+                        <div className="baris-teks">
+                          <strong>{NAMA_PERAN[r]} · skill {levelStaf(info.xp)}</strong>
+                          <span className="kecil">Energi {Math.round(info.energi)}{info.energi < BATAS_LELAH ? ' · lelah, sering istirahat' : ''}</span>
+                          <div className={`bar energi${info.energi < BATAS_LELAH ? ' lelah' : ''}`}><span style={{ width: `${info.energi}%` }} /></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                <div className="dua-tombol">
+                  <button className="tombol-utama kecil" onClick={() => beri(aksiKopi(sim))}>
+                    Kopi untuk tim {singkat(HARGA_KOPI * (sim.stafLaundry + sim.stafAntar + sim.stafKasir))}
+                  </button>
+                  {sim.stafKasir > 0 && (
+                    <button className="tombol kecil" onClick={() => beri(aksiAturKasir(sim, !sim.kasirTolakKilat))} aria-pressed={sim.kasirTolakKilat}>
+                      Kasir {sim.kasirTolakKilat ? 'menolak' : 'menerima'} pesanan kilat
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+            <section className="kartu">
+              <h2>Dekorasi ruang tunggu</h2>
+              <p className="kecil">
+                Kenyamanan {kenyamanan(sim)}. Pelanggan yang menunggu lebih sabar {tambahanSabar(sim)} menit dan memberi ulasan lebih baik.
+              </p>
+              {DEKORASI.map((d) => {
+                const punya = sim.dekorasi.includes(d.id);
+                return (
+                  <div className="baris" key={d.id}>
+                    <div className="baris-teks">
+                      <strong>{d.nama} · +{d.nyaman} nyaman</strong>
+                      <span className="kecil">{d.ket}</span>
+                    </div>
+                    <button className="tombol-utama kecil" disabled={punya} onClick={() => beri(aksiBeliDekorasi(sim, d.id))}>
+                      {punya ? 'Terpasang' : `Beli ${singkat(d.harga)}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
             {(sim.stafLaundry === 0 || sim.stafAntar === 0 || sim.stafKasir === 0) && (
               <section className="kartu">
-                <h2>Staf</h2>
+                <h2>Rekrut staf</h2>
                 {sim.stafLaundry === 0 && (
                   <div className="baris">
                     <Ikon nama="setrika" />
@@ -558,6 +691,41 @@ export default function App() {
               ))}
             </section>
             <section className="kartu">
+              <h2>Ulasan pelanggan</h2>
+              <p className="kecil">
+                {rataBintang(sim) === null
+                  ? 'Belum ada ulasan. Bintang dihitung dari ketepatan waktu, noda, parfum, kilat, dan kenyamanan ruang tunggu.'
+                  : `Rata-rata ${rataBintang(sim)!.toFixed(1).replace('.', ',')} dari ${sim.bintangJumlah} ulasan. Empat bintang ke atas menaikkan reputasi, dua ke bawah menurunkan.`}
+              </p>
+              {sim.ulasan.slice(0, 6).map((u, i) => (
+                <div className="baris-laporan" key={`${u.nama}-${i}`}>
+                  <strong className="bintang">{bintangTeks(u.bintang)}</strong>
+                  <span>{u.nama}</span>
+                  <span className="kecil">“{u.alasan}” · hari {u.hari}</span>
+                </div>
+              ))}
+            </section>
+            <section className="kartu">
+              <h2>Pelanggan tetap</h2>
+              <p className="kecil">
+                Pelanggan yang puas (4 bintang ke atas) datang lagi. Setelah 3 kunjungan dengan rata-rata 4 bintang, tawarkan paket member {KG_MEMBER} kg seharga {rupiah(HARGA_MEMBER)}, dibayar di muka.
+              </p>
+              {sim.langganan.length === 0 && <p className="ket">Belum ada pelanggan tetap.</p>}
+              {sim.langganan.map((p) => (
+                <div className="baris" key={p.nama}>
+                  <div className="baris-teks">
+                    <strong>{p.nama} · {p.kunjungan} kunjungan</strong>
+                    <span className="kecil">
+                      {bintangTeks(p.puas)} {p.puas.toFixed(1).replace('.', ',')}{p.memberKg > 0 ? ` · member, sisa ${p.memberKg} kg` : ''}
+                    </span>
+                  </div>
+                  {bisaMember(p) && (
+                    <button className="tombol-utama kecil" onClick={() => beri(aksiTawarMember(sim, p.nama))}>Tawarkan member</button>
+                  )}
+                </div>
+              ))}
+            </section>
+            <section className="kartu">
               <h2>Biaya operasional</h2>
               <div className="ringkasan">
                 <div><span className="label">Listrik berjalan</span><strong>{rupiah(sim.tagihanListrik)}</strong></div>
@@ -633,9 +801,10 @@ export default function App() {
                 <button className="tombol kecil" onClick={tutup}>Tutup</button>
               </div>
               <p className="ket">
-                Noda {p.noda} · {rupiah(p.harga)} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar ke rumah' : 'ambil sendiri, menunggu di toko'}
+                Noda {p.noda} · {p.member ? 'dibayar kuota member' : rupiah(p.harga)} · tenggat {waktu(p.tenggat)}
                 {sisaTenggat < 30 ? ` · sisa ${Math.max(0, sisaTenggat)} menit!` : ''}
               </p>
+              <TagPesanan p={p} />
               {p.status === 'proses' && m && (
                 <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>
               )}
@@ -677,7 +846,7 @@ export default function App() {
         const p = sim.pesanan.find((x) => x.id === m.pesananId);
         const sisa = m.selesaiMenit ? Math.max(0, m.selesaiMenit - sim.menit) : 0;
         const cocok = sim.pesanan.filter(
-          (q) => q.status === 'antrian' && TAHAP[q.fase] === m.jenis && q.kg <= m.kapasitas,
+          (q) => q.status === 'antrian' && TAHAP[q.fase] === m.jenis && q.kg <= m.kapasitas && m.level >= q.minLevel,
         );
         return (
           <>
@@ -694,6 +863,10 @@ export default function App() {
                 {m.rusak ? 'Rusak' : p ? `Mengerjakan ${p.kain} ${p.nama}, sisa ${durasiTeks(sisa)}` : `Siap dipakai, muat ${m.kapasitas} kg`}
               </p>
               {p && <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>}
+              <p className={`kecil kondisi${kondisiMesin(m) < 40 ? ' buruk' : ''}`}>
+                Kondisi {kondisiMesin(m)}%{kondisiMesin(m) < 40 ? ' · perlu servis, mudah rusak' : ''}
+                {sim.acara?.id === 'padam' ? ' · listrik padam' : ''}
+              </p>
 
               {!m.rusak && cocok.length > 0 && (
                 <>
@@ -725,6 +898,11 @@ export default function App() {
                     Naik level {singkat(BIAYA_NAIK_LEVEL * m.level)}
                   </button>
                 )}
+                {!m.rusak && kondisiMesin(m) < 100 && (
+                  <button className="tombol kecil" onClick={() => beri(aksiServis(sim, m.id))} disabled={m.pesananId !== null}>
+                    Servis {singkat(BIAYA_SERVIS * m.level)}
+                  </button>
+                )}
               </div>
             </section>
           </>
@@ -750,7 +928,13 @@ export default function App() {
                 <div><span className="label">Saldo</span><strong>{rupiah(l.saldo)}</strong></div>
                 <div><span className="label">Selesai</span><strong>{l.selesai}</strong></div>
                 <div><span className="label">Telat</span><strong>{l.telat}</strong></div>
+                {l.bintang != null && <div><span className="label">Ulasan</span><strong className="bintang">{bintangTeks(l.bintang)} {l.bintang.toFixed(1).replace('.', ',')}</strong></div>}
               </div>
+              {l.target && (
+                <p className={`target-laporan${l.target.tercapai ? ' tercapai' : ''}`}>
+                  {l.target.tercapai ? `Target tercapai: ${l.target.teks}. Hadiah ${rupiah(l.target.hadiah)} sudah masuk pemasukan.` : `Target belum tercapai: ${l.target.teks}.`}
+                </p>
+              )}
               <div className={`profit-akhir ${l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>
                 <span className="label">Hasil akhir profit hari ini</span>
                 <strong>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</strong>

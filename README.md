@@ -52,6 +52,20 @@ Biaya promosi masuk laporan keuangan hari itu.
 - Upgrade pertama bisa langsung dilakukan. Upgrade berikutnya butuh level pemain minimal sama dengan level ruangan, biaya Rp 1,5 juta kali level ruangan, maksimal ruangan 4 atau 12 mesin.
 - Adegan 3D menata mesin sampai empat baris mengikuti kapasitas itu.
 
+## Pelanggan, ulasan, dan suasana toko
+
+- **Ulasan bintang.** Tiap pesanan yang selesai diberi 1 sampai 5 bintang. Bintang naik bila pesanan selesai jauh sebelum tenggat, noda dibersihkan dengan deterjen, ada parfum, pesanan kilat tepat janji, atau ruang tunggu nyaman. Bintang turun bila pesanan hampir telat, noda tanpa deterjen, atau pelanggan menunggu lebih dari 150 menit. Perubahan reputasi mengikuti bintang: 1–2 bintang menurunkan reputasi, 4–5 bintang menaikkannya. Ulasan terbaru dan rata-rata bintang ada di tab Laporan dan di kepala halaman.
+- **Pelanggan tetap dan member.** Pelanggan yang puas datang lagi dan dikenali dari wajah serta namanya. Setelah 3 kunjungan dengan rata-rata minimal 4 bintang, pelanggan bisa ditawari paket member 20 kg seharga Rp 765 ribu yang dibayar di muka. Pesanan member memotong kuota kg, bukan membayar lagi.
+- **Pesanan kilat.** Sekitar 14 persen tawaran adalah pesanan kilat: harga 1,7 kali lipat tetapi tenggatnya separuh. Staf kasir bisa diatur supaya tidak menerima pesanan kilat secara otomatis.
+- **Pesanan khusus.** Sekitar 12 persen tawaran adalah barang khusus. Jas pengantin (2–3 kg, Rp 150 ribu per kg) butuh mesin cuci minimal level 2. Karpet (6–8 kg) dicuci dua putaran. Seragam sekolah (9–12 kg) butuh mesin yang muat beratnya.
+- **Cuaca.** Cerah, mendung, atau hujan, berganti tiap pagi dan sesekali di tengah hari. Saat hujan pelanggan datang 35 persen lebih sering (jemuran rumah tidak kering) tetapi pengering 20 persen lebih lama. Adegan 3D menampilkan hujan, langit gelap, dan pelanggan berpayung.
+- **Kejadian acak.** Sekitar 30 persen hari punya satu kejadian. Listrik padam 60 menit (mesin berhenti, tidak bisa memulai, tagihan listrik berhenti). Inspeksi dinas kebersihan: denda Rp 250 ribu dan reputasi −3 bila ada mesin rusak atau kondisi di bawah 40 persen, reputasi +3 bila semua terawat. Laundry saingan buka: pelanggan berkurang 35 persen selama tiga hari.
+- **Energi dan skill staf.** Energi tiap staf turun saat bekerja dan pulih tiap pagi. Di bawah 25, staf duduk istirahat dan staf laundry 30 persen lebih lambat. Kopi untuk tim (Rp 25 ribu per staf) menambah energi 35. Skill naik dari pengalaman sampai level 5, tiap level mempercepat kerja 5 persen.
+- **Dekorasi ruang tunggu.** Tanaman hias (+5), kursi empuk (+10), TV (+15), dan AC (+20, listrik +8 per menit). Kenyamanan membuat pelanggan yang menunggu lebih sabar sampai 40 menit dan memberi bintang lebih baik. Dekorasi tampil di adegan 3D.
+- **Perawatan mesin.** Mesin aus saat bekerja. Makin aus, makin sering rusak. Servis Rp 75 ribu mengembalikan kondisi ke 100 persen, perbaikan hanya memulihkan separuh keausan.
+- **Target harian.** Tiap pagi muncul satu target: jumlah pesanan selesai, tanpa telat, rata-rata ulasan, atau pemasukan minimal. Target tercapai memberi hadiah Rp 300 sampai 500 ribu dan reputasi +2, tercatat di laporan harian.
+- **Suara.** Bunyi bel pintu, ting mesin selesai, koin, mesin rusak, dengung mesin, dan rintik hujan, semuanya disintesis Web Audio tanpa berkas. Tombol Suara di pojok adegan 3D mematikan atau menyalakannya, dan pilihan itu disimpan.
+
 ## Fitur umum game
 
 - Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Bunga 0,3 persen per hari ditambahkan ke pinjaman saat tagihan harian dibayar. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.
