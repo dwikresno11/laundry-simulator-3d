@@ -8,7 +8,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Terima atau tolak tawaran. Tanpa staf, pesanan dimasukkan manual ke mesin.
 - Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Mengantar tetap manual.
 - Pesanan di antrean bisa dibatalkan, terutama bila tidak ada mesin yang muat beratnya. Reputasi turun 2, tidak dihitung telat.
-- Tiap tahap butuh mesin yang sesuai. Lama kerja berbanding lurus dengan berat: cuci 12, kering 9, setrika 6 menit per kg dibagi level mesin, ditambah penalti noda saat mencuci. Estimasi menit tampil di tombol mulai.
+- Tiap tahap butuh mesin yang sesuai. Lama kerja berbanding lurus dengan berat: cuci 4, kering 2,5, setrika 1,5 menit per kg dibagi level mesin, ditambah 5 menit per tingkat noda saat mencuci atau 2 menit bila pakai deterjen. Estimasi tampil di tombol mulai, dalam menit atau jam bila lebih dari 60 menit.
 - Mengantar masuk uang dan menaikkan reputasi. Telat membatalkan pesanan dan menurunkan reputasi.
 - Mesin bisa rusak saat dipakai. Perbaiki, naikkan level, atau beli unit baru.
 - Deterjen memangkas waktu mencuci pakaian bernoda, parfum menaikkan pendapatan, staf mengantar otomatis.

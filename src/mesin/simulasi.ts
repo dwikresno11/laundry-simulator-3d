@@ -23,6 +23,17 @@ export const JAM_TUTUP = '21.00';
 export const TARIF_LISTRIK: Record<JenisMesin, number> = { cuci: 18, kering: 35, setrika: 12 };
 export const TARIF_AIR = 20;
 export const TARIF_SIAGA = 2;
+export const MENIT_PER_KG: Record<JenisMesin, number> = { cuci: 4, kering: 2.5, setrika: 1.5 };
+export const MENIT_NODA = 5;
+export const MENIT_NODA_DETERJEN = 2;
+
+export function durasiTeks(menit: number): string {
+  const n = Math.max(0, Math.round(menit));
+  if (n < 60) return `${n} menit`;
+  const jam = Math.floor(n / 60);
+  const sisa = n % 60;
+  return sisa > 0 ? `${jam} jam ${sisa} menit` : `${jam} jam`;
+}
 export const SEWA_PER_MENIT = 185;
 export const GAJI_HARIAN = 350000;
 export const BUNGA_HARIAN = 0.003;
@@ -109,7 +120,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
   const kg = 2 + Math.floor(acak(s) * 8);
   const noda = 1 + Math.floor(acak(s) * 3);
   const harga = Math.round((kg * kain.dasar + noda * 20000) / 1000) * 1000;
-  const tenggat = s.menit + Math.max(180, 240 + kg * 20 - noda * 5);
+  const tenggat = s.menit + Math.max(90, 120 + kg * 8 - noda * 5);
   s.jumlahPesanan += 1;
   return {
     id: s.jumlahPesanan,
@@ -368,8 +379,8 @@ function mesinCocok(q: Pesanan, m: Mesin): boolean {
 
 export function perkiraanDurasi(s: SimulasiState, q: Pesanan, mm: Mesin): number {
   const pakaiDeterjen = mm.jenis === 'cuci' && q.noda > 0 && s.deterjen > 0;
-  const dasar = q.kg * (mm.jenis === 'cuci' ? 12 : mm.jenis === 'kering' ? 9 : 6) / mm.level;
-  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? 4 : 10) : 0;
+  const dasar = q.kg * MENIT_PER_KG[mm.jenis] / mm.level;
+  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? MENIT_NODA_DETERJEN : MENIT_NODA) : 0;
   return Math.max(5, Math.ceil(dasar + tambah));
 }
 
@@ -398,7 +409,7 @@ function isiOtomatis(s: SimulasiState): number {
     const m = s.mesin.find((x) => mesinCocok(q, x));
     if (!m) continue;
     const durasi = mulaiInternal(s, q, m);
-    catat(s, `Staf memasukkan ${q.kain} ${q.nama} ke ${NAMA_MESIN[m.jenis]} #${m.id}, ${durasi} menit.`);
+    catat(s, `Staf memasukkan ${q.kain} ${q.nama} ke ${NAMA_MESIN[m.jenis]} #${m.id}, ${durasiTeks(durasi)}.`);
     jumlah += 1;
   }
   return jumlah;
@@ -468,7 +479,7 @@ export function aksiMulai(masuk: SimulasiState, pesananId: number, mesinId: numb
   const q = s.pesanan.find((x) => x.id === pesananId)!;
   const mm = s.mesin.find((x) => x.id === mesinId)!;
   const durasi = mulaiInternal(s, q, mm);
-  return { state: s, pesan: `${NAMA_MESIN[mm.jenis]} jalan ${durasi} menit untuk ${q.kain} ${q.nama}.` };
+  return { state: s, pesan: `${NAMA_MESIN[mm.jenis]} jalan ${durasiTeks(durasi)} untuk ${q.kain} ${q.nama}.` };
 }
 
 export function aksiAntar(masuk: SimulasiState, id: number): HasilAksi {

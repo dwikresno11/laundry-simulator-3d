@@ -38,6 +38,7 @@ import {
   totalTagihan,
   biayaUpgradeRuangan,
   kapasitasRuangan,
+  durasiTeks,
   MAKS_RUANGAN,
   LENCANA,
   GAJI_HARIAN,
@@ -239,7 +240,7 @@ export default function App() {
                       <div className="pilih-mesin">
                         {cocok.slice(0, 1).map((m) => (
                           <button className="tombol kecil" key={m.id} onClick={() => beri(aksiMulai(sim, p.id, m.id))}>
-                            Mulai: {NAMA_MESIN[m.jenis]} #{m.id} · L{m.level} · {perkiraanDurasi(sim, p, m)} menit
+                            Mulai: {NAMA_MESIN[m.jenis]} #{m.id} · L{m.level} · {durasiTeks(perkiraanDurasi(sim, p, m))}
                           </button>
                         ))}
                       </div>
@@ -266,7 +267,7 @@ export default function App() {
                       <Ikon nama={p.ikon} />
                       <div className="baris-teks">
                         <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
-                        <span className="kecil">{m ? NAMA_MESIN[m.jenis] : 'Mesin'} · sisa {sisa} menit · tenggat {waktu(p.tenggat)}</span>
+                        <span className="kecil">{m ? NAMA_MESIN[m.jenis] : 'Mesin'} · sisa {durasiTeks(sisa)} · tenggat {waktu(p.tenggat)}</span>
                       </div>
                     </div>
                     <div className="bar"><span style={{ width: `${(m ? progresMesin(sim, m.id) : 0) * 100}%` }} /></div>
@@ -549,7 +550,7 @@ export default function App() {
                 <button className="tombol kecil" onClick={() => setPilihMesin(null)}>Tutup</button>
               </div>
               <p className={`status-mesin ${m.rusak ? 'rusak' : p ? 'sibuk' : 'bebas'}`}>
-                {m.rusak ? 'Rusak' : p ? `Mengerjakan ${p.kain} ${p.nama}, sisa ${sisa} menit` : `Siap dipakai, muat ${m.kapasitas} kg`}
+                {m.rusak ? 'Rusak' : p ? `Mengerjakan ${p.kain} ${p.nama}, sisa ${durasiTeks(sisa)}` : `Siap dipakai, muat ${m.kapasitas} kg`}
               </p>
               {p && <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>}
 
@@ -563,7 +564,7 @@ export default function App() {
                         key={q.id}
                         onClick={() => { beri(aksiMulai(sim, q.id, m.id)); setPilihMesin(null); }}
                       >
-                        {q.nama} · {q.kain} {q.kg} kg · {perkiraanDurasi(sim, q, m)} menit
+                        {q.nama} · {q.kain} {q.kg} kg · {durasiTeks(perkiraanDurasi(sim, q, m))}
                       </button>
                     ))}
                   </div>
