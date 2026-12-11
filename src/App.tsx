@@ -13,6 +13,7 @@ import {
   NAMA_MESIN,
   aksiAntar,
   aksiBatal,
+  aksiUpgradeRuangan,
   aksiBayarPinjaman,
   aksiPinjam,
   aksiUbahProfil,
@@ -32,6 +33,9 @@ import {
   waktu,
   progresMesin,
   totalTagihan,
+  biayaUpgradeRuangan,
+  kapasitasRuangan,
+  MAKS_RUANGAN,
   LENCANA,
   PAKET_BAYAR,
   PAKET_PINJAMAN,
@@ -39,7 +43,7 @@ import {
   xp,
 } from './mesin/simulasi';
 
-const KUNCI = 'laundry:simpan:v5';
+const KUNCI = 'laundry:simpan:v6';
 const JEDA_DASAR = 1000;
 const MAKS_KEJAR = 240;
 
@@ -70,7 +74,7 @@ function muat(): SimulasiState {
     const t = localStorage.getItem(KUNCI);
     if (!t) return kosong;
     const d = JSON.parse(t) as Simpan;
-    if (!d.sim || d.sim.versi !== 4) return kosong;
+    if (!d.sim || d.sim.versi !== 5) return kosong;
     let s = d.sim;
     // Waktu nyata yang terlewat saat halaman tertutup dikejar, dibatasi 240 menit permainan.
     const lewat = Date.now() - (d.waktuNyata || Date.now());
@@ -152,7 +156,7 @@ export default function App() {
         <div className="hud-atas">
           <div>
             <p className="label">Halo, {sim.profil.nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</p>
-            <strong className="judul">{sim.profil.laundry} · Lv {level(sim)}</strong>
+            <strong className="judul">{sim.profil.laundry} · Lv {level(sim)} · Ruang {sim.ruangan}</strong>
           </div>
         </div>
         <p className="kecil catatan-waktu">Waktu berjalan. 1 detik = 1 menit. Tagihan berjalan {singkat(totalTagihan(sim))}{sim.utang > 0 ? ` · Utang ${singkat(sim.utang)}` : ''}.</p>
@@ -279,7 +283,7 @@ export default function App() {
           <>
             <div className="kepala-bagian">
               <h1>Mesin</h1>
-              <span className="kecil">{sim.mesin.length} unit</span>
+              <span className="kecil">{sim.mesin.length} dari {kapasitasRuangan(sim)} unit</span>
             </div>
             <div className="sub-tab">
               {TAHAP.map((jenis) => (
@@ -349,6 +353,20 @@ export default function App() {
               ))}
             </section>
             <section className="kartu">
+              <h2>Ruangan</h2>
+              <p className="kecil">
+                Level ruangan {sim.ruangan} dari {MAKS_RUANGAN} · muat {kapasitasRuangan(sim)} mesin · butuh level {sim.ruangan + 1} untuk naik.
+              </p>
+              <p className="ket">Jumlah mesin mengikuti ruangan, dan ruangan mengikuti level pemain.</p>
+              <button
+                className="tombol-utama"
+                onClick={() => beri(aksiUpgradeRuangan(sim))}
+                disabled={sim.ruangan >= MAKS_RUANGAN || level(sim) <= sim.ruangan || sim.uang < biayaUpgradeRuangan(sim)}
+              >
+                Upgrade ruangan · {rupiah(biayaUpgradeRuangan(sim))}
+              </button>
+            </section>
+            <section className="kartu">
               <h2>Perlengkapan</h2>
               <div className="baris">
                 <Ikon nama="deterjen" />
@@ -395,7 +413,8 @@ export default function App() {
                 <div><span className="label">Reputasi</span><strong>{Math.round(sim.reputasi)}</strong></div>
                 <div><span className="label">Selesai</span><strong>{sim.selesai}</strong></div>
                 <div><span className="label">Telat</span><strong>{sim.telat}</strong></div>
-                <div><span className="label">Mesin</span><strong>{sim.mesin.length}</strong></div>
+                <div><span className="label">Mesin</span><strong>{sim.mesin.length} / {kapasitasRuangan(sim)}</strong></div>
+                <div><span className="label">Level ruangan</span><strong>{sim.ruangan}</strong></div>
                 <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
               </div>
             </section>

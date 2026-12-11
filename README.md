@@ -26,6 +26,12 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Tokoh pelanggan muncul di konter mengikuti status pesanan.
 - Bayangan 512 px dan pixel ratio maksimal 1,5 untuk menjaga beban ponsel.
 
+## Ruangan dan level
+
+- Kapasitas mesin = 3 kali level ruangan, jadi jumlah mesin berbanding lurus dengan upgrade ruangan.
+- Upgrade ruangan butuh level pemain yang lebih tinggi dari level ruangan, biaya Rp 1,5 juta kali level ruangan, maksimal ruangan 4 atau 12 mesin.
+- Adegan 3D menata mesin sampai empat baris mengikuti kapasitas itu.
+
 ## Fitur umum game
 
 - Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Bunga 0,3 persen per hari ditambahkan ke pinjaman saat tagihan harian dibayar. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.

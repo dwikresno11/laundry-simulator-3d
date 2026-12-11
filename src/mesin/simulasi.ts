@@ -26,6 +26,17 @@ export const BUNGA_HARIAN = 0.003;
 export const MAKS_PINJAMAN = 20000000;
 export const PAKET_PINJAMAN = [2000000, 5000000, 10000000];
 export const PAKET_BAYAR = [500000, 1000000];
+export const MAKS_RUANGAN = 4;
+export const MESIN_PER_RUANGAN = 3;
+export const BIAYA_UPGRADE_RUANGAN = 1500000;
+
+export function kapasitasRuangan(s: SimulasiState): number {
+  return s.ruangan * MESIN_PER_RUANGAN;
+}
+
+export function biayaUpgradeRuangan(s: SimulasiState): number {
+  return BIAYA_UPGRADE_RUANGAN * s.ruangan;
+}
 
 export function level(s: SimulasiState): number {
   return 1 + Math.floor(s.selesai / 5);
@@ -109,7 +120,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
 
 export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
   const s: SimulasiState = {
-    versi: 4,
+    versi: 5,
     benih,
     menit: 0,
     uang: 5000000,
@@ -131,6 +142,7 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     biayaDeterjen: 0,
     biayaDibayar: 0,
     utang: 0,
+    ruangan: 1,
     pinjaman: 0,
     bungaDibayar: 0,
     profil: { nama: 'Pemilik', laundry: 'Laundry Bersih' },
@@ -405,6 +417,7 @@ export function aksiPerbaiki(masuk: SimulasiState, id: number): HasilAksi {
 
 export function aksiBeliMesin(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {
   const biaya = HARGA_MESIN[jenis];
+  if (masuk.mesin.length >= kapasitasRuangan(masuk)) return gagal(masuk, 'Ruangan penuh. Upgrade ruangan dulu.');
   if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
   const s = structuredClone(masuk);
   s.uang -= biaya;
@@ -490,6 +503,19 @@ export function aksiUbahProfil(masuk: SimulasiState, nama: string, laundry: stri
 
 function singkatPinjaman(n: number): string {
   return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+}
+
+export function aksiUpgradeRuangan(masuk: SimulasiState): HasilAksi {
+  if (masuk.ruangan >= MAKS_RUANGAN) return gagal(masuk, 'Ruangan sudah maksimal.');
+  if (level(masuk) <= masuk.ruangan) return gagal(masuk, 'Naikkan level dulu untuk memperluas ruangan.');
+  const biaya = biayaUpgradeRuangan(masuk);
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup untuk upgrade ruangan.');
+  const s = structuredClone(masuk);
+  s.uang -= biaya;
+  s.biayaDibayar += biaya;
+  s.ruangan += 1;
+  catat(s, `Ruangan naik ke level ${s.ruangan}. Muat ${kapasitasRuangan(s)} mesin, sejalan dengan level ${level(s)}.`);
+  return { state: s, pesan: `Ruangan level ${s.ruangan}, sekarang muat ${kapasitasRuangan(s)} mesin.` };
 }
 
 export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {

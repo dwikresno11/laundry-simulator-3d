@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, buatAwal, level, menitBerikut, totalTagihan } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, kapasitasRuangan, level, menitBerikut, totalTagihan } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -112,3 +112,24 @@ const reset = buatAwal(777);
 const resetOk = reset.uang === 5000000 && reset.pinjaman === 0 && reset.profil.nama === 'Pemilik' && reset.pesanan.filter((p) => p.status === 'tawaran').length === 3;
 console.log('reset ke awal:', resetOk ? 'LULUS' : 'GAGAL');
 if (!resetOk) process.exit(1);
+
+// Ruangan berbanding lurus dengan level dan membatasi jumlah mesin.
+const r0 = buatAwal(4242);
+console.log('kapasitas awal:', kapasitasRuangan(r0), '| level', level(r0));
+const penuh = aksiBeliMesin(r0, 'cuci');
+const penuhOk = penuh.state === r0 && kapasitasRuangan(r0) === 3;
+console.log('ruangan penuh menolak mesin:', penuhOk ? 'LULUS' : 'GAGAL');
+if (!penuhOk) process.exit(1);
+
+let r1 = structuredClone(r0);
+r1.selesai = 5;
+r1.uang = 20000000;
+const r2 = aksiUpgradeRuangan(r1).state;
+const naikOk = r2.ruangan === 2 && kapasitasRuangan(r2) === 6 && level(r2) === 2;
+console.log('upgrade ruangan ikut level:', naikOk ? 'LULUS' : 'GAGAL', '| kapasitas', kapasitasRuangan(r2));
+if (!naikOk) process.exit(1);
+
+const r3 = aksiBeliMesin(r2, 'cuci').state;
+const beliOk = r3.mesin.length === 4;
+console.log('beli mesin setelah upgrade:', beliOk ? 'LULUS' : 'GAGAL');
+if (!beliOk) process.exit(1);

@@ -228,7 +228,7 @@ export class Panggung {
   private slot(i: number): { x: number; z: number } {
     const kolom = i % 3;
     const baris = Math.floor(i / 3);
-    return { x: -3.2 + kolom * 3.2, z: -2.4 + baris * 2.7 };
+    return { x: -3.2 + kolom * 3.2, z: -2.4 + baris * 2.0 };
   }
 
   private buatMesin(m: Mesin, i: number): DataMesin {
