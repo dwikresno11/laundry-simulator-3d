@@ -64,13 +64,13 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 - **Toko**: mesin baru, promosi, ruangan, perlengkapan, bank, staf.
 - **Laporan**: ringkasan, laporan harian, biaya operasional, profil, pencapaian, reset, catatan.
 - **Popup tutup hari**: pemasukan hijau, pengeluaran merah, hasil akhir profit hari itu.
-- **Adegan 3D**: kamera ortografis isometrik, klik mesin membuka panel aksi, drum berputar, lampu status, tokoh pelanggan di konter.
+- **Adegan 3D**: diorama isometrik yang hidup: pelanggan berjalan masuk, antre, duduk, dan pulang; staf berjalan ke mesin; keranjang berpindah antar tahap; mesin bergetar dengan air, uap, dan asap; cahaya dan jam dinding mengikuti jam permainan. Klik mesin membuka panel mesin, klik pelanggan atau keranjang membuka panel pesanan, mode layar penuh tersedia.
 
 ## Teknologi dan aset
 
 - Vite, React, TypeScript, Three.js. Semua geometri 3D dari kode, tanpa berkas model.
-- Metode `bangunRuangan()` dan 12 ikon SVG dihasilkan model Gemini-4-Argon lewat OpenCode Go.
-- Bayangan 512 px, pixel ratio maksimal 1,5, kamera putar dan zoom terbatas untuk menjaga beban ponsel.
+- 12 ikon SVG dihasilkan model Gemini-4-Argon lewat OpenCode Go. Adegan 3D ditulis ulang sebagai diorama beranimasi.
+- Bayangan 1024 px, pixel ratio maksimal 1,5, partikel dari kolam terbatas, kamera putar dan zoom terbatas untuk menjaga beban ponsel.
 - Simpanan `localStorage` kunci `laundry:simpan:v8`, versi state 7.
 
 ## Pengujian

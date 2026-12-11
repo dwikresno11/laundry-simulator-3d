@@ -106,6 +106,8 @@ export default function App() {
   const [namaProfil, setNamaProfil] = useState(sim.profil.nama);
   const [laundryProfil, setLaundryProfil] = useState(sim.profil.laundry);
   const [pilihMesin, setPilihMesin] = useState<number | null>(null);
+  const [pilihPesanan, setPilihPesanan] = useState<number | null>(null);
+  const [layarPenuh, setLayarPenuh] = useState(false);
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
   const panggung = useRef<Panggung | null>(null);
@@ -116,7 +118,10 @@ export default function App() {
 
   useEffect(() => {
     if (!wadah.current) return;
-    const p = new Panggung(wadah.current, { onPilihMesin: (id) => setPilihMesin(id) });
+    const p = new Panggung(wadah.current, {
+      onPilihMesin: (id) => { setPilihPesanan(null); setPilihMesin(id); },
+      onPilihPesanan: (id) => { setPilihMesin(null); setPilihPesanan(id); },
+    });
     panggung.current = p;
     return () => {
       p.hancur();
@@ -127,6 +132,14 @@ export default function App() {
   useEffect(() => {
     panggung.current?.perbarui(sim);
   }, [sim]);
+
+  useEffect(() => {
+    document.body.classList.toggle('kunci-gulir', layarPenuh);
+    if (!layarPenuh) return;
+    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setLayarPenuh(false); };
+    window.addEventListener('keydown', tutup);
+    return () => window.removeEventListener('keydown', tutup);
+  }, [layarPenuh]);
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
 
@@ -186,8 +199,28 @@ export default function App() {
       </header>
 
       <main className="isi">
-        <div className="panggung3d" ref={wadah} aria-label="Adegan laundry tiga dimensi" />
-        <p className="kecil petunjuk3d">Putar dan perbesar dengan jari. Klik mesin untuk membuka aksinya.</p>
+        <div className={`bingkai3d${layarPenuh ? ' penuh' : ''}`}>
+          <div className="panggung3d" ref={wadah} aria-label="Adegan laundry tiga dimensi" />
+          {layarPenuh && (
+            <div className="hud3d" aria-live="polite">
+              <strong>{sim.profil.laundry}</strong>
+              <span>Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
+              <span>{singkat(sim.uang)} · Reputasi {Math.round(sim.reputasi)}</span>
+              {tawaran.length > 0 && <span className="hud3d-tawaran">{tawaran.length} tawaran menunggu di loket</span>}
+              {pesan && <span className="hud3d-pesan">{pesan}</span>}
+            </div>
+          )}
+          <div className="tombol3d">
+            <button className="tombol kecil" onClick={() => panggung.current?.resetKamera()} aria-label="Kembalikan kamera">Kamera</button>
+            <button className="tombol kecil" onClick={() => setLayarPenuh((x) => !x)}>
+              {layarPenuh ? 'Keluar' : 'Layar penuh'}
+            </button>
+          </div>
+        </div>
+        <p className="kecil petunjuk3d">
+          Seret untuk memutar, cubit atau gulir untuk memperbesar, dua jari untuk menggeser. Klik mesin, pelanggan, atau keranjang
+          untuk aksinya. Klik ganda untuk mendekat.
+        </p>
         {pesan && <div className="kotak-info" role="status">{pesan}</div>}
 
         {tab === 'antrean' && (
@@ -552,6 +585,67 @@ export default function App() {
           </>
         )}
       </main>
+
+      {pilihPesanan !== null && (() => {
+        const p = sim.pesanan.find((x) => x.id === pilihPesanan);
+        if (!p || !['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)) return null;
+        const tutup = () => setPilihPesanan(null);
+        const cocok = p.status === 'antrian' ? mesinUntuk(p.fase, p.kg) : [];
+        const m = p.mesinId !== null ? sim.mesin.find((x) => x.id === p.mesinId) : undefined;
+        const sisaTenggat = p.tenggat - sim.menit;
+        const judulStatus: Record<string, string> = {
+          tawaran: 'Tawaran di loket',
+          antrian: `Menunggu tahap ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()}`,
+          proses: m ? `Di ${NAMA_MESIN[m.jenis].toLowerCase()} #${m.id}` : 'Sedang diproses',
+          siap: 'Siap diambil di loket',
+        };
+        return (
+          <>
+            <div className="tirai" onClick={tutup} />
+            <section className="panel-mesin" aria-label={`Pesanan ${p.nama}`}>
+              <div className="panel-kepala">
+                <div>
+                  <p className="label">{judulStatus[p.status]}</p>
+                  <h2>{p.nama} · {p.kain} {p.kg} kg</h2>
+                </div>
+                <button className="tombol kecil" onClick={tutup}>Tutup</button>
+              </div>
+              <p className="ket">
+                Noda {p.noda} · {rupiah(p.harga)} · tenggat {waktu(p.tenggat)}
+                {sisaTenggat < 30 ? ` · sisa ${Math.max(0, sisaTenggat)} menit!` : ''}
+              </p>
+              {p.status === 'proses' && m && (
+                <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>
+              )}
+              <div className="dua-tombol">
+                {p.status === 'tawaran' && (
+                  <>
+                    <button className="tombol-utama kecil" onClick={() => { beri(aksiTerima(sim, p.id)); tutup(); }}>Terima</button>
+                    <button className="tombol kecil" onClick={() => { beri(aksiTolak(sim, p.id)); tutup(); }}>Tolak</button>
+                  </>
+                )}
+                {p.status === 'antrian' && cocok.slice(0, 1).map((mm) => (
+                  <button className="tombol-utama kecil" key={mm.id} onClick={() => { beri(aksiMulai(sim, p.id, mm.id)); tutup(); }}>
+                    Mulai: {NAMA_MESIN[mm.jenis]} #{mm.id} · {durasiTeks(perkiraanDurasi(sim, p, mm))}
+                  </button>
+                ))}
+                {p.status === 'antrian' && cocok.length === 0 && (
+                  <p className="kecil">Belum ada {NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} kosong yang muat {p.kg} kg.</p>
+                )}
+                {p.status === 'antrian' && (
+                  <button className="tombol kecil" onClick={() => { beri(aksiBatal(sim, p.id)); tutup(); }}>Batalkan</button>
+                )}
+                {p.status === 'siap' && (
+                  <button className="tombol-utama kecil" onClick={() => { beri(aksiAntar(sim, p.id)); tutup(); }}>Serahkan ke pelanggan</button>
+                )}
+                {m && (
+                  <button className="tombol kecil" onClick={() => { panggung.current?.sorotMesin(m.id); tutup(); }}>Lihat mesin</button>
+                )}
+              </div>
+            </section>
+          </>
+        );
+      })()}
 
       {pilihMesin !== null && (() => {
         const m = sim.mesin.find((x) => x.id === pilihMesin);
