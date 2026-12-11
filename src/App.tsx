@@ -424,7 +424,7 @@ export default function App() {
       label: 'Lihat keuangan', aksi: keMenu('keuangan'),
     });
   }
-  if (sim.deterjen <= BATAS_STOK_DETERJEN && !sim.kasirStok) {
+  if (sim.deterjen <= BATAS_STOK_DETERJEN && (!sim.kasirStok || !daftarCabang(sim).some((c) => (c.stafKasir ?? 0) > 0))) {
     notifikasi.push({
       id: 'deterjen', penting: false,
       judul: 'Deterjen hampir habis',
