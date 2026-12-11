@@ -1,5 +1,5 @@
 import { TAHAP } from './tipe';
-import type { HasilAksi, JenisMesin, Pesanan, SimulasiState } from './tipe';
+import type { HasilAksi, JenisMesin, Mesin, Pesanan, SimulasiState } from './tipe';
 
 export const HARGA_MESIN: Record<JenisMesin, number> = { cuci: 1800000, kering: 1500000, setrika: 900000 };
 export const NAMA_MESIN: Record<JenisMesin, string> = {
@@ -181,6 +181,8 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
     catat(s, `Pesanan ${p.nama} telat dan dibatalkan. Reputasi turun 2.`);
   }
 
+  isiOtomatis(s);
+
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
   if (aktif < 6 && acak(s) < 0.012 + s.reputasi / 10000) {
     const p = buatPesanan(s);
@@ -196,6 +198,42 @@ function gagal(masuk: SimulasiState, pesan: string): HasilAksi {
   return { state: masuk, pesan };
 }
 
+function mesinCocok(q: Pesanan, m: Mesin): boolean {
+  return m.jenis === TAHAP[q.fase] && !m.rusak && m.pesananId === null && m.kapasitas >= q.kg;
+}
+
+function mulaiInternal(s: SimulasiState, q: Pesanan, mm: Mesin): number {
+  const pakaiDeterjen = mm.jenis === 'cuci' && q.noda > 0 && s.deterjen > 0;
+  const dasar = q.kg * (mm.jenis === 'cuci' ? 12 : mm.jenis === 'kering' ? 9 : 6) / mm.level;
+  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? 4 : 10) : 0;
+  const durasi = Math.max(5, Math.ceil(dasar + tambah));
+  if (pakaiDeterjen) {
+    s.deterjen -= 1;
+    catat(s, `Deterjen dipakai untuk noda ${q.noda}. Sisa ${s.deterjen}.`);
+  }
+  mm.pesananId = q.id;
+  mm.mulaiMenit = s.menit;
+  mm.selesaiMenit = s.menit + durasi;
+  q.status = 'proses';
+  q.mesinId = mm.id;
+  return durasi;
+}
+
+function isiOtomatis(s: SimulasiState): number {
+  let jumlah = 0;
+  const menunggu = s.pesanan
+    .filter((q) => q.status === 'antrian' && q.fase === 0)
+    .sort((a, b) => a.tenggat - b.tenggat);
+  for (const q of menunggu) {
+    const m = s.mesin.find((x) => mesinCocok(q, x));
+    if (!m) break;
+    const durasi = mulaiInternal(s, q, m);
+    catat(s, `${q.kain} ${q.nama} otomatis masuk ${NAMA_MESIN[m.jenis]} #${m.id}, ${durasi} menit.`);
+    jumlah += 1;
+  }
+  return jumlah;
+}
+
 export function aksiTerima(masuk: SimulasiState, id: number): HasilAksi {
   const p = masuk.pesanan.find((x) => x.id === id);
   if (!p || p.status !== 'tawaran') return gagal(masuk, 'Pesanan tidak tersedia.');
@@ -203,7 +241,13 @@ export function aksiTerima(masuk: SimulasiState, id: number): HasilAksi {
   const q = s.pesanan.find((x) => x.id === id)!;
   q.status = 'antrian';
   catat(s, `Pesanan ${q.nama} diterima. Mulai dari tahap cuci.`);
-  return { state: s, pesan: `Pesanan ${q.nama} masuk antrean.` };
+  const otomatis = isiOtomatis(s);
+  return {
+    state: s,
+    pesan: otomatis > 0
+      ? `Pesanan ${q.nama} langsung masuk mesin cuci yang kosong.`
+      : `Pesanan ${q.nama} masuk antrean, mesin cuci sedang penuh.`,
+  };
 }
 
 export function aksiTolak(masuk: SimulasiState, id: number): HasilAksi {
@@ -230,19 +274,7 @@ export function aksiMulai(masuk: SimulasiState, pesananId: number, mesinId: numb
   const s = structuredClone(masuk);
   const q = s.pesanan.find((x) => x.id === pesananId)!;
   const mm = s.mesin.find((x) => x.id === mesinId)!;
-  const pakaiDeterjen = mm.jenis === 'cuci' && q.noda > 0 && s.deterjen > 0;
-  const dasar = q.kg * (mm.jenis === 'cuci' ? 12 : mm.jenis === 'kering' ? 9 : 6) / mm.level;
-  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? 4 : 10) : 0;
-  const durasi = Math.max(5, Math.ceil(dasar + tambah));
-  if (pakaiDeterjen) {
-    s.deterjen -= 1;
-    catat(s, `Deterjen dipakai untuk noda ${q.noda}. Sisa ${s.deterjen}.`);
-  }
-  mm.pesananId = q.id;
-  mm.mulaiMenit = s.menit;
-  mm.selesaiMenit = s.menit + durasi;
-  q.status = 'proses';
-  q.mesinId = mm.id;
+  const durasi = mulaiInternal(s, q, mm);
   return { state: s, pesan: `${NAMA_MESIN[mm.jenis]} jalan ${durasi} menit untuk ${q.kain} ${q.nama}.` };
 }
 

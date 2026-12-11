@@ -182,6 +182,7 @@ export default function App() {
 
             <section className="kartu">
               <h2>Siap diproses</h2>
+              <p className="ket kecil">Menerima pelanggan otomatis mengisi mesin cuci yang kosong.</p>
               {antrian.length === 0 && <p className="ket">Tidak ada pesanan di antrean.</p>}
               {antrian.map((p) => {
                 const cocok = mesinUntuk(p.fase, p.kg);

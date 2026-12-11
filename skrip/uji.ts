@@ -32,3 +32,15 @@ const nan = hasil.some((s) => !Number.isFinite(s.uang) || !Number.isFinite(s.rep
 const rusak = hasil.some((s) => s.pesanan.some((p) => p.status === 'proses' && p.mesinId === null));
 console.log(rusak ? 'HASIL: GAGAL (pesanan tanpa mesin)' : nan ? 'HASIL: GAGAL (NaN)' : 'HASIL: LULUS');
 if (nan || rusak) process.exit(1);
+
+// Menerima pelanggan harus otomatis mengisi mesin cuci yang kosong.
+const awal = buatAwal(77);
+const tawaran = awal.pesanan.find((p) => p.status === 'tawaran' && p.kg <= 8)!;
+const diterima = aksiTerima(awal, tawaran.id).state;
+const mesinCuci = diterima.mesin.find((m) => m.jenis === 'cuci')!;
+const pesanan = diterima.pesanan.find((p) => p.id === tawaran.id)!;
+console.log(
+  'auto isi:',
+  mesinCuci.pesananId === tawaran.id && pesanan.status === 'proses' ? 'LULUS' : 'GAGAL',
+);
+if (mesinCuci.pesananId !== tawaran.id || pesanan.status !== 'proses') process.exit(1);
