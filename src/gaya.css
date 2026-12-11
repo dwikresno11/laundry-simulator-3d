@@ -322,3 +322,22 @@ button.chip { cursor: pointer; }
   .dok-ikon button { width: 50px; height: 50px; }
   .hud-angka .chip { padding: 3px 7px; }
 }
+
+/* ---------- Peta kota ---------- */
+.tombol.lebar { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; color: var(--biru); font-weight: 600; }
+.tombol.lebar svg { width: 20px; height: 20px; }
+.dok-ikon .pemisah-dok { width: 1px; align-self: stretch; margin: 8px 2px; background: var(--garis); }
+.dok-ikon button.tombol-kota { color: var(--biru); background: rgba(217, 165, 59, 0.18); }
+.dok-ikon button.tombol-kota.aktif { background: #d9a53b; color: #221d19; }
+.kartu-lahan {
+  position: absolute; z-index: 7; left: 50%; transform: translateX(-50%);
+  bottom: calc(86px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 16px));
+  background: var(--kertas); border: 1px solid var(--garis); border-radius: 18px; padding: 14px 16px 16px;
+  box-shadow: 0 10px 34px rgba(34, 29, 25, 0.22); animation: muncul-panel 0.2s ease-out;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.kartu-lahan h2 { margin: 0; font-size: 1.25rem; padding-right: 44px; }
+.kartu-lahan .tutup-menu { position: absolute; top: 10px; right: 10px; float: none; margin: 0; }
+.kartu-lahan .tombol-utama { width: 100%; }
+.lahan-angka { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lahan-angka strong { font-size: 0.86rem; }

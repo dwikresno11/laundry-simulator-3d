@@ -185,19 +185,26 @@ export const LENCANA: Array<{ id: string; nama: string; cek: (s: SimulasiState) 
   { id: 'bebas-utang', nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
   { id: 'cabang', nama: 'Buka cabang', cek: (s) => (s.cabang?.length ?? 1) >= 2 },
   { id: 'jaringan', nama: '4 cabang', cek: (s) => (s.cabang?.length ?? 1) >= 4 },
+  { id: 'raja', nama: 'Raja laundry kota', cek: (s) => (s.cabang?.length ?? 1) >= LOKASI.length },
 ];
 
 /* ---------- Cabang dan jumlah staf ---------- */
 
 /** Lokasi bangunan yang bisa dibeli. Tiap lokasi punya keramaian dan kebiasaan pelanggan sendiri. */
 export const LOKASI = [
-  { id: 'pusat', nama: 'Pusat kota', harga: 0, minLevel: 1, ramai: 1, antar: 0.45, ket: 'Toko pertama.' },
-  { id: 'kampus', nama: 'Dekat kampus', harga: 12000000, minLevel: 4, ramai: 1.2, antar: 0.25, ket: 'Ramai mahasiswa, jarang minta diantar.' },
-  { id: 'perumahan', nama: 'Perumahan', harga: 20000000, minLevel: 7, ramai: 0.9, antar: 0.75, ket: 'Kebanyakan minta diantar.' },
-  { id: 'pasar', nama: 'Dekat pasar', harga: 32000000, minLevel: 10, ramai: 1.4, antar: 0.35, ket: 'Paling ramai.' },
+  { id: 'pusat', nama: 'Pusat kota', harga: 0, minLevel: 1, ramai: 1, antar: 0.45, distrik: 'ruko', blok: [0, 0], petak: 0, ket: 'Toko pertama.' },
+  { id: 'kampus', nama: 'Dekat kampus', harga: 12000000, minLevel: 4, ramai: 1.2, antar: 0.25, distrik: 'kampus', blok: [-2, -1], petak: 1, ket: 'Ramai mahasiswa, jarang minta diantar.' },
+  { id: 'kantor', nama: 'Kawasan kantor', harga: 16000000, minLevel: 5, ramai: 1.1, antar: 0.6, distrik: 'gedung', blok: [1, -1], petak: 2, ket: 'Pekerja kantor sibuk, banyak yang minta diantar.' },
+  { id: 'perumahan', nama: 'Perumahan', harga: 20000000, minLevel: 7, ramai: 0.9, antar: 0.75, distrik: 'rumah', blok: [1, 2], petak: 2, ket: 'Kebanyakan minta diantar.' },
+  { id: 'apartemen', nama: 'Apartemen', harga: 24000000, minLevel: 8, ramai: 1.15, antar: 0.55, distrik: 'apartemen', blok: [-1, 2], petak: 1, ket: 'Penghuni padat, separuh minta diantar.' },
+  { id: 'stasiun', nama: 'Dekat stasiun', harga: 28000000, minLevel: 9, ramai: 1.3, antar: 0.3, distrik: 'stasiun', blok: [-2, 1], petak: 3, ket: 'Arus orang tidak pernah putus.' },
+  { id: 'pasar', nama: 'Dekat pasar', harga: 32000000, minLevel: 10, ramai: 1.4, antar: 0.35, distrik: 'pasar', blok: [2, -1], petak: 0, ket: 'Paling ramai.' },
+  { id: 'taman', nama: 'Taman kota', harga: 40000000, minLevel: 12, ramai: 1.5, antar: 0.2, distrik: 'taman', blok: [2, 1], petak: 1, ket: 'Kawasan wisata, ramai pengunjung.' },
 ] as const;
 
-export function infoLokasi(id: string): (typeof LOKASI)[number] {
+export type Lokasi = (typeof LOKASI)[number];
+
+export function infoLokasi(id: string): Lokasi {
   return LOKASI.find((l) => l.id === id) ?? LOKASI[0];
 }
 
@@ -1449,6 +1456,11 @@ export function aksiAturKasir(masuk: SimulasiState, tolakKilat: boolean): HasilA
   const s = structuredClone(masuk);
   s.kasirTolakKilat = tolakKilat;
   return { state: s, pesan: tolakKilat ? 'Kasir akan menolak pesanan kilat.' : 'Kasir menerima pesanan kilat juga.' };
+}
+
+/** Indeks cabang di lokasi itu, atau -1 bila lahannya belum dibeli. */
+export function cabangDi(s: SimulasiState, lokasi: string): number {
+  return s.cabang.findIndex((c, i) => (i === s.cabangAktif ? s.lokasi : c.lokasi) === lokasi);
 }
 
 /** Membeli bangunan di lokasi baru dan membuka cabang dengan tiga mesin dasar. */

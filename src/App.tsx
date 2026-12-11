@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TAHAP } from './mesin/tipe';
 import { Panggung } from './panggung';
+import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
@@ -27,6 +28,7 @@ import {
   aksiBeliCabang,
   aksiPindahCabang,
   daftarCabang,
+  cabangDi,
   infoLokasi,
   LOKASI,
   maksStaf,
@@ -197,7 +199,7 @@ type Tab = 'antrean' | 'mesin' | 'toko' | 'keuangan' | 'laporan';
 const NAMA_MENU: Record<Tab, string> = { antrean: 'Antrean', mesin: 'Mesin', toko: 'Toko', keuangan: 'Keuangan', laporan: 'Laporan' };
 
 /** Ikon garis sederhana untuk menu dan tombol di atas adegan 3D. */
-function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' }) {
+function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' | 'peta' | 'masuk' }) {
   const isi: Record<string, ReactNode> = {
     antrean: (<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 13.5h7M8.5 17h4" /></>),
     mesin: (<><rect x="4" y="3" width="16" height="18" rx="2.5" /><circle cx="12" cy="13" r="4.5" /><path d="M7 6.5h3M15.5 6.5h1" /><path d="M9.5 14c1.2.9 3.8.9 5 0" /></>),
@@ -207,6 +209,8 @@ function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' }) {
     gerigi: (<><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3 5.5 5.5" /><circle cx="12" cy="12" r="6.6" /></>),
     kamera: (<><circle cx="12" cy="12" r="7.5" /><circle cx="12" cy="12" r="2.2" /><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" /></>),
     tutup: (<path d="M6 6l12 12M18 6 6 18" />),
+    peta: (<><path d="M3.5 6.5 9 4l6 2.5 5.5-2.5v13.5L15 20l-6-2.5-5.5 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></>),
+    masuk: (<><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9v11h12V9" /><path d="M10 20v-5.5h4V20" /></>),
   };
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -233,6 +237,11 @@ export default function App() {
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
   const panggung = useRef<Panggung | null>(null);
+  const peta = useRef<PetaKota | null>(null);
+  const [modeKota, setModeKota] = useState(false);
+  const [pilihLahan, setPilihLahan] = useState<string | null>(null);
+  const simTerkini = useRef(sim);
+  simTerkini.current = sim;
 
   useEffect(() => {
     localStorage.setItem(KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
@@ -240,6 +249,16 @@ export default function App() {
 
   useEffect(() => {
     if (!wadah.current) return;
+    if (modeKota) {
+      const k = new PetaKota(wadah.current, simTerkini.current, {
+        onPilihLahan: (id) => { suara.aksi('klik'); setPilihLahan(id); },
+      });
+      peta.current = k;
+      return () => {
+        k.hancur();
+        peta.current = null;
+      };
+    }
     const p = new Panggung(wadah.current, {
       onPilihMesin: (id) => { setPilihPesanan(null); setPilihMesin(id); },
       onPilihPesanan: (id) => { setPilihMesin(null); setPilihPesanan(id); },
@@ -254,11 +273,33 @@ export default function App() {
       panggung.current = null;
     };
     // Adegan dibangun ulang saat pindah cabang supaya tokoh dan mesin cabang lama tidak ikut terbawa.
-  }, [sim.cabangAktif]);
+  }, [sim.cabangAktif, modeKota]);
 
   useEffect(() => {
     panggung.current?.perbarui(sim);
-  }, [sim, sim.cabangAktif]);
+    peta.current?.perbarui(sim);
+  }, [sim, sim.cabangAktif, modeKota]);
+
+  useEffect(() => {
+    peta.current?.sorotLahan(pilihLahan);
+  }, [pilihLahan, modeKota]);
+
+  // Esc menutup kartu lahan di peta.
+  useEffect(() => {
+    if (!pilihLahan || tab !== null) return;
+    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setPilihLahan(null); };
+    window.addEventListener('keydown', tutup);
+    return () => window.removeEventListener('keydown', tutup);
+  }, [pilihLahan, tab]);
+
+  const bukaKota = (buka: boolean, lahan: string | null = null) => {
+    suara.aksi('tab');
+    setPilihMesin(null);
+    setPilihPesanan(null);
+    setTab(null);
+    setPilihLahan(buka ? lahan : null);
+    setModeKota(buka);
+  };
 
   // Suara dari perubahan keadaan: naik level, telat, ulasan, kejadian, dan tutup hari.
   useEffect(() => {
@@ -351,7 +392,7 @@ export default function App() {
 
   return (
     <div className="layar-game">
-      <div className="panggung3d" ref={wadah} aria-label="Adegan laundry tiga dimensi" />
+      <div className="panggung3d" ref={wadah} aria-label={modeKota ? 'Peta kota tiga dimensi' : 'Adegan laundry tiga dimensi'} />
 
       <header className="hud-game">
         <div className="hud-baris">
@@ -405,12 +446,18 @@ export default function App() {
       </header>
 
       <div className="tombol-samping">
-        <button className="tombol-bulat" onClick={() => panggung.current?.resetKamera()} aria-label="Kembalikan kamera" title="Kembalikan kamera">
+        <button className="tombol-bulat" onClick={() => (modeKota ? peta.current?.resetKamera() : panggung.current?.resetKamera())} aria-label="Kembalikan kamera" title="Kembalikan kamera">
           <IkonUI nama="kamera" />
         </button>
-        <Info label="Cara bermain">
-          Seret untuk memutar, cubit atau gulir untuk memperbesar, dua jari untuk menggeser. Klik mesin, pelanggan, atau keranjang untuk aksinya. Buka {JAM_BUKA} sampai {JAM_TUTUP}, 1 detik = 1 menit.
-        </Info>
+        {modeKota ? (
+          <Info label="Cara memakai peta">
+            Seret untuk menggeser kota, klik kanan atau dua jari untuk memutar, gulir atau cubit untuk zoom. Ketuk lahan berpapan DIJUAL untuk membeli dan membuka cabang, atau ketuk gedung laundry milikmu untuk masuk. Permainan tetap berjalan selama peta dibuka.
+          </Info>
+        ) : (
+          <Info label="Cara bermain">
+            Seret untuk memutar, cubit atau gulir untuk memperbesar, dua jari untuk menggeser. Klik mesin, pelanggan, atau keranjang untuk aksinya. Buka {JAM_BUKA} sampai {JAM_TUTUP}, 1 detik = 1 menit.
+          </Info>
+        )}
       </div>
 
       {pesan && <div className="toast" role="status">{pesan}</div>}
@@ -748,8 +795,9 @@ export default function App() {
             </section>
             <section className="kartu">
               <Judul info="Beli bangunan baru untuk membuka cabang. Tiap cabang punya mesin, ruangan, staf, dan dekorasi sendiri, sedangkan uang, reputasi, dan level dipakai bersama. Cabang yang tidak sedang dibuka tetap berjalan bila stafnya cukup.">Cabang</Judul>
+              <button className="tombol lebar" onClick={() => bukaKota(true)}><IkonUI nama="peta" /> Lihat peta kota</button>
               {LOKASI.map((l) => {
-                const indeks = sim.cabang.findIndex((c, i) => (i === sim.cabangAktif ? sim.lokasi : c.lokasi) === l.id);
+                const indeks = cabangDi(sim, l.id);
                 const punya = indeks >= 0;
                 const c = punya ? daftarCabang(sim)[indeks] : null;
                 const aktif = indeks === sim.cabangAktif;
@@ -1234,7 +1282,57 @@ export default function App() {
         </>
       )}
 
+      {modeKota && pilihLahan && tab === null && (() => {
+        const l = infoLokasi(pilihLahan);
+        const indeks = cabangDi(sim, l.id);
+        const c = indeks >= 0 ? daftarCabang(sim)[indeks] : null;
+        const aktif = indeks === sim.cabangAktif;
+        const terkunci = level(sim) < l.minLevel;
+        const kurang = sim.uang < l.harga;
+        return (
+          <section className="kartu-lahan" aria-label={`Lahan ${l.nama}`}>
+            <button className="tutup-menu" onClick={() => setPilihLahan(null)} aria-label="Tutup"><IkonUI nama="tutup" /></button>
+            <span className="label">{c ? (aktif ? 'Cabang aktif' : 'Cabangmu') : 'Lahan dijual'}</span>
+            <h2>{l.nama}</h2>
+            <p className="ket">{l.ket}</p>
+            <div className="ringkasan lahan-angka">
+              <div><span className="label">Keramaian</span><strong>×{l.ramai.toLocaleString('id-ID')}</strong></div>
+              <div><span className="label">Diantar</span><strong>{Math.round(l.antar * 100)}%</strong></div>
+              {c ? (
+                <div><span className="label">Isi</span><strong>{c.mesin.length} mesin · {c.stafLaundry + c.stafAntar + c.stafKasir} staf</strong></div>
+              ) : (
+                <div><span className="label">Harga</span><strong>{singkat(l.harga)}</strong></div>
+              )}
+            </div>
+            {c ? (
+              <button className="tombol-utama" onClick={() => { if (!aktif) beri('tab', aksiPindahCabang(sim, indeks)); bukaKota(false); }}>
+                {aktif ? 'Masuk ke laundry' : 'Kunjungi cabang ini'}
+              </button>
+            ) : (
+              <>
+                <button className="tombol-utama" disabled={terkunci || kurang} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
+                  Beli lahan dan buka cabang · {singkat(l.harga)}
+                </button>
+                {(terkunci || kurang) && (
+                  <p className="kecil kurang">{terkunci ? `Butuh level ${l.minLevel} (sekarang level ${level(sim)}).` : `Uang kurang ${singkat(l.harga - sim.uang)}.`}</p>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })()}
+
       <nav className="dok-ikon" aria-label="Menu permainan">
+        <button
+          className={`tombol-kota${modeKota ? ' aktif' : ''}`}
+          onClick={() => bukaKota(!modeKota)}
+          aria-label={modeKota ? 'Kembali ke laundry' : 'Peta kota'}
+          aria-pressed={modeKota}
+          title={modeKota ? 'Kembali ke laundry' : 'Peta kota'}
+        >
+          <IkonUI nama={modeKota ? 'masuk' : 'peta'} />
+        </button>
+        <span className="pemisah-dok" aria-hidden="true" />
         {(['antrean', 'mesin', 'toko', 'keuangan', 'laporan'] as Tab[]).map((id) => {
           const lencana = id === 'antrean' ? tawaran.length + siap.filter((p) => !p.diantar || sim.stafAntar === 0).length
             : id === 'mesin' ? sim.mesin.filter((m) => m.rusak).length

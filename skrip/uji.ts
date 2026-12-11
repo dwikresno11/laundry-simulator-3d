@@ -571,6 +571,20 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
     { terkunci, pindah, tolakDobel, latarJalan, kembali, gaji, selesai: s.selesai - selesaiAwal });
 }
 
+// Peta kota: tiap lahan punya petak sendiri, dan lahan baru bisa dibeli sebagai cabang.
+{
+  const petak = new Set(F.LOKASI.map((l) => `${l.blok[0]},${l.blok[1]},${l.petak}`));
+  const unik = petak.size === F.LOKASI.length;
+  const dalamKota = F.LOKASI.every((l) => Math.abs(l.blok[0]) <= 2 && Math.abs(l.blok[1]) <= 2 && l.petak >= 0 && l.petak <= 3);
+  let s = F.buatAwal(1919);
+  s.uang = 200_000_000;
+  s.selesai = 200;
+  const kosong = F.cabangDi(s, 'kantor') === -1 && F.cabangDi(s, 'pusat') === 0;
+  for (const l of F.LOKASI) if (l.id !== 'pusat') s = F.aksiBeliCabang(s, l.id).state;
+  const semua = s.cabang.length === F.LOKASI.length && F.cabangDi(s, 'taman') === s.cabangAktif;
+  cek('peta kota dan lahan', unik && dalamKota && kosong && semua, { unik, dalamKota, kosong, semua, cabang: s.cabang.length });
+}
+
 // Kasir memesan deterjen sendiri saat stok hampir habis, dan investor menerima bagi hasil dari laba.
 {
   let s = F.buatAwal(1717);
