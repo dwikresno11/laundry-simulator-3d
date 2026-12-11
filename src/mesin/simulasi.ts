@@ -831,6 +831,7 @@ function tutupHari(s: SimulasiState): void {
     bintang: bintangHari,
     target,
     bagiHasil,
+    lanjutBesok: 0,
   };
   s.laporanTerakhir = laporan;
   s.riwayatLaporan = [laporan, ...s.riwayatLaporan].slice(0, 7);
@@ -839,10 +840,41 @@ function tutupHari(s: SimulasiState): void {
   s.promosiHari = 0;
   s.selesaiHari = 0;
   s.telatHari = 0;
+  const menitTutup = s.menit;
   s.menit += 1440 - MENIT_BUKA;
+  laporan.lanjutBesok = lanjutkanBesok(s, menitTutup);
   catat(s, `Toko tutup jam ${JAM_TUTUP}. Laporan keuangan hari ${laporan.hari} siap dibaca.`);
   if (s.acara?.id === 'padam') s.acara = null;
   mulaiHari(s);
+}
+
+/** Waktu minimal yang diberikan besok pagi untuk pesanan yang belum selesai saat tutup. */
+export const SISA_MINIMAL_BESOK = 120;
+
+/**
+ * Saat tutup, pelanggan diberi penjelasan bahwa pesanannya dilanjutkan besok pagi.
+ * Jam malam tidak dihitung: sisa waktu dibawa ke pagi, minimal 2 jam, jadi tidak ada denda reputasi.
+ * Tawaran yang belum dijawab dianggap pulang karena toko tutup, juga tanpa denda.
+ */
+function lanjutkanBesok(s: SimulasiState, menitTutup: number): number {
+  let lanjut = 0;
+  let pulang = 0;
+  for (const c of daftarCabang(s)) {
+    for (const p of c.pesanan) {
+      if (p.status === 'tawaran') {
+        p.status = 'batal';
+        pulang += 1;
+        continue;
+      }
+      if (!['antrian', 'proses', 'siap'].includes(p.status)) continue;
+      const sisa = Math.max(0, p.tenggat - menitTutup);
+      p.tenggat = s.menit + Math.max(sisa, SISA_MINIMAL_BESOK);
+      lanjut += 1;
+    }
+  }
+  if (lanjut > 0) catat(s, `${lanjut} pelanggan diberi penjelasan bahwa pesanannya diselesaikan besok pagi. Mereka mengerti, reputasi aman.`);
+  if (pulang > 0) catat(s, `${pulang} calon pelanggan pulang karena toko sudah tutup.`);
+  return lanjut;
 }
 
 export function menitBerikut(masuk: SimulasiState): SimulasiState {

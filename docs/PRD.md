@@ -30,6 +30,8 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 ## Aturan inti
 
+**Tutup toko.** Saat tutup, pesanan antrean, proses, dan siap mendapat tenggat baru = jam buka besok + maks(sisa waktu saat tutup, 120 menit), tanpa denda reputasi. Tawaran yang belum dijawab batal tanpa denda.
+
 **Pesanan.** Berat 2 sampai 9 kg, noda 1 sampai 3, harga `berat × tarif kain + noda × Rp 20.000`, tenggat `menit + maks(90, 120 + berat × 8 - noda × 5)`. Pesanan telat dibatalkan, reputasi turun 2. Pesanan di antrean bisa dibatalkan pemain, reputasi turun 2, tidak dihitung telat.
 
 **Tiga tahap.** Cuci, kering, setrika dan lipat. Lama kerja berbanding lurus dengan berat: cuci 4, kering 2,5, setrika 1,5 menit per kg dibagi level mesin. Noda menambah 5 menit per tingkat saat cuci, atau 2 menit bila deterjen tersedia. Minimal 5 menit. Tanpa staf, semua tahap dimulai manual. Kartu pelanggan hanya menawarkan satu mesin kosong yang cocok, dengan estimasi durasi.

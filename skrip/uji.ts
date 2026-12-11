@@ -600,3 +600,24 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   const batas = F.aksiTerimaInvestor({ ...s, tawaranInvestor: [{ id: 9, nama: 'X', modal: 1, persen: 60, hari: 5, sisaHari: 5, dibayar: 0, berlaku: s.menit + 100 }] }, 9).state.investor.length === 0;
   cek('investor bagi hasil', modal && dapat && rugiNol && selesai && batas, { modal, dapat, bagi1: l1.bagiHasil, laba2: l2.laba, rugiNol, selesai, batas });
 }
+
+// Pesanan yang belum selesai saat tutup dilanjutkan besok tanpa denda reputasi.
+{
+  let s = F.buatAwal(1919);
+  for (let i = 0; i < F.MENIT_BUKA - 30; i += 1) s = F.menitBerikut(s);
+  s.pesanan = s.pesanan.filter((p) => p.status === 'batal');
+  const dasar = F.buatAwal(2).pesanan[0];
+  // Satu pesanan diterima 30 menit sebelum tutup dengan tenggat 2 jam, satu tawaran belum dijawab.
+  s.pesanan.push({ ...dasar, id: 801, status: 'antrian', tenggat: s.menit + 120, diantar: false });
+  s.pesanan.push({ ...dasar, id: 802, status: 'tawaran', tenggat: s.menit + 120 });
+  const rep = s.reputasi;
+  const telat = s.telat;
+  for (let i = 0; i < 40 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const l = s.laporanTerakhir!;
+  s = F.aksiTutupLaporan(s).state;
+  const p = s.pesanan.find((x) => x.id === 801)!;
+  const besok = p.status === 'antrian' && p.tenggat - s.menit >= F.SISA_MINIMAL_BESOK;
+  for (let i = 0; i < 60; i += 1) s = F.menitBerikut(s);
+  const aman = s.telat === telat && s.reputasi >= rep - 0.001 && s.pesanan.find((x) => x.id === 801)!.status === 'antrian';
+  cek('lanjut besok tanpa denda', besok && aman && l.lanjutBesok === 1, { besok, aman, lanjut: l.lanjutBesok, sisa: p.tenggat - s.menit });
+}

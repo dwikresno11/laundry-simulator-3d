@@ -36,7 +36,8 @@ Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. S
 
 - Toko buka 07.00 sampai 21.00, jadi 840 menit permainan per hari. 1 detik nyata = 1 menit.
 - Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan hijau, pengeluaran dan rincian biaya merah, lalu hasil akhir profit hari itu dengan tanda warna.
-- Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Laporan.
+- Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Keuangan.
+- Pesanan yang belum selesai saat tutup dilanjutkan besok pagi. Pelanggan diberi penjelasan, jadi tidak ada denda reputasi: jam malam tidak dihitung, sisa waktunya dibawa ke pagi (minimal 2 jam). Pesanan yang tenggatnya lewat jam tutup diberi tanda Selesai besok. Tawaran yang belum dijawab saat tutup pulang tanpa denda.
 - Ada tiga peran staf: Staf laundry (cuci, kering, setrika otomatis), Staf antar (mengantar pesanan antar-rumah), dan Staf kasir (menerima tawaran selama mesin masih sanggup, menyerahkan pesanan ke pelanggan yang menunggu, dan memesan deterjen saat stok tinggal 1). Tiap staf direkrut Rp 500 ribu dan digaji Rp 350 ribu per hari, ditagih saat tutup.
 - Makin besar ruangan, makin banyak staf yang dibutuhkan. Satu staf laundry mengurus 3 mesin sekaligus, maksimal sebanyak level ruangan. Staf antar butuh 20 menit tiap perjalanan, maksimal setengah level ruangan (dibulatkan ke atas). Kasir cukup satu per cabang. Tokoh staf baru muncul di adegan 3D.
 

@@ -200,6 +200,8 @@ export interface LaporanHari {
   bintang?: number | null;
   target?: { teks: string; tercapai: boolean; hadiah: number } | null;
   bagiHasil?: number;
+  /** Pesanan yang belum selesai saat tutup dan dilanjutkan besok pagi tanpa denda. */
+  lanjutBesok?: number;
 }
 
 export interface PaketPromosi {

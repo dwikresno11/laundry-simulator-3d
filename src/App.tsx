@@ -15,6 +15,7 @@ import {
   aksiAntar,
   aksiBatal,
   aksiRekrut,
+  MENIT_BUKA,
   aksiTerimaInvestor,
   aksiTolakInvestor,
   aksiAturStokKasir,
@@ -146,9 +147,13 @@ function bintangTeks(n: number): string {
   return '★'.repeat(b) + '☆'.repeat(5 - b);
 }
 
-function TagPesanan({ p }: { p: Pesanan }) {
+function TagPesanan({ p, menit }: { p: Pesanan; menit?: number }) {
+  // Tenggat lewat jam tutup hari ini: pesanan diselesaikan besok pagi.
+  const tutup = menit !== undefined ? Math.floor(menit / 1440) * 1440 + MENIT_BUKA : Infinity;
+  const besok = p.status !== 'tawaran' && p.tenggat > tutup;
   return (
     <span className="deret-tag">
+      {besok && <span className="tag-antar besok">Selesai besok</span>}
       <span className={`tag-antar${p.diantar ? ' diantar' : ''}`}>{p.diantar ? 'Diantar ke rumah' : 'Ambil sendiri'}</span>
       {p.kilat && <span className="tag-antar kilat">Kilat</span>}
       {p.khusus && <span className="tag-antar khusus">{p.khusus}{p.minLevel > 1 ? ` · mesin L${p.minLevel}+` : ''}{p.putaranCuci > 1 ? ` · cuci ${p.putaranCuci}x` : ''}</span>}
@@ -424,7 +429,7 @@ export default function App() {
                     <div className="baris-teks">
                       <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                       <span className="kecil">Noda {p.noda} · tenggat {waktu(p.tenggat)} · {rupiah(p.harga)}</span>
-                      <TagPesanan p={p} />
+                      <TagPesanan p={p} menit={sim.menit} />
                     </div>
                     <div className="dua-tombol">
                       <button className="tombol-utama kecil" onClick={() => beri('terima', aksiTerima(sim, p.id))}>Terima</button>
@@ -449,7 +454,7 @@ export default function App() {
                       <div className="baris-teks">
                         <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                         <span className="kecil">Tahap {NAMA_MESIN[TAHAP[p.fase]]} · noda {p.noda} · tenggat {waktu(p.tenggat)}</span>
-                        <TagPesanan p={p} />
+                        <TagPesanan p={p} menit={sim.menit} />
                       </div>
                     </div>
                     {cocok.length === 0 ? (
@@ -963,7 +968,7 @@ export default function App() {
                 Noda {p.noda} · {p.member ? 'dibayar kuota member' : rupiah(p.harga)} · tenggat {waktu(p.tenggat)}
                 {sisaTenggat < 30 ? ` · sisa ${Math.max(0, sisaTenggat)} menit!` : ''}
               </p>
-              <TagPesanan p={p} />
+              <TagPesanan p={p} menit={sim.menit} />
               {p.status === 'proses' && m && (
                 <div className="bar"><span style={{ width: `${progresMesin(sim, m.id) * 100}%` }} /></div>
               )}
@@ -1090,6 +1095,9 @@ export default function App() {
                 <div><span className="label">Telat</span><strong>{l.telat}</strong></div>
                 {l.bintang != null && <div><span className="label">Ulasan</span><strong className="bintang">{bintangTeks(l.bintang)} {l.bintang.toFixed(1).replace('.', ',')}</strong></div>}
               </div>
+              {(l.lanjutBesok ?? 0) > 0 && (
+                <p className="kecil">{l.lanjutBesok} pesanan dilanjutkan besok pagi. Pelanggan sudah diberi penjelasan, reputasi aman.</p>
+              )}
               {l.target && (
                 <p className={`target-laporan${l.target.tercapai ? ' tercapai' : ''}`}>
                   {l.target.tercapai ? `Target tercapai: ${l.target.teks}. Hadiah ${rupiah(l.target.hadiah)} sudah masuk pemasukan.` : `Target belum tercapai: ${l.target.teks}.`}
