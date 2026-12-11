@@ -1135,19 +1135,36 @@ export default function App() {
             <section className="panel-mesin laporan-popup" aria-label="Laporan keuangan harian">
               <p className="label">Tutup jam {JAM_TUTUP} · hari {l.hari}</p>
               <h2>Laporan keuangan</h2>
-              <div className="ringkasan">
-                <div><span className="label">Pemasukan</span><strong className="uang-masuk">+{rupiah(l.pemasukan)}</strong></div>
-                <div><span className="label">Pengeluaran</span><strong className="uang-keluar">-{rupiah(l.pengeluaran)}</strong></div>
-                <div><span className="label">Listrik</span><strong className="uang-keluar">-{rupiah(l.listrik)}</strong></div>
-                <div><span className="label">Air</span><strong className="uang-keluar">-{rupiah(l.air)}</strong></div>
-                <div><span className="label">Sewa</span><strong className="uang-keluar">-{rupiah(l.sewa)}</strong></div>
-                <div><span className="label">Gaji</span><strong className="uang-keluar">-{rupiah(l.gaji)}</strong></div>
-                <div><span className="label">Promosi</span><strong className="uang-keluar">-{rupiah(l.promosi)}</strong></div>
-                {l.bagiHasil ? <div><span className="label">Bagi hasil investor</span><strong className="uang-keluar">-{rupiah(l.bagiHasil)}</strong></div> : null}
-                <div><span className="label">Saldo</span><strong>{rupiah(l.saldo)}</strong></div>
-                <div><span className="label">Selesai</span><strong>{l.selesai}</strong></div>
-                <div><span className="label">Telat</span><strong>{l.telat}</strong></div>
-                {l.bintang != null && <div><span className="label">Ulasan</span><strong className="bintang">{bintangTeks(l.bintang)} {l.bintang.toFixed(1).replace('.', ',')}</strong></div>}
+              <div className="laporan-struk">
+                <div className="struk-bagian">
+                  <div className="struk-judul">Pemasukan</div>
+                  <div className="struk-baris utama">
+                    <span>Pendapatan laundry</span>
+                    <strong className="uang-masuk">+{rupiah(l.pemasukan)}</strong>
+                  </div>
+                  <p className="struk-catatan">{l.selesai} pesanan selesai · {l.telat} telat{l.bintang != null ? ` · ulasan ${bintangTeks(l.bintang)} ${l.bintang.toFixed(1).replace('.', ',')}` : ''}</p>
+                </div>
+                <div className="struk-bagian">
+                  <div className="struk-judul">Pengeluaran</div>
+                  {([
+                    ['Listrik', l.listrik],
+                    ['Air', l.air],
+                    ['Sewa', l.sewa],
+                    ['Gaji staf', l.gaji],
+                    ['Promosi', l.promosi],
+                    ...(l.bagiHasil ? [['Bagi hasil investor', l.bagiHasil]] : []),
+                  ] as [string, number][]).map(([nama, nilai]) => (
+                    <div className="struk-baris" key={nama}>
+                      <span>{nama}</span>
+                      <strong className="uang-keluar">-{rupiah(nilai)}</strong>
+                    </div>
+                  ))}
+                  <div className="struk-baris total">
+                    <span>Total pengeluaran</span>
+                    <strong className="uang-keluar">-{rupiah(l.pengeluaran)}</strong>
+                  </div>
+                  <p className="struk-catatan">Saldo akhir {rupiah(l.saldo)}</p>
+                </div>
               </div>
               {(l.lanjutBesok ?? 0) > 0 && (
                 <p className="kecil">{l.lanjutBesok} pesanan dilanjutkan besok pagi. Pelanggan sudah diberi penjelasan, reputasi aman.</p>
@@ -1158,7 +1175,7 @@ export default function App() {
                 </p>
               )}
               <div className={`profit-akhir ${l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>
-                <span className="label">Hasil akhir profit hari ini</span>
+                <span className="label">Profit hari ini</span>
                 <strong>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</strong>
               </div>
               <button className="tombol-utama lebar" onClick={() => beri('pagi', aksiTutupLaporan(sim))}>Buka toko lagi jam {JAM_BUKA}</button>

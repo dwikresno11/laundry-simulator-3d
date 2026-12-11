@@ -324,7 +324,7 @@ button.chip { cursor: pointer; }
 }
 
 /* ---------- Peta kota ---------- */
-.tombol.lebar { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; color: var(--biru); font-weight: 600; }
+.tombol.lebar, .tombol-utama.lebar { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; color: var(--biru); font-weight: 600; }
 .tombol.lebar svg { width: 20px; height: 20px; }
 .dok-ikon .pemisah-dok { width: 1px; align-self: stretch; margin: 8px 2px; background: var(--garis); }
 .dok-ikon button.tombol-kota { color: var(--biru); background: rgba(217, 165, 59, 0.18); }
@@ -341,3 +341,17 @@ button.chip { cursor: pointer; }
 .kartu-lahan .tombol-utama { width: 100%; }
 .lahan-angka { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .lahan-angka strong { font-size: 0.86rem; }
+
+.laporan-struk { margin: 10px 0 0; border: 1px solid var(--garis); border-radius: 10px; background: var(--kertas-2); }
+.struk-bagian { padding: 10px 12px; }
+.struk-bagian + .struk-bagian { border-top: 1px solid var(--garis); }
+.struk-judul { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta-3); font-weight: 700; margin-bottom: 6px; }
+.struk-baris { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; font-size: 0.88rem; border-bottom: 1px dashed var(--garis); }
+.struk-baris:last-of-type { border-bottom: 0; }
+.struk-baris strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.struk-baris.utama { font-size: 1rem; font-weight: 600; }
+.struk-baris.utama strong { font-family: var(--serif); font-size: 1.3rem; }
+.struk-baris.total { border-top: 1px solid var(--garis); border-bottom: 0; margin-top: 6px; padding-top: 9px; font-weight: 700; }
+.struk-catatan { margin: 6px 0 0; font-size: 0.78rem; color: var(--tinta-3); }
+.profit-akhir.uang-masuk { background: #eef4ea; border-color: #bcd0b8; }
+.profit-akhir.uang-keluar { background: #fbe9e7; border-color: #e2b7b3; }
