@@ -17,6 +17,36 @@ export const HARGA_PARFUM = 400000;
 export const HARGA_STAF = 2500000;
 export const BIAYA_PERBAIKAN = 150000;
 export const BIAYA_NAIK_LEVEL = 800000;
+export const SIKLUS_TAGIHAN = 1440;
+export const TARIF_LISTRIK: Record<JenisMesin, number> = { cuci: 18, kering: 35, setrika: 12 };
+export const TARIF_AIR = 20;
+export const SEWA_PER_MENIT = 185;
+export const GAJI_PER_MENIT = 81;
+export const BUNGA_HARIAN = 0.003;
+export const MAKS_PINJAMAN = 20000000;
+export const PAKET_PINJAMAN = [2000000, 5000000, 10000000];
+export const PAKET_BAYAR = [500000, 1000000];
+
+export function level(s: SimulasiState): number {
+  return 1 + Math.floor(s.selesai / 5);
+}
+
+export function xp(s: SimulasiState): number {
+  return s.selesai % 5;
+}
+
+export const LENCANA: Array<{ id: string; nama: string; cek: (s: SimulasiState) => boolean }> = [
+  { id: 'pertama', nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
+  { id: 'sepuluh', nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
+  { id: 'reputasi', nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
+  { id: 'staf', nama: 'Punya staf', cek: (s) => s.staf > 0 },
+  { id: 'mesin', nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
+  { id: 'bebas-utang', nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
+];
+
+export function totalTagihan(s: SimulasiState): number {
+  return s.tagihanListrik + s.tagihanAir + s.tagihanSewa + s.tagihanGaji;
+}
 
 const NAMA = [
   'Putri', 'Yoga', 'Sari', 'Bambang', 'Nadia', 'Rizky', 'Dewi', 'Andi', 'Maya', 'Fajar',
@@ -79,7 +109,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
 
 export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
   const s: SimulasiState = {
-    versi: 2,
+    versi: 4,
     benih,
     menit: 0,
     uang: 5000000,
@@ -94,6 +124,16 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     jumlahPesanan: 0,
     jumlahMesin: 0,
     catatan: [],
+    tagihanListrik: 0,
+    tagihanAir: 0,
+    tagihanSewa: 0,
+    tagihanGaji: 0,
+    biayaDeterjen: 0,
+    biayaDibayar: 0,
+    utang: 0,
+    pinjaman: 0,
+    bungaDibayar: 0,
+    profil: { nama: 'Pemilik', laundry: 'Laundry Bersih' },
   };
   for (const jenis of TAHAP) {
     s.jumlahMesin += 1;
@@ -130,9 +170,52 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
   catat(s, `${p.nama} menerima ${p.kain} ${p.kg} kg. Masuk Rp ${terima.toLocaleString('id-ID')}.`);
 }
 
+function akumulasiTagihan(s: SimulasiState): void {
+  for (const m of s.mesin) {
+    if (m.pesananId === null || m.rusak) continue;
+    s.tagihanListrik += TARIF_LISTRIK[m.jenis];
+    if (m.jenis === 'cuci') s.tagihanAir += TARIF_AIR;
+  }
+  s.tagihanSewa += SEWA_PER_MENIT;
+  if (s.staf > 0) s.tagihanGaji += GAJI_PER_MENIT;
+}
+
+function bayarTagihan(s: SimulasiState): void {
+  if (s.pinjaman > 0) {
+    const bunga = Math.round(s.pinjaman * BUNGA_HARIAN);
+    s.pinjaman += bunga;
+    s.bungaDibayar += bunga;
+    catat(s, `Bunga bank Rp ${bunga.toLocaleString('id-ID')} ditambahkan ke pinjaman.`);
+  }
+  const total = totalTagihan(s);
+  const rincian = `listrik Rp ${Math.round(s.tagihanListrik).toLocaleString('id-ID')}, air Rp ${Math.round(s.tagihanAir).toLocaleString('id-ID')}, sewa Rp ${Math.round(s.tagihanSewa).toLocaleString('id-ID')}, gaji Rp ${Math.round(s.tagihanGaji).toLocaleString('id-ID')}`;
+  let dibayar = total;
+  if (s.uang >= total) {
+    s.uang -= total;
+  } else {
+    dibayar = Math.max(0, s.uang);
+    s.utang += total - dibayar;
+    s.uang = 0;
+  }
+  s.biayaDibayar += dibayar;
+  if (s.uang > 0 && s.utang > 0) {
+    const cicilan = Math.min(s.uang, s.utang);
+    s.uang -= cicilan;
+    s.utang -= cicilan;
+    s.biayaDibayar += cicilan;
+    dibayar += cicilan;
+  }
+  s.tagihanListrik = 0;
+  s.tagihanAir = 0;
+  s.tagihanSewa = 0;
+  s.tagihanGaji = 0;
+  catat(s, `Tagihan harian dibayar Rp ${Math.round(dibayar).toLocaleString('id-ID')}: ${rincian}.${s.utang > 0 ? ` Sisa utang Rp ${Math.round(s.utang).toLocaleString('id-ID')}.` : ''}`);
+}
+
 export function menitBerikut(masuk: SimulasiState): SimulasiState {
   const s = structuredClone(masuk);
   s.menit += 1;
+  akumulasiTagihan(s);
 
   for (const m of s.mesin) {
     if (m.pesananId === null || m.selesaiMenit === null || m.rusak || m.selesaiMenit > s.menit) continue;
@@ -176,6 +259,7 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
   }
 
   isiOtomatis(s);
+  if (s.menit % SIKLUS_TAGIHAN === 0) bayarTagihan(s);
 
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
   if (aktif < 6 && acak(s) < 0.012 + s.reputasi / 10000) {
@@ -256,6 +340,29 @@ export function aksiTolak(masuk: SimulasiState, id: number): HasilAksi {
   return { state: s, pesan: 'Tawaran ditolak. Reputasi turun 1.' };
 }
 
+export function mesinMuat(s: SimulasiState, q: Pesanan): SimulasiState['mesin'] {
+  return s.mesin.filter((m) => m.jenis === TAHAP[q.fase] && m.kapasitas >= q.kg);
+}
+
+export function aksiBatal(masuk: SimulasiState, id: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'antrian') return gagal(masuk, 'Hanya pesanan di antrean yang bisa dibatalkan.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  q.status = 'batal';
+  s.reputasi = jepit(s.reputasi - 2, 0, 100);
+  const alasan = mesinMuat(s, q).length === 0
+    ? ` karena tidak ada ${NAMA_MESIN[TAHAP[q.fase]].toLowerCase()} yang muat ${q.kg} kg`
+    : '';
+  catat(s, `Pesanan ${q.nama}${alasan} dibatalkan. Reputasi turun 2.`);
+  return {
+    state: s,
+    pesan: alasan
+      ? `Pesanan dibatalkan. Tidak ada mesin yang muat ${q.kg} kg. Reputasi -2.`
+      : `Pesanan ${q.nama} dibatalkan. Reputasi -2.`,
+  };
+}
+
 export function aksiMulai(masuk: SimulasiState, pesananId: number, mesinId: number): HasilAksi {
   const p = masuk.pesanan.find((x) => x.id === pesananId);
   const m = masuk.mesin.find((x) => x.id === mesinId);
@@ -290,6 +397,7 @@ export function aksiPerbaiki(masuk: SimulasiState, id: number): HasilAksi {
   const s = structuredClone(masuk);
   const mm = s.mesin.find((x) => x.id === id)!;
   s.uang -= biaya;
+  s.biayaDibayar += biaya;
   mm.rusak = false;
   catat(s, `${NAMA_MESIN[mm.jenis]} nomor ${mm.id} diperbaiki seharga Rp ${biaya.toLocaleString('id-ID')}.`);
   return { state: s, pesan: 'Mesin bisa dipakai lagi.' };
@@ -335,6 +443,8 @@ export function aksiBeliDeterjen(masuk: SimulasiState): HasilAksi {
   if (masuk.uang < HARGA_DETERJEN) return gagal(masuk, 'Uang tidak cukup.');
   const s = structuredClone(masuk);
   s.uang -= HARGA_DETERJEN;
+  s.biayaDibayar += HARGA_DETERJEN;
+  s.biayaDeterjen += HARGA_DETERJEN;
   s.deterjen += 5;
   return { state: s, pesan: 'Lima takaran deterjen masuk stok.' };
 }
@@ -346,6 +456,40 @@ export function aksiBeliParfum(masuk: SimulasiState): HasilAksi {
   s.uang -= HARGA_PARFUM;
   s.parfum += 1;
   return { state: s, pesan: 'Pendapatan per pesanan naik 8 persen.' };
+}
+
+export function aksiPinjam(masuk: SimulasiState, jumlah: number): HasilAksi {
+  if (!PAKET_PINJAMAN.includes(jumlah)) return gagal(masuk, 'Paket pinjaman tidak tersedia.');
+  if (masuk.pinjaman + jumlah > MAKS_PINJAMAN) return gagal(masuk, 'Pinjaman maksimal Rp 20 juta.');
+  const s = structuredClone(masuk);
+  s.pinjaman += jumlah;
+  s.uang += jumlah;
+  catat(s, `Pinjam bank Rp ${jumlah.toLocaleString('id-ID')}. Total pinjaman Rp ${s.pinjaman.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Pinjaman ${singkatPinjaman(jumlah)} cair. Bunga 0,3 persen per hari.` };
+}
+
+export function aksiBayarPinjaman(masuk: SimulasiState, jumlah: number): HasilAksi {
+  if (masuk.pinjaman <= 0) return gagal(masuk, 'Tidak ada pinjaman.');
+  if (masuk.uang <= 0) return gagal(masuk, 'Kas kosong.');
+  const s = structuredClone(masuk);
+  const bayar = Math.min(s.uang, s.pinjaman, jumlah > 0 ? jumlah : s.pinjaman);
+  s.uang -= bayar;
+  s.pinjaman -= bayar;
+  s.biayaDibayar += bayar;
+  catat(s, `Cicilan bank Rp ${bayar.toLocaleString('id-ID')}. Sisa pinjaman Rp ${s.pinjaman.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Bayar ${singkatPinjaman(bayar)}. Sisa pinjaman ${singkatPinjaman(s.pinjaman)}.` };
+}
+
+export function aksiUbahProfil(masuk: SimulasiState, nama: string, laundry: string): HasilAksi {
+  const s = structuredClone(masuk);
+  s.profil.nama = nama.trim().slice(0, 24) || 'Pemilik';
+  s.profil.laundry = laundry.trim().slice(0, 30) || 'Laundry Bersih';
+  catat(s, `Profil diperbarui: ${s.profil.nama}, ${s.profil.laundry}.`);
+  return { state: s, pesan: 'Profil disimpan.' };
+}
+
+function singkatPinjaman(n: number): string {
+  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
 }
 
 export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {

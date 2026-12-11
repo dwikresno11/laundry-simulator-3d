@@ -12,6 +12,10 @@ import {
   IKON_MESIN,
   NAMA_MESIN,
   aksiAntar,
+  aksiBatal,
+  aksiBayarPinjaman,
+  aksiPinjam,
+  aksiUbahProfil,
   aksiBeliDeterjen,
   aksiBeliMesin,
   aksiBeliParfum,
@@ -24,11 +28,18 @@ import {
   buatAwal,
   hari,
   menitBerikut,
+  mesinMuat,
   waktu,
   progresMesin,
+  totalTagihan,
+  LENCANA,
+  PAKET_BAYAR,
+  PAKET_PINJAMAN,
+  level,
+  xp,
 } from './mesin/simulasi';
 
-const KUNCI = 'laundry:simpan:v3';
+const KUNCI = 'laundry:simpan:v5';
 const JEDA_DASAR = 1000;
 const MAKS_KEJAR = 240;
 
@@ -59,7 +70,7 @@ function muat(): SimulasiState {
     const t = localStorage.getItem(KUNCI);
     if (!t) return kosong;
     const d = JSON.parse(t) as Simpan;
-    if (!d.sim || d.sim.versi !== 2) return kosong;
+    if (!d.sim || d.sim.versi !== 4) return kosong;
     let s = d.sim;
     // Waktu nyata yang terlewat saat halaman tertutup dikejar, dibatasi 240 menit permainan.
     const lewat = Date.now() - (d.waktuNyata || Date.now());
@@ -77,6 +88,9 @@ export default function App() {
   const [sim, setSim] = useState<SimulasiState>(muat);
   const [tab, setTab] = useState<Tab>('antrean');
   const [pesan, setPesan] = useState<string | null>(null);
+  const [konfirmasiReset, setKonfirmasiReset] = useState(false);
+  const [namaProfil, setNamaProfil] = useState(sim.profil.nama);
+  const [laundryProfil, setLaundryProfil] = useState(sim.profil.laundry);
   const [pilihMesin, setPilihMesin] = useState<number | null>(null);
   const wadah = useRef<HTMLDivElement | null>(null);
   const panggung = useRef<Panggung | null>(null);
@@ -136,11 +150,12 @@ export default function App() {
       <header className="hud">
         <div className="hud-atas">
           <div>
-            <p className="label">Hari {hari(sim.menit)} · {waktu(sim.menit)}</p>
-            <strong className="judul">Laundry Simulator</strong>
+            <p className="label">Halo, {sim.profil.nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</p>
+            <strong className="judul">{sim.profil.laundry} · Lv {level(sim)}</strong>
           </div>
         </div>
-        <p className="kecil catatan-waktu">Waktu berjalan. 1 detik nyata = 1 menit di game.</p>
+        <p className="kecil catatan-waktu">Waktu berjalan. 1 detik = 1 menit. Tagihan berjalan {singkat(totalTagihan(sim))}{sim.utang > 0 ? ` · Utang ${singkat(sim.utang)}` : ''}.</p>
+        <div className="bar xp"><span style={{ width: `${xp(sim) * 20}%` }} /></div>
         <div className="statistik">
           <div><Ikon nama="koin" kelas="ikon-stat" /><span className="label">Uang</span><strong>{singkat(sim.uang)}</strong></div>
           <div><Ikon nama="pelanggan" kelas="ikon-stat" /><span className="label">Reputasi</span><strong>{Math.round(sim.reputasi)}</strong></div>
@@ -186,6 +201,7 @@ export default function App() {
               {antrian.length === 0 && <p className="ket">Tidak ada pesanan di antrean.</p>}
               {antrian.map((p) => {
                 const cocok = mesinUntuk(p.fase, p.kg);
+                const muat = mesinMuat(sim, p);
                 return (
                   <div className="kartu-kecil" key={p.id}>
                     <div className="baris">
@@ -196,7 +212,11 @@ export default function App() {
                       </div>
                     </div>
                     {cocok.length === 0 ? (
-                      <p className="kecil">Belum ada {NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang kosong dan muat {p.kg} kg.</p>
+                      <p className="kecil">
+                        {muat.length === 0
+                          ? `Tidak ada ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang muat ${p.kg} kg. Naikkan level atau batalkan.`
+                          : `Semua ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()} yang muat sedang dipakai.`}
+                      </p>
                     ) : (
                       <div className="pilih-mesin">
                         {cocok.map((m) => (
@@ -206,6 +226,11 @@ export default function App() {
                         ))}
                       </div>
                     )}
+                    <div className="dua-tombol">
+                      <button className="tombol kecil" onClick={() => beri(aksiBatal(sim, p.id))}>
+                        Batalkan pesanan
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -328,6 +353,20 @@ export default function App() {
                 <button className="tombol-utama kecil" onClick={() => beri(aksiBeliStaf(sim))}>Beli</button>
               </div>
             </section>
+            <section className="kartu">
+              <h2>Bank</h2>
+              <p className="kecil">Pinjaman {rupiah(sim.pinjaman)} · bunga 0,3 persen per hari · maksimal Rp 20 juta.</p>
+              <div className="pilih-mesin">
+                {PAKET_PINJAMAN.map((n) => (
+                  <button className="tombol kecil" key={`pinjam-${n}`} onClick={() => beri(aksiPinjam(sim, n))}>Pinjam {singkat(n)}</button>
+                ))}
+                {PAKET_BAYAR.map((n) => (
+                  <button className="tombol kecil" key={`bayar-${n}`} onClick={() => beri(aksiBayarPinjaman(sim, n))}>Bayar {singkat(n)}</button>
+                ))}
+                <button className="tombol kecil" onClick={() => beri(aksiBayarPinjaman(sim, 0))}>Lunasi semua</button>
+              </div>
+              <p className="kecil">Bunga berjalan {rupiah(sim.bungaDibayar)} · utang tagihan {rupiah(sim.utang)}.</p>
+            </section>
           </>
         )}
 
@@ -346,6 +385,45 @@ export default function App() {
                 <div><span className="label">Mesin</span><strong>{sim.mesin.length}</strong></div>
                 <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
               </div>
+            </section>
+            <section className="kartu">
+              <h2>Biaya operasional</h2>
+              <div className="ringkasan">
+                <div><span className="label">Listrik berjalan</span><strong>{rupiah(sim.tagihanListrik)}</strong></div>
+                <div><span className="label">Air berjalan</span><strong>{rupiah(sim.tagihanAir)}</strong></div>
+                <div><span className="label">Sewa berjalan</span><strong>{rupiah(sim.tagihanSewa)}</strong></div>
+                <div><span className="label">Gaji berjalan</span><strong>{rupiah(sim.tagihanGaji)}</strong></div>
+                <div><span className="label">Deterjen dibeli</span><strong>{rupiah(sim.biayaDeterjen)}</strong></div>
+                <div><span className="label">Total dibayar</span><strong>{rupiah(sim.biayaDibayar)}</strong></div>
+                <div><span className="label">Utang tagihan</span><strong>{rupiah(sim.utang)}</strong></div>
+                <div><span className="label">Pinjaman bank</span><strong>{rupiah(sim.pinjaman)}</strong></div>
+                <div><span className="label">Tagihan berjalan</span><strong>{rupiah(totalTagihan(sim))}</strong></div>
+              </div>
+              <p className="kecil">Tagihan listrik, air, sewa, dan gaji dibayar tiap 1440 menit permainan atau satu hari kerja penuh.</p>
+            </section>
+            <section className="kartu">
+              <h2>Profil</h2>
+              <div className="form-profil">
+                <label className="label" htmlFor="namaProfil">Nama pemilik</label>
+                <input id="namaProfil" className="input" value={namaProfil} maxLength={24} onChange={(e) => setNamaProfil(e.target.value)} />
+                <label className="label" htmlFor="laundryProfil">Nama laundry</label>
+                <input id="laundryProfil" className="input" value={laundryProfil} maxLength={30} onChange={(e) => setLaundryProfil(e.target.value)} />
+                <button className="tombol-utama" onClick={() => beri(aksiUbahProfil(sim, namaProfil, laundryProfil))}>Simpan profil</button>
+              </div>
+            </section>
+            <section className="kartu">
+              <h2>Pencapaian</h2>
+              <p className="kecil">Level {level(sim)} · {xp(sim)} dari 5 pesanan menuju level berikutnya.</p>
+              <div className="lencana">
+                {LENCANA.map((l) => (
+                  <span key={l.id} className={l.cek(sim) ? 'lencana-aktif' : ''}>{l.nama}</span>
+                ))}
+              </div>
+            </section>
+            <section className="kartu">
+              <h2>Reset</h2>
+              <p className="ket">Menghapus semua kemajuan dan memulai dari awal.</p>
+              <button className="tombol" onClick={() => setKonfirmasiReset(true)}>Reset game</button>
             </section>
             <section className="kartu">
               <h2>Catatan</h2>
@@ -414,6 +492,32 @@ export default function App() {
           </>
         );
       })()}
+
+      {konfirmasiReset && (
+        <>
+          <div className="tirai" onClick={() => setKonfirmasiReset(false)} />
+          <section className="panel-mesin" aria-label="Konfirmasi reset">
+            <div className="panel-kepala">
+              <h2>Reset game?</h2>
+              <button className="tombol kecil" onClick={() => setKonfirmasiReset(false)}>Batal</button>
+            </div>
+            <p className="ket">Semua uang, mesin, pesanan, profil, dan pencapaian akan hilang.</p>
+            <button
+              className="tombol-utama lebar"
+              onClick={() => {
+                setSim(buatAwal(Date.now() >>> 0));
+                setNamaProfil('Pemilik');
+                setLaundryProfil('Laundry Bersih');
+                setKonfirmasiReset(false);
+                setPesan('Game direset dari awal.');
+                window.setTimeout(() => setPesan(null), 6000);
+              }}
+            >
+              Ya, reset sekarang
+            </button>
+          </section>
+        </>
+      )}
 
       <nav className="nav-bawah" aria-label="Bagian permainan">
         {([['antrean', 'Antrean'], ['mesin', 'Mesin'], ['toko', 'Toko'], ['laporan', 'Laporan']] as Array<[Tab, string]>).map(([id, nama]) => (

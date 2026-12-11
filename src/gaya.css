@@ -108,3 +108,11 @@ h2 { font-family: var(--serif); font-size: 1.05rem; margin: 0 0 8px; }
 .panel-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
 .panel-mesin .pilih-mesin { margin: 8px 0 10px; }
 .panel-mesin .dua-tombol { margin-top: 10px; }
+
+.input { width: 100%; min-height: 46px; border: 1px solid var(--garis); border-radius: 9px; background: var(--kertas); color: var(--tinta); padding: 10px 12px; font: inherit; font-size: 0.9rem; margin: 4px 0 10px; }
+.form-profil { display: block; }
+.bar.xp { margin-top: 8px; }
+.bar.xp span { background: #b8862b; }
+.lencana { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lencana span { font-size: 0.74rem; border: 1px solid var(--garis); border-radius: 999px; padding: 5px 10px; color: var(--tinta-3); background: var(--kertas); }
+.lencana span.lencana-aktif { color: #fffdf8; background: var(--biru); border-color: var(--biru); }

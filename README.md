@@ -7,6 +7,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Pelanggan menawarkan pesanan: jenis kain, berat, tingkat noda, harga, dan tenggat.
 - Terima atau tolak tawaran. Tanpa staf, pesanan dimasukkan manual ke mesin.
 - Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Mengantar tetap manual.
+- Pesanan di antrean bisa dibatalkan, terutama bila tidak ada mesin yang muat beratnya. Reputasi turun 2, tidak dihitung telat.
 - Tiap tahap butuh mesin yang sesuai, mesin bekerja beberapa jam, dan pesanan siap diantar setelah tahap ketiga.
 - Mengantar masuk uang dan menaikkan reputasi. Telat membatalkan pesanan dan menurunkan reputasi.
 - Mesin bisa rusak saat dipakai. Perbaiki, naikkan level, atau beli unit baru.
@@ -24,6 +25,19 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 - Drum berputar saat mesin bekerja, lampu status hijau, kuning, atau merah saat rusak.
 - Tokoh pelanggan muncul di konter mengikuti status pesanan.
 - Bayangan 512 px dan pixel ratio maksimal 1,5 untuk menjaga beban ponsel.
+
+## Fitur umum game
+
+- Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Bunga 0,3 persen per hari ditambahkan ke pinjaman saat tagihan harian dibayar. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.
+- Profil bisa diedit: nama pemilik dan nama laundry, tampil di kepala halaman.
+- Level naik tiap 5 pesanan selesai, ada bilah XP dan enam pencapaian di tab Laporan.
+- Reset game dengan konfirmasi, mengembalikan uang, mesin, profil, dan pencapaian ke awal.
+
+## Biaya operasional
+
+- Listrik dan air menumpuk per menit saat mesin bekerja, sewa tempat dan gaji staf menumpuk terus.
+- Tiap 1440 menit permainan tagihan dibayar dari kas. Bila kas kurang, selisihnya jadi utang dan dicicil otomatis saat ada uang.
+- Pembelian deterjen dan perbaikan mesin juga masuk total biaya. Semua rincian ada di tab Laporan.
 
 ## Aset
 

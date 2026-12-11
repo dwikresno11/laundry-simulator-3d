@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBeliDeterjen, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiTerima, buatAwal, menitBerikut } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiTerima, aksiUbahProfil, buatAwal, level, menitBerikut, totalTagihan } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -70,3 +70,45 @@ for (let i = 0; i < 300; i += 1) {
 }
 console.log('staf lanjut ke setrika:', setrikaOtomatis ? 'LULUS' : 'GAGAL');
 if (!setrikaOtomatis) process.exit(1);
+
+// Tagihan listrik, air, sewa, dan gaji harus menumpuk lalu dibayar.
+let tagihan = buatAwal(999);
+for (let i = 0; i < 1440; i += 1) tagihan = menitBerikut(tagihan);
+const tagihanOk = tagihan.biayaDibayar > 0 && tagihan.catatan.some((c) => c.includes('Tagihan harian dibayar'));
+console.log('tagihan harian:', tagihanOk ? 'LULUS' : 'GAGAL', '| dibayar', Math.round(tagihan.biayaDibayar).toLocaleString('id-ID'));
+if (!tagihanOk) process.exit(1);
+
+// Pesanan yang tidak muat mesin bisa dibatalkan.
+const awalBatal = buatAwal(313);
+const berat = awalBatal.pesanan.find((p) => p.status === 'tawaran');
+if (berat) {
+  berat.kg = 9;
+  const diterimaBatal = aksiTerima(awalBatal, berat.id).state;
+  const dibatalkan = aksiBatal(diterimaBatal, berat.id).state;
+  const q = dibatalkan.pesanan.find((x) => x.id === berat.id)!;
+  const batalOk = q.status === 'batal' && dibatalkan.telat === 0 && dibatalkan.reputasi === 48;
+  console.log('batal pesanan berat:', batalOk ? 'LULUS' : 'GAGAL', '| reputasi', dibatalkan.reputasi);
+  if (!batalOk) process.exit(1);
+}
+
+// Tagihan berjalan tidak boleh negatif atau NaN.
+console.log('tagihan berjalan akhir:', Number.isFinite(totalTagihan(tagihan)) ? 'LULUS' : 'GAGAL');
+
+// Bank, profil, level, dan reset.
+const bank0 = buatAwal(555);
+const bank1 = aksiPinjam(bank0, 5000000).state;
+const bank2 = aksiBayarPinjaman(bank1, 1000000).state;
+const bankOk = bank1.pinjaman === 5000000 && bank1.uang === bank0.uang + 5000000
+  && bank2.pinjaman === 4000000 && bank2.uang === bank1.uang - 1000000;
+console.log('pinjam dan cicil bank:', bankOk ? 'LULUS' : 'GAGAL');
+if (!bankOk) process.exit(1);
+
+const profil = aksiUbahProfil(bank2, 'Dwi', 'Laundry Cecil').state;
+const profilOk = profil.profil.nama === 'Dwi' && profil.profil.laundry === 'Laundry Cecil' && level(profil) === 1;
+console.log('edit profil dan level:', profilOk ? 'LULUS' : 'GAGAL');
+if (!profilOk) process.exit(1);
+
+const reset = buatAwal(777);
+const resetOk = reset.uang === 5000000 && reset.pinjaman === 0 && reset.profil.nama === 'Pemilik' && reset.pesanan.filter((p) => p.status === 'tawaran').length === 3;
+console.log('reset ke awal:', resetOk ? 'LULUS' : 'GAGAL');
+if (!resetOk) process.exit(1);

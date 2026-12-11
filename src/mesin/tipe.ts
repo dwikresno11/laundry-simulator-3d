@@ -30,7 +30,7 @@ export interface Pesanan {
 }
 
 export interface SimulasiState {
-  versi: 2;
+  versi: 4;
   benih: number;
   menit: number;
   uang: number;
@@ -45,6 +45,16 @@ export interface SimulasiState {
   jumlahPesanan: number;
   jumlahMesin: number;
   catatan: string[];
+  tagihanListrik: number;
+  tagihanAir: number;
+  tagihanSewa: number;
+  tagihanGaji: number;
+  biayaDeterjen: number;
+  biayaDibayar: number;
+  utang: number;
+  pinjaman: number;
+  bungaDibayar: number;
+  profil: { nama: string; laundry: string };
 }
 
 export interface HasilAksi {
