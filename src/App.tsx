@@ -47,6 +47,7 @@ import {
   JAM_BUKA,
   JAM_TUTUP,
   PAKET_PROMOSI,
+  peluangPelanggan,
   PAKET_BAYAR,
   PAKET_PINJAMAN,
   level,
@@ -415,8 +416,12 @@ export default function App() {
               <h2>Promosi</h2>
               <p className="kecil">
                 {sim.promosiSisa > 0
-                  ? `${sim.promosiSisa} menit lagi · peluang pelanggan +${(sim.promosiTingkat * 100).toFixed(1).replace('.', ',')} persen per menit.`
-                  : 'Promosi menaikkan peluang pelanggan datang selama durasinya.'}
+                  ? `${sim.promosiSisa} menit lagi · promosi +${(sim.promosiTingkat * 100).toFixed(1).replace('.', ',')} persen per menit.`
+                  : `Reputasi ${Math.round(sim.reputasi)}. Tanpa iklan, peluang pelanggan ${(peluangPelanggan(sim) * 100).toFixed(1).replace('.', ',')} persen per menit.`}
+              </p>
+              <p className="kecil">
+                Saat reputasi 100, kedatangan pelanggan tinggi tanpa promosi. Naik reputasi pelan, {0.75} per pesanan tepat waktu.
+                {sim.promosiSisa === 0 ? '' : ' Promosi tetap menambah peluang sementara.'}
               </p>
               <div className="pilih-mesin">
                 {PAKET_PROMOSI.map((paket) => (

@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiPromosi, aksiRekrut, aksiTerima, aksiTutupLaporan, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, hari, kapasitasRuangan, level, menitBerikut, totalTagihan, waktu, TARIF_SIAGA, GAJI_HARIAN, PAKET_PROMOSI } from '../src/mesin/simulasi';
+import { NAIK_REPUTASI, peluangPelanggan, aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiPromosi, aksiRekrut, aksiTerima, aksiTutupLaporan, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, hari, kapasitasRuangan, level, menitBerikut, totalTagihan, waktu, TARIF_SIAGA, GAJI_HARIAN, PAKET_PROMOSI } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -253,3 +253,24 @@ const boleh = aksiBeliMesin(kuota, 'kering').state;
 const kuotaOk = tolak.state === kuota && tolak.pesan.includes('Kuota') && boleh !== kuota && boleh.mesin.filter((m) => m.jenis === 'kering').length === 2;
 console.log('kuota per jenis:', kuotaOk ? 'LULUS' : 'GAGAL', '|', tolak.pesan);
 if (!kuotaOk) process.exit(1);
+
+// Reputasi naik pelan, tapi reputasi 100 mendatangkan banyak pelanggan tanpa iklan.
+let rep = buatAwal(8181);
+const p50 = peluangPelanggan(rep);
+rep.reputasi = 100;
+const p100 = peluangPelanggan(rep);
+const promoMaks = PAKET_PROMOSI[PAKET_PROMOSI.length - 1].tambah;
+const repOk = p100 >= p50 * 2.5 && p100 > p50 + promoMaks;
+console.log('reputasi 100 tanpa iklan:', repOk ? 'LULUS' : 'GAGAL', '| rep50', p50.toFixed(4), 'rep100', p100.toFixed(4), 'promo maks', promoMaks);
+if (!repOk) process.exit(1);
+
+let pelan = buatAwal(8282);
+const orderSiap = pelan.pesanan[0];
+orderSiap.status = 'siap';
+orderSiap.fase = 3;
+orderSiap.tenggat = pelan.menit + 60;
+const repSebelum = pelan.reputasi;
+pelan = aksiAntar(pelan, orderSiap.id).state;
+const pelanOk = Math.abs(pelan.reputasi - repSebelum - NAIK_REPUTASI) < 0.001;
+console.log('naik reputasi pelan:', pelanOk ? 'LULUS' : 'GAGAL', '| +', (pelan.reputasi - repSebelum).toFixed(2));
+if (!pelanOk) process.exit(1);

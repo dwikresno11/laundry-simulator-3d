@@ -40,6 +40,15 @@ export const BUNGA_HARIAN = 0.003;
 export const MAKS_PINJAMAN = 20000000;
 export const PAKET_PINJAMAN = [2000000, 5000000, 10000000];
 export const PAKET_BAYAR = [500000, 1000000];
+export const PELUANG_DASAR = 0.008;
+export const PELUANG_REPUTASI = 0.055;
+export const NAIK_REPUTASI = 0.75;
+
+export function peluangPelanggan(s: SimulasiState): number {
+  return PELUANG_DASAR + PELUANG_REPUTASI * Math.pow(s.reputasi / 100, 2)
+    + (s.promosiSisa > 0 ? s.promosiTingkat : 0);
+}
+
 export const PAKET_PROMOSI: PaketPromosi[] = [
   { id: 'brosur', nama: 'Brosur', biaya: 150000, durasi: 240, tambah: 0.01 },
   { id: 'iklan', nama: 'Iklan online', biaya: 450000, durasi: 480, tambah: 0.025 },
@@ -226,7 +235,7 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
   catatMasuk(s, terima);
   p.status = 'selesai';
   p.mesinId = null;
-  if (s.menit <= p.tenggat) s.reputasi = jepit(s.reputasi + 4, 0, 100);
+  if (s.menit <= p.tenggat) s.reputasi = jepit(s.reputasi + NAIK_REPUTASI, 0, 100);
   catat(s, `${p.nama} menerima ${p.kain} ${p.kg} kg. Masuk Rp ${terima.toLocaleString('id-ID')}.`);
 }
 
@@ -372,7 +381,7 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
   }
 
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
-  const peluang = 0.012 + s.reputasi / 10000 + (s.promosiSisa > 0 ? s.promosiTingkat : 0);
+  const peluang = peluangPelanggan(s);
   if (aktif < 6 && acak(s) < peluang) {
     const p = buatPesanan(s);
     s.pesanan.push(p);

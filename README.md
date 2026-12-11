@@ -41,6 +41,8 @@ Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. S
 ## Promosi
 
 Brosur, iklan online, atau diskon pembuka menaikkan peluang pelanggan datang per menit selama durasinya.
+
+Peluang dasar = 0,8 persen + 5,5 persen × (reputasi/100) kuadrat per menit, plus bonus promosi. Reputasi 50 menghasilkan 2,2 persen per menit, reputasi 100 menghasilkan 6,3 persen per menit tanpa iklan, lebih tinggi daripada reputasi 50 dengan promosi terbesar. Reputasi naik pelan, 0,75 per pesanan tepat waktu; telat, tolak, dan batal tetap menurunkannya lebih cepat.
 Biaya promosi masuk laporan keuangan hari itu.
 
 ## Ruangan dan level
