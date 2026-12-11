@@ -512,7 +512,10 @@ function singkatPinjaman(n: number): string {
 
 export function aksiUpgradeRuangan(masuk: SimulasiState): HasilAksi {
   if (masuk.ruangan >= MAKS_RUANGAN) return gagal(masuk, 'Ruangan sudah maksimal.');
-  if (level(masuk) <= masuk.ruangan) return gagal(masuk, 'Naikkan level dulu untuk memperluas ruangan.');
+  if (level(masuk) < masuk.ruangan) {
+    const kurang = masuk.ruangan * 5 - masuk.selesai;
+    return gagal(masuk, `Butuh level ${masuk.ruangan}. Selesaikan ${kurang} pesanan lagi.`);
+  }
   const biaya = biayaUpgradeRuangan(masuk);
   if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup untuk upgrade ruangan.');
   const s = structuredClone(masuk);

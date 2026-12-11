@@ -29,7 +29,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 ## Ruangan dan level
 
 - Kapasitas mesin = 3 kali level ruangan, jadi jumlah mesin berbanding lurus dengan upgrade ruangan.
-- Upgrade ruangan butuh level pemain yang lebih tinggi dari level ruangan, biaya Rp 1,5 juta kali level ruangan, maksimal ruangan 4 atau 12 mesin.
+- Upgrade pertama bisa langsung dilakukan. Upgrade berikutnya butuh level pemain minimal sama dengan level ruangan, biaya Rp 1,5 juta kali level ruangan, maksimal ruangan 4 atau 12 mesin.
 - Adegan 3D menata mesin sampai empat baris mengikuti kapasitas itu.
 
 ## Fitur umum game

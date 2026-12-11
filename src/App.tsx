@@ -341,6 +341,11 @@ export default function App() {
             </div>
             <section className="kartu">
               <h2>Mesin baru</h2>
+              <p className="kecil">
+                {sim.mesin.length >= kapasitasRuangan(sim)
+                  ? `Ruangan penuh (${sim.mesin.length}/${kapasitasRuangan(sim)}). Upgrade ruangan dulu di kartu Ruangan.`
+                  : `Slot tersedia ${kapasitasRuangan(sim) - sim.mesin.length} dari ${kapasitasRuangan(sim)}.`}
+              </p>
               {(Object.keys(HARGA_MESIN) as JenisMesin[]).map((jenis) => (
                 <div className="baris" key={jenis}>
                   <Ikon nama={IKON_MESIN[jenis]} />
@@ -348,20 +353,35 @@ export default function App() {
                     <strong>{NAMA_MESIN[jenis]}</strong>
                     <span className="kecil">{rupiah(HARGA_MESIN[jenis])} · level 1, muat 6 kg</span>
                   </div>
-                  <button className="tombol-utama kecil" onClick={() => beri(aksiBeliMesin(sim, jenis))}>Beli</button>
+                  <button
+                    className="tombol-utama kecil"
+                    onClick={() => beri(aksiBeliMesin(sim, jenis))}
+                    disabled={sim.mesin.length >= kapasitasRuangan(sim) || sim.uang < HARGA_MESIN[jenis]}
+                  >
+                    Beli
+                  </button>
                 </div>
               ))}
             </section>
             <section className="kartu">
               <h2>Ruangan</h2>
               <p className="kecil">
-                Level ruangan {sim.ruangan} dari {MAKS_RUANGAN} · muat {kapasitasRuangan(sim)} mesin · butuh level {sim.ruangan + 1} untuk naik.
+                Level ruangan {sim.ruangan} dari {MAKS_RUANGAN} · muat {kapasitasRuangan(sim)} mesin · terpasang {sim.mesin.length}.
+              </p>
+              <p className="ket">
+                {sim.ruangan >= MAKS_RUANGAN
+                  ? 'Ruangan sudah maksimal.'
+                  : level(sim) < sim.ruangan
+                    ? `Butuh level ${sim.ruangan}. Selesaikan ${sim.ruangan * 5 - sim.selesai} pesanan lagi untuk upgrade.`
+                    : sim.uang < biayaUpgradeRuangan(sim)
+                      ? `Uang kurang ${rupiah(biayaUpgradeRuangan(sim) - sim.uang)} untuk upgrade.`
+                      : 'Upgrade ruangan bisa dilakukan sekarang.'}
               </p>
               <p className="ket">Jumlah mesin mengikuti ruangan, dan ruangan mengikuti level pemain.</p>
               <button
                 className="tombol-utama"
                 onClick={() => beri(aksiUpgradeRuangan(sim))}
-                disabled={sim.ruangan >= MAKS_RUANGAN || level(sim) <= sim.ruangan || sim.uang < biayaUpgradeRuangan(sim)}
+                disabled={sim.ruangan >= MAKS_RUANGAN || level(sim) < sim.ruangan || sim.uang < biayaUpgradeRuangan(sim)}
               >
                 Upgrade ruangan · {rupiah(biayaUpgradeRuangan(sim))}
               </button>

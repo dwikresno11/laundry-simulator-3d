@@ -151,3 +151,20 @@ for (let i = 0; i < 60; i += 1) bekerja = menitBerikut(bekerja);
 const pakaiOk = bekerja.tagihanListrik > menganggur.tagihanListrik && bekerja.tagihanAir > 0;
 console.log('60 menit mesin cuci jalan:', pakaiOk ? 'LULUS' : 'GAGAL', '| listrik', bekerja.tagihanListrik, '| air', bekerja.tagihanAir);
 if (!pakaiOk) process.exit(1);
+
+// Tidak boleh ada jalan buntu: beli mesin butuh ruangan, upgrade ruangan butuh level.
+const jalan0 = buatAwal(6060);
+const jalan1 = aksiUpgradeRuangan(jalan0).state;
+const bukaOk = jalan1.ruangan === 2 && kapasitasRuangan(jalan1) === 6 && level(jalan1) === 1;
+console.log('upgrade pertama tanpa level:', bukaOk ? 'LULUS' : 'GAGAL');
+if (!bukaOk) process.exit(1);
+
+const jalan2 = aksiBeliMesin(jalan1, 'cuci').state;
+const beliLagiOk = jalan2.mesin.length === 4;
+console.log('beli mesin setelah upgrade pertama:', beliLagiOk ? 'LULUS' : 'GAGAL');
+if (!beliLagiOk) process.exit(1);
+
+const jalan3 = aksiUpgradeRuangan(jalan2);
+const gerbangOk = jalan3.state === jalan2 && jalan3.pesan.includes('Butuh level 2');
+console.log('upgrade kedua tetap dijaga level:', gerbangOk ? 'LULUS' : 'GAGAL', '|', jalan3.pesan);
+if (!gerbangOk) process.exit(1);
