@@ -46,7 +46,11 @@ const LOKET = [v(4.75, 4.25), v(5.65, 4.25), v(6.55, 4.25), v(4.75, 5.05), v(5.6
 const RAK = Array.from({ length: 8 }, (_, i) => v(5.5, -3.7 + i * 0.66, 0.9));
 const RUMAH_PEMILIK = v(5.25, 2.55);
 const RUMAH_STAF = v(4.45, -0.6);
-const RUMAH_KURIR = v(6.45, 2.55);
+const RUMAH_KURIR = v(6.2, 2.45);
+const RUMAH_PEMILIK_DENGAN_KASIR = v(4.5, 1.75);
+// Meja paket siap antar di belakang loket, dan titik staf berdiri mengambilnya.
+const MEJA_ANTAR = [v(7.05, 1.65, 0.9), v(7.05, 2.05, 0.9), v(7.05, 2.45, 0.9)];
+const AMBIL_PAKET = v(6.5, 2.05);
 
 const PALET_KAIN = [0x3d6f9e, 0xb4593c, 0x6b8f4e, 0xd9a53b, 0x8a4b7a, 0x2f8f8a, 0xc96f8a, 0x5b5f97];
 const PALET_BAJU = [0x3d6f9e, 0xc0533a, 0x6b8f4e, 0xd9a53b, 0x8a4b7a, 0x2f8f8a, 0xe08a5a, 0x4f5d75, 0xa63d5f];
@@ -401,6 +405,10 @@ interface Pelanggan {
   slot: number;
   pergi: boolean;
   hapus: boolean;
+  /** Sedang mampir ke loket menyerahkan cucian (pesanan sudah diterima kasir saat ia datang). */
+  mampir: boolean;
+  titikLoket: V3;
+  tibaLoket: number;
 }
 
 interface DataMesin {
@@ -440,13 +448,16 @@ interface Keranjang {
   ke: V3;
   t: number;
   slotRak: number;
+  tunda: number;
 }
 
 interface Pekerja {
   tokoh: Tokoh;
   rumah: V3;
   arahRumah: number;
-  tugas: Array<{ titik: V3; arah: number; durasi: number }>;
+  tugas: Array<{ titik: V3; arah: number; durasi: number; bawa?: number }>;
+  paket: THREE.Mesh;
+  bahanPaket: THREE.MeshStandardMaterial;
   diRumah: boolean;
 }
 
@@ -503,11 +514,14 @@ export class Panggung {
   private pemilik: Pekerja;
   private staf: Pekerja | null = null;
   private kurir: Pekerja | null = null;
+  private kasir: Pekerja | null = null;
+  private antarLama = new Map<number, { warna: number; harga: number }>();
   private partikel: Partikel[] = [];
   private teks: TeksMelayang[] = [];
   private geoPartikel = new THREE.SphereGeometry(1, 8, 6);
   private pertama = true;
   private statusLama = new Map<number, string>();
+  private pernahDatang = new Set<number>();
 
   private hemi: THREE.HemisphereLight;
   private matahari: THREE.DirectionalLight;
@@ -865,6 +879,14 @@ export class Panggung {
       t(cahaya, lx, 3.2, lz);
       this.lampu.push(cahaya);
     }
+
+    // Meja paket siap antar di belakang loket.
+    t(kotak(0.6, 0.08, 1.3, WARNA.kayu), 7.05, 0.84, 2.05);
+    for (const mz of [1.5, 2.6]) t(kotak(0.5, 0.8, 0.06, WARNA.kayuGelap), 7.05, 0.4, mz);
+    const papanAntar = spriteTeks(256, 64, 0.32);
+    this.gambarLabelSederhana(papanAntar.c, 'Siap antar', '#8a3f26');
+    papanAntar.tekstur.needsUpdate = true;
+    t(papanAntar.sprite, 7.05, 1.75, 2.05);
 
     // Troli cucian dan tempat sampah sebagai pelengkap.
     const troli = new THREE.Group();
@@ -1225,8 +1247,12 @@ export class Panggung {
   private buatPekerja(gaya: GayaTokoh, rumah: V3, arah: number): Pekerja {
     const tokoh = new Tokoh(gaya);
     tokoh.kecepatan = 2.3;
+    const bahanPaket = bahan(0xffffff, { roughness: 0.9 });
+    const paket = kotak(0.42, 0.26, 0.3, bahanPaket);
+    paket.visible = false;
+    tokoh.tangan.add(paket);
     this.scene.add(tokoh.grup);
-    return { tokoh, rumah: rumah.clone(), arahRumah: arah, tugas: [], diRumah: true };
+    return { tokoh, rumah: rumah.clone(), arahRumah: arah, tugas: [], diRumah: true, paket, bahanPaket };
   }
 
   private ruteStaf(dari: V3, ke: V3): V3[] {
@@ -1237,9 +1263,16 @@ export class Panggung {
     return titik;
   }
 
-  private beriTugas(p: Pekerja, titik: V3, arah: number, durasi: number): void {
-    if (p.tugas.length > 6) p.tugas.shift();
-    p.tugas.push({ titik, arah, durasi });
+  private beriTugas(p: Pekerja, titik: V3, arah: number, durasi: number, bawa?: number): void {
+    if (p.tugas.length > 8) p.tugas.shift();
+    p.tugas.push({ titik, arah, durasi, bawa });
+  }
+
+  /** Pekerja mengambil paket di meja antar, lalu keluar pintu mengantarnya ke rumah pelanggan. */
+  private kirimPaket(warna: number): void {
+    const p = this.kurir ?? this.pemilik;
+    this.beriTugas(p, AMBIL_PAKET.clone(), Math.PI / 2, 0.6);
+    this.beriTugas(p, LUAR.clone(), -Math.PI / 2, 1.2, warna);
   }
 
   private updatePekerja(p: Pekerja): void {
@@ -1248,9 +1281,17 @@ export class Panggung {
     const tugas = p.tugas.shift();
     if (tugas) {
       p.diRumah = false;
+      const bawa = tugas.bawa !== undefined;
+      if (bawa) p.bahanPaket.color.setHex(tugas.bawa!);
+      p.paket.visible = bawa;
+      t.membawa = bawa;
       t.jalan(this.ruteStaf(t.grup.position, tugas.titik), tugas.arah, () => {
         t.kerja = tugas.durasi;
-        if (tugas.titik.distanceTo(LUAR) < 0.1) t.kerja = 1.2;
+        if (tugas.titik.distanceTo(LUAR) < 0.1) {
+          // Paket sudah diserahkan di rumah pelanggan.
+          p.paket.visible = false;
+          t.membawa = false;
+        }
       });
       return;
     }
@@ -1284,6 +1325,28 @@ export class Panggung {
     } else if (sim.stafAntar === 0 && this.kurir) {
       this.scene.remove(this.kurir.tokoh.grup);
       this.kurir = null;
+    }
+    const adaKasir = (sim.stafKasir ?? 0) > 0;
+    if (adaKasir && !this.kasir) {
+      this.kasir = this.buatPekerja(
+        { baju: 0x8a4b7a, celana: 0x2f3640, kulit: KULIT[1], rambut: RAMBUT[3], hijab: HIJAB[3], celemek: WARNA.krim },
+        RUMAH_PEMILIK,
+        0,
+      );
+      if (this.pertama) this.kasir.tokoh.taruh(RUMAH_PEMILIK, 0);
+      else this.masukLewatPintu(this.kasir);
+    } else if (!adaKasir && this.kasir) {
+      this.scene.remove(this.kasir.tokoh.grup);
+      this.kasir = null;
+    }
+    // Bila kasir menjaga loket, pemilik pindah berjaga dekat rak antrean.
+    const rumahPemilik = adaKasir ? RUMAH_PEMILIK_DENGAN_KASIR : RUMAH_PEMILIK;
+    const arahPemilik = adaKasir ? -Math.PI / 2 : 0;
+    if (this.pemilik.rumah.distanceTo(rumahPemilik) > 0.01) {
+      this.pemilik.rumah.copy(rumahPemilik);
+      this.pemilik.arahRumah = arahPemilik;
+      if (this.pertama) this.pemilik.tokoh.taruh(rumahPemilik, arahPemilik);
+      else this.pemilik.diRumah = false;
     }
   }
 
@@ -1330,7 +1393,7 @@ export class Panggung {
     g.sprite.position.y = 1.95;
     tokoh.grup.add(g.sprite);
     this.scene.add(tokoh.grup);
-    return { id: p.id, tokoh, tas, lipat, gelembung: g.sprite, kunciGelembung: '', peran: null, slot: -1, pergi: false, hapus: false };
+    return { id: p.id, tokoh, tas, lipat, gelembung: g.sprite, kunciGelembung: '', peran: null, slot: -1, pergi: false, hapus: false, mampir: false, titikLoket: LOKET[0].clone(), tibaLoket: 0 };
   }
 
   private gambarGelembung(c: Pelanggan, teks: string, warna: string): void {
@@ -1359,7 +1422,12 @@ export class Panggung {
     g.closePath();
     g.fill();
     g.fillStyle = warna;
-    g.font = 'bold 30px system-ui, sans-serif';
+    let ukuran = 30;
+    g.font = `bold ${ukuran}px system-ui, sans-serif`;
+    while (g.measureText(teks).width > cv.width - 26 && ukuran > 16) {
+      ukuran -= 2;
+      g.font = `bold ${ukuran}px system-ui, sans-serif`;
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(teks, cv.width / 2, 38);
@@ -1388,8 +1456,41 @@ export class Panggung {
     return titik;
   }
 
+  private panjangRute(dari: V3, titik: V3[]): number {
+    let total = 0;
+    let a = dari;
+    for (const b of titik) {
+      total += Math.hypot(b.x - a.x, b.z - a.z);
+      a = b;
+    }
+    return total;
+  }
+
+  /** Pelanggan baru berjalan dari luar ke loket membawa tas, menyerahkannya, lalu menjalankan `lanjut`. */
+  private mampirLoket(c: Pelanggan, lanjut: () => void): void {
+    const lok = LOKET[this.slotBebas('loket') % 3].clone();
+    c.tokoh.taruh(LUAR, Math.PI / 2);
+    c.mampir = true;
+    c.tas.visible = true;
+    c.tokoh.membawa = true;
+    c.titikLoket = lok;
+    const rute = this.rutePelanggan(LUAR, lok);
+    c.tibaLoket = this.jam.elapsedTime + this.panjangRute(LUAR, rute) / c.tokoh.kecepatan + 0.3;
+    c.tokoh.jalan(rute, Math.PI, () => {
+      c.mampir = false;
+      c.tas.visible = false;
+      c.tokoh.membawa = false;
+      c.tokoh.tunda = 0.6;
+      lanjut();
+    });
+  }
+
   private sinkronPelanggan(sim: SimulasiState): void {
-    const aktif = sim.pesanan.filter((p) => p.status === 'tawaran' || p.status === 'antrian' || p.status === 'proses' || p.status === 'siap');
+    // Semua pelanggan datang ke loket membawa cucian. Yang memilih diantar langsung pulang setelah diterima,
+    // yang memilih ambil sendiri menunggu di bangku sampai pesanan siap.
+    const aktif = sim.pesanan.filter(
+      (p) => p.status === 'tawaran' || (!p.diantar && (p.status === 'antrian' || p.status === 'proses' || p.status === 'siap')),
+    );
     const idAktif = new Set(aktif.map((p) => p.id));
 
     for (const p of aktif) {
@@ -1409,6 +1510,16 @@ export class Panggung {
         if (baru && this.pertama) {
           c.tokoh.taruh(tujuan, arah);
           c.tokoh.duduk = peran === 'kursi';
+        } else if (baru && p.status !== 'tawaran') {
+          // Sudah diterima kasir: serahkan cucian di loket dulu, baru duduk menunggu.
+          this.mampirLoket(c, () => {
+            if (cc.peran !== null) {
+              const ke = this.posisiSlot(cc.peran, cc.slot);
+              cc.tokoh.jalan(this.rutePelanggan(cc.tokoh.grup.position, ke), cc.peran === 'loket' ? Math.PI : 0, () => {
+                if (cc.peran === 'kursi') cc.tokoh.duduk = true;
+              });
+            }
+          });
         } else {
           if (baru) {
             c.tokoh.taruh(LUAR, Math.PI / 2);
@@ -1419,9 +1530,9 @@ export class Panggung {
           });
         }
       }
-      c.tas.visible = p.status === 'tawaran';
+      c.tas.visible = p.status === 'tawaran' || c.mampir;
       c.lipat.visible = false;
-      c.tokoh.membawa = p.status === 'tawaran';
+      c.tokoh.membawa = p.status === 'tawaran' || c.mampir;
       const sisa = p.tenggat - sim.menit;
       c.tokoh.cemas = sisa < 30;
       if (p.status === 'tawaran') this.gambarGelembung(c, `Rp ${singkat(p.harga)}`, '#1e3a5f');
@@ -1445,7 +1556,13 @@ export class Panggung {
       this.statusLama.delete(c.id);
       const pos = c.tokoh.grup.position.clone().setY(2.4);
       c.tokoh.duduk = false;
-      if (p && p.status === 'batal') {
+      if (p && p.diantar && (p.status === 'antrian' || p.status === 'proses' || p.status === 'siap')) {
+        c.tas.visible = false;
+        c.tokoh.membawa = false;
+        c.tokoh.tunda = 0.6;
+        this.gambarGelembung(c, 'Nanti diantar', '#8a3f26');
+        this.teksMelayang('Diterima, pulang', pos, '#1e3a5f');
+      } else if (p && p.status === 'batal') {
         c.tas.visible = true;
         c.tokoh.membawa = true;
         this.gambarGelembung(c, lama === 'tawaran' ? 'Ditolak' : 'Batal', '#96262c');
@@ -1460,16 +1577,43 @@ export class Panggung {
         const harga = p ? p.harga : 0;
         this.teksMelayang(harga > 0 ? `+Rp ${singkat(harga)}` : 'Lunas', pos, '#1f6b3a');
         this.semburkan('koin', pos.clone().setY(1.6), 14);
-        if (this.kurir && lama !== 'siap') {
-          this.beriTugas(this.kurir, LUAR.clone(), -Math.PI / 2, 1.2);
-        }
       }
       const cc = c;
       c.tokoh.kecepatan = 1.9;
-      c.tokoh.jalan(this.rutePelanggan(c.tokoh.grup.position, LUAR), -Math.PI / 2, () => {
+      const pulang = () => cc.tokoh.jalan(this.rutePelanggan(cc.tokoh.grup.position, LUAR), -Math.PI / 2, () => {
         cc.hapus = true;
       });
+      if (c.mampir) {
+        // Masih menuju loket: selesaikan penyerahan dulu, baru pulang.
+        c.tokoh.jalan(this.rutePelanggan(c.tokoh.grup.position, c.titikLoket), Math.PI, () => {
+          cc.mampir = false;
+          cc.tas.visible = false;
+          cc.tokoh.membawa = false;
+          cc.tokoh.tunda = 0.6;
+          pulang();
+        });
+      } else {
+        pulang();
+      }
     }
+
+    // Pesanan antar-rumah yang langsung diterima kasir: pelanggan tetap datang, menyerahkan cucian, lalu pulang.
+    if (!this.pertama) {
+      for (const p of sim.pesanan) {
+        if (this.pernahDatang.has(p.id) || this.pelanggan.has(p.id)) continue;
+        if (!p.diantar || !(p.status === 'antrian' || p.status === 'proses' || p.status === 'siap')) continue;
+        const c = this.buatPelanggan(p);
+        this.pelanggan.set(p.id, c);
+        c.pergi = true;
+        this.mampirLoket(c, () => {
+          this.gambarGelembung(c, 'Nanti diantar', '#8a3f26');
+          c.tokoh.jalan(this.rutePelanggan(c.tokoh.grup.position, LUAR), -Math.PI / 2, () => {
+            c.hapus = true;
+          });
+        });
+      }
+    }
+    for (const p of sim.pesanan) this.pernahDatang.add(p.id);
   }
 
   /* ---------------- keranjang ---------------- */
@@ -1515,7 +1659,7 @@ export class Panggung {
       o.userData.pesananId = p.id;
     });
     this.scene.add(grup);
-    return { id: p.id, grup, wadah, lipat, dari: v(0, 0), ke: v(0, 0), t: 1, slotRak: -1 };
+    return { id: p.id, grup, wadah, lipat, dari: v(0, 0), ke: v(0, 0), t: 1, slotRak: -1, tunda: 0 };
   }
 
   private sinkronKeranjang(sim: SimulasiState): void {
@@ -1538,6 +1682,16 @@ export class Panggung {
         const d = this.mesin.get(p.mesinId)!;
         tujuan = d.grup.position.clone().add(v(1.2, d.jenis === 'setrika' ? -0.1 : 0.3));
         k.slotRak = -1;
+      } else if (p.status === 'siap' && p.diantar) {
+        const dipakai = new Set<number>();
+        for (const x of this.keranjang.values()) if (x !== k && x.slotRak <= -10) dipakai.add(-10 - x.slotRak);
+        if (k.slotRak > -10) {
+          let i = 0;
+          while (dipakai.has(i)) i += 1;
+          k.slotRak = -10 - i;
+        }
+        const i = -10 - k.slotRak;
+        tujuan = MEJA_ANTAR[i % 3].clone().setY(0.9 + Math.floor(i / 3) * 0.3);
       } else if (p.status === 'siap') {
         const c = this.pelanggan.get(p.id);
         const slot = c && c.peran === 'loket' ? c.slot % 3 : 0;
@@ -1555,7 +1709,13 @@ export class Panggung {
       k.lipat.visible = p.status === 'siap';
       if (baru) {
         const c = this.pelanggan.get(p.id);
-        const awal = c && !this.pertama ? c.tokoh.tangan.getWorldPosition(new THREE.Vector3()) : tujuan;
+        let awal = c && !this.pertama ? c.tokoh.tangan.getWorldPosition(new THREE.Vector3()) : tujuan;
+        if (c && c.mampir) {
+          // Keranjang muncul setelah pelanggan tiba di loket.
+          awal = c.titikLoket.clone().setZ(3.3).setY(1.13);
+          k.tunda = Math.max(0, c.tibaLoket - this.jam.elapsedTime);
+          k.grup.visible = false;
+        }
         k.grup.position.copy(awal);
         k.dari.copy(awal);
         k.ke.copy(tujuan);
@@ -1607,7 +1767,12 @@ export class Panggung {
   private teksMelayang(teks: string, pos: V3, warna: string): void {
     const s = spriteTeks(320, 80, 0.62);
     const c = s.c;
-    c.font = 'bold 44px system-ui, sans-serif';
+    let ukuran = 44;
+    c.font = `bold ${ukuran}px system-ui, sans-serif`;
+    while (c.measureText(teks).width > 296 && ukuran > 20) {
+      ukuran -= 2;
+      c.font = `bold ${ukuran}px system-ui, sans-serif`;
+    }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineWidth = 8;
@@ -1632,7 +1797,29 @@ export class Panggung {
     this.sinkronMesin(sim);
     this.sinkronPelanggan(sim);
     this.sinkronKeranjang(sim);
+    this.sinkronAntar(sim);
     this.pertama = false;
+  }
+
+  /** Pesanan antar-rumah yang hilang dari daftar berarti sudah dibayar: pekerja mengantar paketnya keluar. */
+  private sinkronAntar(sim: SimulasiState): void {
+    const sekarang = new Map<number, { warna: number; harga: number }>();
+    for (const p of sim.pesanan) {
+      if (p.diantar && (p.status === 'antrian' || p.status === 'proses' || p.status === 'siap')) {
+        sekarang.set(p.id, { warna: warnaKain(p), harga: p.harga });
+      }
+    }
+    if (!this.pertama) {
+      for (const [id, info] of this.antarLama) {
+        if (sekarang.has(id)) continue;
+        const p = sim.pesanan.find((x) => x.id === id);
+        if (p && p.status === 'batal') continue;
+        this.kirimPaket(info.warna);
+        this.teksMelayang(`Diantar +Rp ${singkat(info.harga)}`, MEJA_ANTAR[1].clone().setY(2.2), '#1f6b3a');
+        this.semburkan('koin', MEJA_ANTAR[1].clone().setY(1.4), 12);
+      }
+    }
+    this.antarLama = sekarang;
   }
 
   /* ---------------- cahaya ---------------- */
@@ -1842,6 +2029,11 @@ export class Panggung {
 
     // Keranjang terbang melengkung antar tempat.
     for (const k of this.keranjang.values()) {
+      if (k.tunda > 0) {
+        k.tunda -= dt;
+        continue;
+      }
+      k.grup.visible = true;
       if (k.t < 1) {
         k.t = Math.min(1, k.t + dt / 0.9);
         const e = k.t < 0.5 ? 2 * k.t * k.t : 1 - Math.pow(-2 * k.t + 2, 2) / 2;
@@ -1856,7 +2048,7 @@ export class Panggung {
     }
 
     // Pekerja.
-    for (const p of [this.pemilik, this.staf, this.kurir]) {
+    for (const p of [this.pemilik, this.staf, this.kurir, this.kasir]) {
       if (!p) continue;
       this.updatePekerja(p);
       p.tokoh.update(dt, t);
@@ -1865,7 +2057,7 @@ export class Panggung {
     // Pintu masuk membuka saat ada yang lewat.
     let dekat = false;
     const semua: Tokoh[] = [...[...this.pelanggan.values()].map((c) => c.tokoh)];
-    for (const p of [this.pemilik, this.staf, this.kurir]) if (p) semua.push(p.tokoh);
+    for (const p of [this.pemilik, this.staf, this.kurir, this.kasir]) if (p) semua.push(p.tokoh);
     for (const tk of semua) {
       if (tk.grup.position.distanceTo(PINTU) < 1.8) dekat = true;
     }

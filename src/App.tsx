@@ -87,6 +87,9 @@ function muat(): SimulasiState {
     const d = JSON.parse(t) as Simpan;
     if (!d.sim || d.sim.versi !== 7) return kosong;
     let s = d.sim;
+    // Simpanan lama belum punya pilihan antar: anggap pelanggan mengambil sendiri.
+    for (const p of s.pesanan) if (typeof p.diantar !== 'boolean') p.diantar = false;
+    if (typeof s.stafKasir !== 'number') s.stafKasir = 0;
     // Waktu nyata yang terlewat saat halaman tertutup dikejar, dibatasi 240 menit permainan.
     const lewat = Date.now() - (d.waktuNyata || Date.now());
     const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
@@ -240,6 +243,7 @@ export default function App() {
                     <div className="baris-teks">
                       <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                       <span className="kecil">Noda {p.noda} · tenggat {waktu(p.tenggat)} · {rupiah(p.harga)}</span>
+                      <span className={`tag-antar${p.diantar ? ' diantar' : ''}`}>{p.diantar ? 'Diantar ke rumah' : 'Ambil sendiri, menunggu'}</span>
                     </div>
                     <div className="dua-tombol">
                       <button className="tombol-utama kecil" onClick={() => beri(aksiTerima(sim, p.id))}>Terima</button>
@@ -263,7 +267,7 @@ export default function App() {
                       <Ikon nama={p.ikon} />
                       <div className="baris-teks">
                         <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
-                        <span className="kecil">Tahap {NAMA_MESIN[TAHAP[p.fase]]} · noda {p.noda} · tenggat {waktu(p.tenggat)}</span>
+                        <span className="kecil">Tahap {NAMA_MESIN[TAHAP[p.fase]]} · noda {p.noda} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar' : 'menunggu'}</span>
                       </div>
                     </div>
                     {cocok.length === 0 ? (
@@ -313,16 +317,19 @@ export default function App() {
             </section>
 
             <section className="kartu">
-              <h2>Siap diantar</h2>
+              <h2>Siap diantar atau diambil</h2>
+              <p className="ket kecil">
+                Pesanan antar-rumah diantar staf antar otomatis{sim.stafAntar > 0 ? '' : ' (belum ada, antar manual)'}. Pelanggan yang menunggu mengambil di loket, diserahkan staf kasir otomatis{sim.stafKasir > 0 ? '' : ' (belum ada, serahkan manual)'}.
+              </p>
               {siap.length === 0 && <p className="ket">Belum ada pesanan selesai.</p>}
               {siap.map((p) => (
                 <div className="baris" key={p.id}>
                   <Ikon nama={p.ikon} />
                   <div className="baris-teks">
                     <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
-                    <span className="kecil">{rupiah(p.harga)} · tenggat {waktu(p.tenggat)}</span>
+                    <span className="kecil">{rupiah(p.harga)} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar ke rumah' : 'menunggu di loket'}</span>
                   </div>
-                  <button className="tombol-utama kecil" onClick={() => beri(aksiAntar(sim, p.id))}>Antar</button>
+                  <button className="tombol-utama kecil" onClick={() => beri(aksiAntar(sim, p.id))}>{p.diantar ? 'Antar' : 'Serahkan'}</button>
                 </div>
               ))}
             </section>
@@ -468,7 +475,7 @@ export default function App() {
               </div>
 
             </section>
-            {(sim.stafLaundry === 0 || sim.stafAntar === 0) && (
+            {(sim.stafLaundry === 0 || sim.stafAntar === 0 || sim.stafKasir === 0) && (
               <section className="kartu">
                 <h2>Staf</h2>
                 {sim.stafLaundry === 0 && (
@@ -486,9 +493,19 @@ export default function App() {
                     <Ikon nama="pelanggan" />
                     <div className="baris-teks">
                       <strong>Staf antar</strong>
-                      <span className="kecil">Rekrut {rupiah(HARGA_REKRUT)} · gaji {rupiah(GAJI_HARIAN)} per hari · mengantar pesanan siap otomatis</span>
+                      <span className="kecil">Rekrut {rupiah(HARGA_REKRUT)} · gaji {rupiah(GAJI_HARIAN)} per hari · mengantar pesanan antar-rumah otomatis</span>
                     </div>
                     <button className="tombol-utama kecil" onClick={() => beri(aksiRekrut(sim, 'antar'))}>Rekrut</button>
+                  </div>
+                )}
+                {sim.stafKasir === 0 && (
+                  <div className="baris">
+                    <Ikon nama="koin" />
+                    <div className="baris-teks">
+                      <strong>Staf kasir</strong>
+                      <span className="kecil">Rekrut {rupiah(HARGA_REKRUT)} · gaji {rupiah(GAJI_HARIAN)} per hari · menerima tawaran bila ada mesin cuci yang muat, dan menyerahkan pesanan ke pelanggan yang menunggu</span>
+                    </div>
+                    <button className="tombol-utama kecil" onClick={() => beri(aksiRekrut(sim, 'kasir'))}>Rekrut</button>
                   </div>
                 )}
               </section>
@@ -524,7 +541,7 @@ export default function App() {
                 <div><span className="label">Telat</span><strong>{sim.telat}</strong></div>
                 <div><span className="label">Mesin</span><strong>{sim.mesin.length} / {kapasitasRuangan(sim)}</strong></div>
                 <div><span className="label">Level ruangan</span><strong>{sim.ruangan}</strong></div>
-                <div><span className="label">Staf</span><strong>{sim.stafLaundry + sim.stafAntar} / 2</strong></div>
+                <div><span className="label">Staf</span><strong>{sim.stafLaundry + sim.stafAntar + sim.stafKasir} / 3</strong></div>
                 <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
               </div>
             </section>
@@ -602,7 +619,7 @@ export default function App() {
           tawaran: 'Tawaran di loket',
           antrian: `Menunggu tahap ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()}`,
           proses: m ? `Di ${NAMA_MESIN[m.jenis].toLowerCase()} #${m.id}` : 'Sedang diproses',
-          siap: 'Siap diambil di loket',
+          siap: p.diantar ? 'Siap diantar ke rumah' : 'Siap diambil di loket',
         };
         return (
           <>
@@ -616,7 +633,7 @@ export default function App() {
                 <button className="tombol kecil" onClick={tutup}>Tutup</button>
               </div>
               <p className="ket">
-                Noda {p.noda} · {rupiah(p.harga)} · tenggat {waktu(p.tenggat)}
+                Noda {p.noda} · {rupiah(p.harga)} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar ke rumah' : 'ambil sendiri, menunggu di toko'}
                 {sisaTenggat < 30 ? ` · sisa ${Math.max(0, sisaTenggat)} menit!` : ''}
               </p>
               {p.status === 'proses' && m && (
@@ -641,7 +658,9 @@ export default function App() {
                   <button className="tombol kecil" onClick={() => { beri(aksiBatal(sim, p.id)); tutup(); }}>Batalkan</button>
                 )}
                 {p.status === 'siap' && (
-                  <button className="tombol-utama kecil" onClick={() => { beri(aksiAntar(sim, p.id)); tutup(); }}>Serahkan ke pelanggan</button>
+                  <button className="tombol-utama kecil" onClick={() => { beri(aksiAntar(sim, p.id)); tutup(); }}>
+                    {p.diantar ? 'Antar ke rumah' : 'Serahkan ke pelanggan'}
+                  </button>
                 )}
                 {m && (
                   <button className="tombol kecil" onClick={() => { panggung.current?.sorotMesin(m.id); tutup(); }}>Lihat mesin</button>

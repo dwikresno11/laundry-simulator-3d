@@ -27,6 +27,8 @@ export interface Pesanan {
   fase: number;
   status: StatusPesanan;
   mesinId: number | null;
+  /** true: pelanggan pulang dan pesanan diantar ke rumah; false: pelanggan menunggu dan mengambil di loket. */
+  diantar: boolean;
 }
 
 export interface SimulasiState {
@@ -41,6 +43,8 @@ export interface SimulasiState {
   parfum: number;
   stafLaundry: number;
   stafAntar: number;
+  /** Staf kasir menerima tawaran otomatis bila ada mesin cuci yang muat. */
+  stafKasir: number;
   selesai: number;
   telat: number;
   jumlahPesanan: number;

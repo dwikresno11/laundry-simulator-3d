@@ -147,3 +147,6 @@ body.kunci-gulir { overflow: hidden; }
 .uang-keluar { color: var(--salah); }
 .profit-akhir { margin-top: 12px; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; background: var(--kertas); text-align: center; }
 .profit-akhir strong { display: block; font-family: var(--serif); font-size: 1.6rem; margin-top: 4px; }
+
+.tag-antar { align-self: flex-start; margin-top: 3px; font-size: 0.7rem; font-weight: 600; border-radius: 999px; padding: 2px 8px; background: #eef4ea; color: var(--benar); border: 1px solid #bcd0b8; }
+.tag-antar.diantar { background: #f7ece4; color: #8a3f26; border-color: #e3c2ae; }

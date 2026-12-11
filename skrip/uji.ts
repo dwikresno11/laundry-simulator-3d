@@ -238,6 +238,7 @@ antar = aksiRekrut(antar, 'antar').state;
 const siap = antar.pesanan[0];
 siap.status = 'siap';
 siap.fase = 3;
+siap.diantar = true;
 const uangSebelum = antar.uang;
 const selesaiSebelum = antar.selesai;
 antar = menitBerikut(antar);
@@ -274,3 +275,47 @@ pelan = aksiAntar(pelan, orderSiap.id).state;
 const pelanOk = Math.abs(pelan.reputasi - repSebelum - NAIK_REPUTASI) < 0.001;
 console.log('naik reputasi pelan:', pelanOk ? 'LULUS' : 'GAGAL', '| +', (pelan.reputasi - repSebelum).toFixed(2));
 if (!pelanOk) process.exit(1);
+
+// Pelanggan memilih diantar atau menunggu. Staf antar hanya mengantar pesanan antar-rumah.
+let pilihan = buatAwal(4545);
+for (let i = 0; i < 3000; i += 1) {
+  pilihan = menitBerikut(pilihan);
+  if (pilihan.laporanTerakhir) pilihan = aksiTutupLaporan(pilihan).state;
+}
+const semuaPunyaPilihan = pilihan.pesanan.every((p) => typeof p.diantar === 'boolean');
+const adaDua = pilihan.pesanan.some((p) => p.diantar) && pilihan.pesanan.some((p) => !p.diantar);
+let tunggu = aksiRekrut(buatAwal(4646), 'antar').state;
+const ambil = tunggu.pesanan[0];
+ambil.status = 'siap';
+ambil.fase = 3;
+ambil.diantar = false;
+ambil.tenggat = tunggu.menit + 200;
+tunggu = menitBerikut(tunggu);
+const masihMenunggu = tunggu.pesanan.find((p) => p.id === ambil.id)?.status === 'siap';
+const serah = aksiAntar(tunggu, ambil.id);
+const serahOk = serah.state.selesai === tunggu.selesai + 1 && serah.pesan.includes('loket');
+const pilihanOk = semuaPunyaPilihan && adaDua && masihMenunggu && serahOk;
+console.log('antar atau ambil sendiri:', pilihanOk ? 'LULUS' : 'GAGAL', '|', { semuaPunyaPilihan, adaDua, masihMenunggu, serahOk });
+if (!pilihanOk) process.exit(1);
+
+// Staf kasir menerima tawaran otomatis bila ada mesin cuci yang muat, dan digaji per hari.
+let kasir = buatAwal(5151);
+const tawaranAwal = kasir.pesanan.filter((p) => p.status === 'tawaran').length;
+const tanpaKasir = menitBerikut(kasir).pesanan.some((p) => p.status === 'tawaran');
+kasir = aksiRekrut(kasir, 'kasir').state;
+const kasirTerima = kasir.pesanan.every((p) => p.status !== 'tawaran' || p.kg > Math.max(...kasir.mesin.filter((m) => m.jenis === 'cuci').map((m) => m.kapasitas)));
+const kasirSekali = aksiRekrut(kasir, 'kasir').state === kasir;
+for (let i = 0; i < 840; i += 1) kasir = menitBerikut(kasir);
+const gajiKasir = kasir.laporanTerakhir?.gaji === GAJI_HARIAN;
+let serahKasir = aksiRekrut(buatAwal(5252), 'kasir').state;
+const tunggu2 = serahKasir.pesanan[0];
+tunggu2.status = 'siap';
+tunggu2.fase = 3;
+tunggu2.diantar = false;
+tunggu2.tenggat = serahKasir.menit + 200;
+const selesaiKasir = serahKasir.selesai;
+serahKasir = menitBerikut(serahKasir);
+const kasirSerah = serahKasir.selesai === selesaiKasir + 1;
+const kasirOk = kasirSerah && tawaranAwal > 0 && tanpaKasir && kasirTerima && kasirSekali && gajiKasir && kasir.stafKasir === 1;
+console.log('staf kasir terima otomatis:', kasirOk ? 'LULUS' : 'GAGAL', '|', { tawaranAwal, tanpaKasir, kasirTerima, kasirSekali, gajiKasir, kasirSerah });
+if (!kasirOk) process.exit(1);

@@ -6,12 +6,13 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 
 - Pelanggan menawarkan pesanan: jenis kain, berat, tingkat noda, harga, dan tenggat.
 - Terima atau tolak tawaran. Tanpa staf, pesanan dimasukkan manual ke mesin.
-- Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Mengantar tetap manual.
+- Tiap pelanggan memilih **diantar** atau **ambil sendiri**. Yang diantar menyerahkan pakaian kotor lalu langsung pulang; pesanan diantar ke rumahnya setelah selesai. Yang ambil sendiri duduk menunggu di toko dan mengambil di loket.
+- Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Tanpa staf antar dan staf kasir, mengantar dan menyerahkan dilakukan manual.
 - Pesanan di antrean bisa dibatalkan, terutama bila tidak ada mesin yang muat beratnya. Reputasi turun 2, tidak dihitung telat.
 - Tiap tahap butuh mesin yang sesuai. Lama kerja berbanding lurus dengan berat: cuci 4, kering 2,5, setrika 1,5 menit per kg dibagi level mesin, ditambah 5 menit per tingkat noda saat mencuci atau 2 menit bila pakai deterjen. Estimasi tampil di tombol mulai, dalam menit atau jam bila lebih dari 60 menit.
 - Mengantar masuk uang dan menaikkan reputasi. Telat membatalkan pesanan dan menurunkan reputasi.
 - Mesin bisa rusak saat dipakai. Perbaiki, naikkan level, atau beli unit baru.
-- Deterjen memangkas waktu mencuci pakaian bernoda, parfum menaikkan pendapatan, staf mengantar otomatis.
+- Deterjen memangkas waktu mencuci pakaian bernoda, parfum menaikkan pendapatan.
 - Ada jam yang berjalan di kepala halaman, format `Hari N · HH:MM`, mulai 08:00.
 - Waktu berjalan otomatis begitu halaman dibuka, memakai timer realtime berbasis `Date.now()`.
   **1 detik nyata = 1 menit di game**, tanpa tombol lompat dan tanpa pengatur kecepatan.
@@ -23,7 +24,7 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. Semua geometri dibuat dari kode, tanpa berkas model.
 
 - **Pelanggan berjalan.** Tiap pesanan punya tokoh sendiri: masuk lewat pintu (yang membuka otomatis), antre di loket sambil membawa tas cucian, duduk di bangku setelah diterima, kembali ke loket saat siap, lalu pulang membawa lipatan baju. Tawaran yang ditolak atau telat pulang dengan tasnya.
-- **Staf bergerak.** Pemilik berjaga di loket. Staf laundry berjalan ke mesin setiap kali pesanan dimulai atau selesai, pemilik berjalan memperbaiki mesin, staf antar keluar pintu saat mengantar.
+- **Staf bergerak.** Pemilik berjaga di loket, atau pindah ke dekat rak antrean bila staf kasir sudah direkrut. Staf laundry berjalan ke mesin setiap kali pesanan dimulai atau selesai, pemilik berjalan memperbaiki mesin, staf antar (atau pemilik bila belum ada) mengambil paket di meja Siap antar lalu keluar pintu. Pelanggan antar-rumah datang ke loket, menyerahkan tas, lalu pulang.
 - **Keranjang berpindah.** Keranjang cucian melayang melengkung dari tangan pelanggan ke rak antrean, ke samping mesin, lalu ke loket sebagai lipatan berplastik.
 - **Mesin beranimasi.** Mesin cuci bergetar dan bergantian fase cuci dan peras, air dan gelembung di jendela; pengering menyala jingga dan mengeluarkan uap; setrika bergerak maju mundur dengan uap; mesin rusak berasap dan lampunya berkedip. Pintu drum terbuka saat kosong. Mesin baru muncul dengan animasi, naik level memercikkan kilau.
 - **Label dan gelembung.** Di atas mesin ada label nama, level, bilah progres, dan sisa menit. Di atas pelanggan ada harga tawaran, "Ambil!", atau peringatan tenggat merah. Teks melayang muncul untuk Diterima, Selesai, Rusak, dan uang masuk.
@@ -36,7 +37,7 @@ Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. S
 - Toko buka 07.00 sampai 21.00, jadi 840 menit permainan per hari. 1 detik nyata = 1 menit.
 - Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan hijau, pengeluaran dan rincian biaya merah, lalu hasil akhir profit hari itu dengan tanda warna.
 - Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Laporan.
-- Ada dua peran staf: Staf laundry (cuci, kering, setrika otomatis) dan Staf antar (mengantar pesanan siap otomatis). Tiap peran direkrut sekali dengan Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagih saat tutup. Baris rekrut hilang setelah peran itu terisi.
+- Ada tiga peran staf: Staf laundry (cuci, kering, setrika otomatis), Staf antar (mengantar pesanan antar-rumah otomatis), dan Staf kasir (menerima tawaran otomatis bila ada mesin cuci yang muat beratnya, serta menyerahkan pesanan ke pelanggan yang menunggu). Tiap peran direkrut sekali dengan Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagih saat tutup. Baris rekrut hilang setelah peran itu terisi.
 
 ## Promosi
 
