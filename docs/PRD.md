@@ -54,7 +54,7 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 **Cuaca dan kejadian.** Hujan: peluang pelanggan ×1,35, pengering ×1,2. 30 persen hari punya kejadian pada menit acak 60–660: padam 60 menit, inspeksi (denda Rp 250 ribu dan reputasi −3 atau reputasi +3), saingan tiga hari (peluang pelanggan ×0,65). Hari pertama selalu cerah tanpa kejadian.
 
-**Perawatan dan dekorasi.** Keausan +1 per menit kerja. Peluang rusak 0,03 persen + 0,1 persen × min(1,5, aus/600) per menit. Servis Rp 75 ribu mengembalikan aus ke 0, perbaikan memotong aus separuh. Dekorasi: tanaman Rp 300 ribu +5, kursi Rp 800 ribu +10, TV Rp 1,5 juta +15, AC Rp 2,5 juta +20 dengan listrik +8 per menit.
+**Perawatan dan dekorasi.** Keausan +1 per menit kerja, kondisi 0 persen pada aus 1500. Peluang rusak 0,015 persen + 0,06 persen × min(1,5, aus/1500) per menit. Servis = Rp 150 ribu × level × persen aus (minimal Rp 5 ribu) dan mengembalikan aus ke 0, perbaikan memotong aus separuh. Dekorasi: tanaman Rp 300 ribu +5, kursi Rp 800 ribu +10, TV Rp 1,5 juta +15, AC Rp 2,5 juta +20 dengan listrik +8 per menit.
 
 **Target harian.** Satu target per hari: selesai 4–7 pesanan, tanpa telat dengan minimal 3 selesai, rata-rata ulasan ≥ 4 dari minimal 3 ulasan, atau pemasukan Rp 1,2–2,1 juta. Hadiah Rp 300–500 ribu dan reputasi +2.
 
@@ -67,7 +67,7 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 | Uang masuk saat antar, bukan saat terima | Pemain menanggung biaya operasional lebih dulu. Satu hari tanpa pesanan saja sudah rugi sekitar Rp 160 ribu (ilustrasi hasil uji 840 menit idle). |
 | Deterjen mengurangi waktu dan menambah bintang | Noda 3 tanpa deterjen butuh tambahan 15 menit, dengan deterjen 6 menit, dan noda ≥ 2 tanpa deterjen mengurangi setengah bintang. |
 | Hujan menambah pelanggan tapi memperlambat pengering | Hari hujan ramai, tapi tanpa pengering cukup antrean menumpuk di tahap kering. |
-| Perbaikan hanya memulihkan separuh keausan | Pemain yang rajin servis membayar Rp 75 ribu, pemain yang menunggu rusak membayar Rp 150 ribu × level dan mesin tetap rawan. |
+| Servis sebanding keausan, perbaikan hanya separuh | Servis rutin saat aus 20 persen cuma Rp 30 ribu × level. Menunggu sampai rusak membayar Rp 150 ribu × level dan mesin tetap rawan. |
 | Kapasitas ruangan seimbang per jenis | Tidak bisa menumpuk mesin cuci saja. Ruangan 2 memaksa 2/2/2, sehingga antrean tidak bisa diselesaikan hanya dengan mesin cuci tambahan. |
 | Upgrade pertama bebas syarat level | Menghindari jalan buntu: ruangan penuh 3/3 dan upgrade terkunci level 2. |
 | Gaji staf per hari, bukan per menit | Mempekerjakan dua staf menambah Rp 700 ribu per hari tetap, jadi keputusan rekrut terasa di laporan harian. |

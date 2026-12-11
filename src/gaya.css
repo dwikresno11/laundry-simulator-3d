@@ -173,3 +173,44 @@ body.kunci-gulir { overflow: hidden; }
 .target-laporan.tercapai { background: #eef4ea; color: var(--benar); }
 .hud3d-acara { color: var(--salah); font-weight: 600; }
 .target.gagal { color: var(--salah); }
+.judul-info { display: flex; align-items: center; gap: 8px; }
+.info { position: relative; display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.tombol-info {
+  width: 20px; height: 20px; border-radius: 50%; border: 1px solid #b9ad94; background: #fffdf6; color: #5d5440;
+  font: italic 600 12px/1 Georgia, serif; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+}
+.tombol-info:hover, .tombol-info[aria-expanded='true'] { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+.popup-info {
+  position: absolute; top: 26px; left: -8px; z-index: 30; width: min(280px, 80vw); padding: 10px 12px; border-radius: 10px;
+  background: #1e3a5f; color: #f4efe2; font: 400 13px/1.45 var(--sans); text-transform: none; letter-spacing: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.tombol3d .info .popup-info { left: auto; right: -8px; }
+.tombol3d .tombol-info { width: 30px; height: 30px; font-size: 14px; }
+.hud-tombol { display: flex; gap: 8px; align-items: center; }
+.tombol-avatar, .tombol-gerigi {
+  position: relative; border: 1px solid var(--garis); background: #fffdf6; border-radius: 50%; width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; color: #1e3a5f;
+}
+.tombol-avatar:hover, .tombol-gerigi:hover { border-color: #1e3a5f; }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%; background: #1e3a5f; color: #fff; display: inline-flex;
+  align-items: center; justify-content: center; font: 600 15px var(--serif);
+}
+.avatar.besar { width: 64px; height: 64px; font-size: 28px; flex: none; }
+.avatar-level {
+  position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #d9a53b;
+  color: #221d19; font: 700 11px/18px var(--sans); text-align: center; padding: 0 4px; border: 2px solid var(--kertas);
+}
+.jendela-game { max-height: min(86vh, 720px); overflow-y: auto; }
+.profil-kepala { display: flex; gap: 14px; align-items: center; margin: 6px 0 12px; }
+.profil-kepala > div { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.profil-statistik { margin: 12px 0; }
+.sub-judul { font: 600 0.8rem var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: #7a6f5a; margin: 16px 0 8px; }
+.baris-setelan { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--garis); }
+.baris-setelan input[type='range'] { flex: 1; max-width: 220px; accent-color: #1e3a5f; }
+.sakelar { width: 46px; height: 26px; border-radius: 13px; border: none; background: #cfc6b3; position: relative; cursor: pointer; padding: 0; transition: background 0.15s; }
+.sakelar span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.sakelar.nyala { background: #1f6b3a; }
+.sakelar.nyala span { transform: translateX(20px); }
+.tombol.bahaya { color: #96262c; border-color: #96262c; }

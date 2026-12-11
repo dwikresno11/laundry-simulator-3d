@@ -93,15 +93,23 @@ export function tambahanSabar(s: SimulasiState): number {
   return Math.min(40, Math.round(kenyamanan(s) * 0.8));
 }
 
-export const BIAYA_SERVIS = 75000;
-export const AUS_PENUH = 600;
+/** Biaya servis mesin yang sudah aus total (kondisi 0 persen), dikali level mesin. */
+export const BIAYA_SERVIS = 150000;
+/** Menit kerja sampai kondisi mesin 0 persen, sekitar dua hari kerja penuh. */
+export const AUS_PENUH = 1500;
 
 export function kondisiMesin(m: Mesin): number {
   return Math.max(0, Math.round(100 - ((m.aus ?? 0) / AUS_PENUH) * 100));
 }
 
 export function peluangRusak(m: Mesin): number {
-  return 0.0003 + 0.001 * Math.min(1.5, (m.aus ?? 0) / AUS_PENUH);
+  return 0.00015 + 0.0006 * Math.min(1.5, (m.aus ?? 0) / AUS_PENUH);
+}
+
+/** Biaya servis sebanding dengan persentase keausan: aus 30 persen berarti 30 persen dari biaya penuh. */
+export function biayaServis(m: Mesin): number {
+  const aus = (100 - kondisiMesin(m)) / 100;
+  return Math.max(5000, Math.round((BIAYA_SERVIS * m.level * aus) / 1000) * 1000);
 }
 
 export const KG_MEMBER = 20;
@@ -1126,7 +1134,7 @@ export function aksiServis(masuk: SimulasiState, id: number): HasilAksi {
   if (m.rusak) return gagal(masuk, 'Mesin rusak, perbaiki dulu.');
   if (m.pesananId !== null) return gagal(masuk, 'Mesin sedang dipakai.');
   if ((m.aus ?? 0) <= 0) return gagal(masuk, 'Mesin masih prima.');
-  const biaya = BIAYA_SERVIS * m.level;
+  const biaya = biayaServis(m);
   if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup untuk servis.');
   const s = structuredClone(masuk);
   const mm = s.mesin.find((x) => x.id === id)!;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import { BATAS_LELAH, kondisiMesin } from './mesin/simulasi';
-import { Suara } from './suara';
+import { suara } from './suara';
 
 /*
  * Adegan 3D laundry yang hidup.
@@ -53,6 +53,8 @@ const RUMAH_PEMILIK_DENGAN_KASIR = v(4.5, 1.75);
 // Meja paket siap antar di belakang loket, dan titik staf berdiri mengambilnya.
 const MEJA_ANTAR = [v(7.05, 1.65, 0.9), v(7.05, 2.05, 0.9), v(7.05, 2.45, 0.9)];
 const AMBIL_PAKET = v(6.5, 2.05);
+/** Titik jalan-jalan pemilik saat semua staf sudah direkrut: lorong pelanggan dan jalur staf. */
+const TITIK_SANTAI = [v(-4.6, KORIDOR), v(-2.4, KORIDOR), v(-0.2, KORIDOR), v(1.9, KORIDOR), v(SPINE, 4.4), v(SPINE, 2.9), v(SPINE, 1.2)];
 
 const PALET_KAIN = [0x3d6f9e, 0xb4593c, 0x6b8f4e, 0xd9a53b, 0x8a4b7a, 0x2f8f8a, 0xc96f8a, 0x5b5f97];
 const PALET_BAJU = [0x3d6f9e, 0xc0533a, 0x6b8f4e, 0xd9a53b, 0x8a4b7a, 0x2f8f8a, 0xe08a5a, 0x4f5d75, 0xa63d5f];
@@ -218,7 +220,11 @@ class Tokoh {
   gembira = 0;
   tunda = 0;
   cemas = false;
+  /** Sedang santai bermain HP: kedua tangan memegang ponsel di depan dada. */
+  mainHp = false;
   readonly payung = new THREE.Group();
+  private hp: THREE.Group | null = null;
+  private layarHp: THREE.MeshStandardMaterial | null = null;
 
   constructor(g: GayaTokoh) {
     const bBaju = bahan(g.baju);
@@ -389,16 +395,36 @@ class Tokoh {
     this.tubuh.position.y = (gerak ? Math.abs(Math.sin(this.fase)) * 0.05 : 0) - nd * 0.13 + loncat + ketuk;
     this.tubuh.scale.y = 1 + Math.sin(t * 2 + this.fase) * 0.008;
 
+    const pegangHp = this.mainHp && this.gembira <= 0 && !this.membawa && this.kerja <= 0 && nd < 0.5;
+    if (pegangHp && !this.hp) this.buatHp();
+    if (this.hp && this.layarHp) {
+      this.hp.visible = pegangHp;
+      // Layar berkedip pelan seperti sedang menggulir media sosial.
+      this.layarHp.emissiveIntensity = 0.7 + Math.sin(t * 3.1 + this.fase) * 0.15 + (Math.sin(t * 17) > 0.96 ? 0.3 : 0);
+    }
     for (const l of this.lengan) {
       let r: number;
       if (this.gembira > 0) r = -2.7 + Math.sin(t * 9 + l.sisi) * 0.25;
       else if (this.membawa) r = -1.05;
       else if (this.kerja > 0) r = -1.15 + Math.sin(t * 11 + l.sisi * 1.6) * 0.4;
+      else if (pegangHp) r = -1.3 + (l.sisi > 0 ? Math.max(0, Math.sin(t * 13)) * 0.06 : 0);
       else if (gerak) r = -ayun * 0.55 * l.sisi;
       else r = Math.sin(t * 1.4 + this.fase) * 0.04 - nd * 0.5;
       l.bahu.rotation.x = sudutLerp(l.bahu.rotation.x, r, 1 - Math.exp(-dt * 14));
-      l.bahu.rotation.z = l.sisi * (this.gembira > 0 ? 0.35 : 0.06);
+      l.bahu.rotation.z = l.sisi * (this.gembira > 0 ? 0.35 : pegangHp ? -0.32 : 0.06);
     }
+  }
+
+  private buatHp(): void {
+    this.hp = new THREE.Group();
+    const badan = kotak(0.11, 0.18, 0.02, 0x1d1f24);
+    this.layarHp = bahan(0x9fd3ff, { emissive: 0x6fb8ff, emissiveIntensity: 0.8, roughness: 0.3 });
+    const layar = kotak(0.092, 0.15, 0.006, this.layarHp);
+    layar.position.z = 0.012;
+    this.hp.add(badan, layar);
+    this.hp.position.set(0, 0.98, 0.33);
+    this.hp.rotation.x = -0.95;
+    this.tubuh.add(this.hp);
   }
 }
 
@@ -530,13 +556,16 @@ export class Panggung {
   private pelanggan = new Map<number, Pelanggan>();
   private keranjang = new Map<number, Keranjang>();
   private pemilik: Pekerja;
+  /** Semua staf sudah ada: pemilik berkeliling sambil main HP. */
+  private santai = false;
+  private titikSantai = -1;
   private staf: Pekerja | null = null;
   private kurir: Pekerja | null = null;
   private kasir: Pekerja | null = null;
   private antarLama = new Map<number, { warna: number; harga: number; nama: string }>();
   private ulasanBaru = new Map<string, number>();
   private jumlahUlasan = -1;
-  private suara = new Suara();
+  private suara = suara;
   private cuaca: Cuaca = 'cerah';
   private padam = false;
   private nilaiHujan = 0;
@@ -1010,19 +1039,6 @@ export class Panggung {
     daftar('ac', ac);
   }
 
-  /** Dipanggil saat pemain pertama kali menyentuh layar, karena peramban menahan suara sebelum ada interaksi. */
-  aktifkanSuara(): void {
-    this.suara.aktifkan();
-  }
-
-  get bisu(): boolean {
-    return this.suara.bisu;
-  }
-
-  setBisu(bisu: boolean): void {
-    this.suara.setBisu(bisu);
-  }
-
   private gambarLabelSederhana(c: CanvasRenderingContext2D, teks: string, warna: string): void {
     const w = c.canvas.width;
     const h = c.canvas.height;
@@ -1297,6 +1313,7 @@ export class Panggung {
     const tugasMulai: DataMesin[] = [];
     const tugasPerbaiki: DataMesin[] = [];
     const hitung: Record<JenisMesin, number> = { cuci: 0, kering: 0, setrika: 0 };
+    let bunyiMulai = false;
     for (const m of sim.mesin) {
       const urutan = hitung[m.jenis]++;
       const posisi = this.posisiMesin(m.jenis, urutan);
@@ -1323,8 +1340,13 @@ export class Panggung {
           this.suara.ting();
           tugasSelesai.push(d);
         }
-        if (d.pesananId === null && m.pesananId !== null) tugasMulai.push(d);
-        else if (d.pesananId !== m.pesananId && m.pesananId !== null) tugasMulai.push(d);
+        if (m.pesananId !== null && d.pesananId !== m.pesananId) {
+          tugasMulai.push(d);
+          if (!m.rusak && !bunyiMulai) {
+            bunyiMulai = true;
+            this.suara.mulaiMesin(m.jenis);
+          }
+        }
         if (!d.rusak && m.rusak) {
           d.pantul = 1;
           this.teksMelayang('Rusak!', posisi.clone().setY(2.6), '#96262c');
@@ -1413,10 +1435,13 @@ export class Panggung {
 
   private updatePekerja(p: Pekerja): void {
     const t = p.tokoh;
+    // Ada tugas (misalnya memperbaiki mesin): berhenti main HP dan segera bergerak.
+    if (p.tugas.length > 0 && t.mainHp && t.tunda > 0) t.tunda = 0;
     if (t.bergerak || t.kerja > 0 || t.tunda > 0) return;
     const tugas = p.tugas.shift();
     if (tugas) {
       p.diRumah = false;
+      t.mainHp = false;
       const bawa = tugas.bawa !== undefined;
       if (bawa) p.bahanPaket.color.setHex(tugas.bawa!);
       p.paket.visible = bawa;
@@ -1431,8 +1456,13 @@ export class Panggung {
       });
       return;
     }
+    if (p === this.pemilik && this.santai) {
+      this.jalanSantai(p);
+      return;
+    }
     if (!p.diRumah) {
       p.diRumah = true;
+      t.mainHp = false;
       t.jalan(this.ruteStaf(t.grup.position, p.rumah), p.arahRumah);
       return;
     }
@@ -1442,6 +1472,30 @@ export class Panggung {
     t.duduk = duduk;
     p.bangku.visible = duduk;
     p.bangku.position.set(p.rumah.x, 0, p.rumah.z - (Math.abs(p.arahRumah) < 0.1 ? 0.12 : 0));
+  }
+
+  /** Pemilik berjalan ke titik acak, lalu berdiri beberapa detik menatap HP sebelum pindah lagi. */
+  private jalanSantai(p: Pekerja): void {
+    const t = p.tokoh;
+    p.diRumah = false;
+    t.duduk = false;
+    p.bangku.visible = false;
+    if (!t.mainHp) {
+      t.mainHp = true;
+      this.teksMelayang('Santai main HP', t.grup.position.clone().setY(2.2), '#1e3a5f');
+    }
+    let i = Math.floor(Math.random() * TITIK_SANTAI.length);
+    if (i === this.titikSantai) i = (i + 1) % TITIK_SANTAI.length;
+    this.titikSantai = i;
+    const tuju = TITIK_SANTAI[i].clone();
+    tuju.x += (Math.random() - 0.5) * 0.6;
+    const arah = Math.random() < 0.5 ? 0 : (Math.random() - 0.5) * 2.4;
+    t.kecepatan = 1.3;
+    const diLorong = Math.abs(t.grup.position.z - KORIDOR) < 0.1 && Math.abs(tuju.z - KORIDOR) < 0.1;
+    t.jalan(diLorong ? [tuju] : this.ruteStaf(t.grup.position, tuju), arah, () => {
+      t.kecepatan = 2.3;
+      t.tunda = 3 + Math.random() * 5;
+    });
   }
 
   private sinkronStaf(sim: SimulasiState): void {
@@ -1475,6 +1529,7 @@ export class Panggung {
       if (p?.peran) p.lelah = (sim.stafInfo?.[p.peran]?.energi ?? 100) < BATAS_LELAH;
     }
     const adaKasir = (sim.stafKasir ?? 0) > 0;
+    this.santai = sim.stafLaundry > 0 && sim.stafAntar > 0 && adaKasir;
     if (adaKasir && !this.kasir) {
       this.kasir = this.buatPekerja(
         { baju: 0x8a4b7a, celana: 0x2f3640, kulit: KULIT[1], rambut: RAMBUT[3], hijab: HIJAB[3], celemek: WARNA.krim },
@@ -2408,7 +2463,7 @@ export class Panggung {
       else mat?.dispose();
     });
     this.renderer.dispose();
-    this.suara.tutup();
+    this.suara.diam();
     el.remove();
   }
 }

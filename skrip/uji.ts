@@ -472,12 +472,16 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
 {
   let s = F.buatAwal(9999);
   const m = s.mesin[0];
-  m.aus = 500;
+  m.aus = F.AUS_PENUH * 0.3;
+  const biaya30 = F.biayaServis(m);
+  m.aus = F.AUS_PENUH * 0.85;
+  const biaya85 = F.biayaServis(m);
+  const sebanding = biaya30 === 45000 && biaya85 === 128000;
   const kondisi = F.kondisiMesin(m);
   const rawan = F.peluangRusak(m) > F.peluangRusak({ ...m, aus: 0 }) * 2;
   s = F.aksiServis(s, m.id).state;
   const pulih = s.mesin[0].aus === 0 && F.kondisiMesin(s.mesin[0]) === 100;
-  cek('servis mesin', kondisi < 20 && rawan && pulih, { kondisi, rawan, pulih });
+  cek('servis mesin', kondisi < 20 && rawan && pulih && sebanding, { kondisi, rawan, pulih, biaya30, biaya85 });
 }
 
 // Target harian memberi hadiah saat tutup bila tercapai.
