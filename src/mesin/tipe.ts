@@ -1,0 +1,53 @@
+export type JenisMesin = 'cuci' | 'kering' | 'setrika';
+
+export const TAHAP: JenisMesin[] = ['cuci', 'kering', 'setrika'];
+
+export interface Mesin {
+  id: number;
+  jenis: JenisMesin;
+  level: number;
+  kapasitas: number;
+  selesaiMenit: number | null;
+  mulaiMenit: number | null;
+  pesananId: number | null;
+  rusak: boolean;
+}
+
+export type StatusPesanan = 'tawaran' | 'antrian' | 'proses' | 'siap' | 'selesai' | 'batal';
+
+export interface Pesanan {
+  id: number;
+  nama: string;
+  kain: string;
+  ikon: string;
+  kg: number;
+  noda: number;
+  harga: number;
+  tenggat: number;
+  fase: number;
+  status: StatusPesanan;
+  mesinId: number | null;
+}
+
+export interface SimulasiState {
+  versi: 2;
+  benih: number;
+  menit: number;
+  uang: number;
+  reputasi: number;
+  mesin: Mesin[];
+  pesanan: Pesanan[];
+  deterjen: number;
+  parfum: number;
+  staf: number;
+  selesai: number;
+  telat: number;
+  jumlahPesanan: number;
+  jumlahMesin: number;
+  catatan: string[];
+}
+
+export interface HasilAksi {
+  state: SimulasiState;
+  pesan: string;
+}

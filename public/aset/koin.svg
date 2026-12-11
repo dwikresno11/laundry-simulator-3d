@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <g stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Koin Bawah -->
+    <path d="M 48 164 V 196 C 48 215.88 83.82 232 128 232 C 172.18 232 208 215.88 208 196 V 164 Z" fill="#F3E4C5"/>
+    <ellipse cx="128" cy="164" rx="80" ry="36" fill="#F3E4C5"/>
+    <line x1="76" y1="194" x2="76" y2="222"/>
+    <line x1="128" y1="200" x2="128" y2="232"/>
+    <line x1="180" y1="194" x2="180" y2="222"/>
+
+    <!-- Koin Tengah -->
+    <path d="M 48 112 V 144 C 48 163.88 83.82 180 128 180 C 172.18 180 208 163.88 208 144 V 112 Z" fill="#F3E4C5"/>
+    <ellipse cx="128" cy="112" rx="80" ry="36" fill="#F3E4C5"/>
+    <line x1="76" y1="142" x2="76" y2="170"/>
+    <line x1="128" y1="148" x2="128" y2="180"/>
+    <line x1="180" y1="142" x2="180" y2="170"/>
+
+    <!-- Koin Atas -->
+    <path d="M 48 60 V 92 C 48 111.88 83.82 128 128 128 C 172.18 128 208 111.88 208 92 V 60 Z" fill="#F3E4C5"/>
+    <ellipse cx="128" cy="60" rx="80" ry="36" fill="#F3E4C5"/>
+    <line x1="76" y1="90" x2="76" y2="118"/>
+    <line x1="128" y1="96" x2="128" y2="128"/>
+    <line x1="180" y1="90" x2="180" y2="118"/>
+
+    <!-- Aksen Terracotta -->
+    <polygon points="128,44 164,60 128,76 92,60" fill="#B4593C"/>
+  </g>
+</svg>

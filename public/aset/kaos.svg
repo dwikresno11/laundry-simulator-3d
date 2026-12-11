@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Kerah belakang / aksen dalam -->
+  <path d="M 96 40 Q 128 52 160 40 C 160 80 96 80 96 40 Z" fill="#B4593C" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+  
+  <!-- Badan utama kaos -->
+  <path d="M 96 40 C 96 72 160 72 160 40 L 188 48 L 236 92 L 204 128 L 180 104 L 180 216 L 76 216 L 76 104 L 52 128 L 20 92 L 68 48 Z" fill="#F3E4C5" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+  
+  <!-- Garis kerah tambahan untuk ketebalan -->
+  <path d="M 82 44 C 86 88 170 88 174 44" fill="none" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+  
+  <!-- Saku dada (aksen) -->
+  <path d="M 136 108 L 160 108 L 160 132 C 160 138 154 142 148 142 C 142 142 136 138 136 132 Z" fill="#B4593C" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

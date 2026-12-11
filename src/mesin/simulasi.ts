@@ -1,0 +1,338 @@
+import { TAHAP } from './tipe';
+import type { HasilAksi, JenisMesin, Pesanan, SimulasiState } from './tipe';
+
+export const HARGA_MESIN: Record<JenisMesin, number> = { cuci: 1800000, kering: 1500000, setrika: 900000 };
+export const NAMA_MESIN: Record<JenisMesin, string> = {
+  cuci: 'Mesin cuci',
+  kering: 'Pengering',
+  setrika: 'Setrika dan lipat',
+};
+export const IKON_MESIN: Record<JenisMesin, string> = {
+  cuci: 'mesin-cuci',
+  kering: 'pengering',
+  setrika: 'setrika',
+};
+export const HARGA_DETERJEN = 250000;
+export const HARGA_PARFUM = 400000;
+export const HARGA_STAF = 2500000;
+export const BIAYA_PERBAIKAN = 150000;
+export const BIAYA_NAIK_LEVEL = 800000;
+
+const NAMA = [
+  'Putri', 'Yoga', 'Sari', 'Bambang', 'Nadia', 'Rizky', 'Dewi', 'Andi', 'Maya', 'Fajar',
+  'Ratna', 'Dimas', 'Intan', 'Bagas', 'Laras', 'Reza', 'Ayu', 'Tegar',
+];
+const KAIN = [
+  { nama: 'Kaos', ikon: 'kaos', dasar: 45000 },
+  { nama: 'Handuk', ikon: 'handuk', dasar: 50000 },
+  { nama: 'Jeans', ikon: 'kaos', dasar: 55000 },
+  { nama: 'Selimut', ikon: 'handuk', dasar: 60000 },
+  { nama: 'Jas', ikon: 'gantungan', dasar: 70000 },
+];
+
+export function waktu(menit: number): string {
+  const total = 8 * 60 + menit;
+  const jam = Math.floor((total % 1440) / 60);
+  const mnt = total % 60;
+  return `${String(jam).padStart(2, '0')}:${String(mnt).padStart(2, '0')}`;
+}
+
+export function hari(menit: number): number {
+  return Math.floor((8 * 60 + menit) / 1440) + 1;
+}
+
+function acak(s: SimulasiState): number {
+  s.benih = (Math.imul(s.benih, 1664525) + 1013904223) >>> 0;
+  return s.benih / 4294967296;
+}
+
+function jepit(n: number, a: number, b: number): number {
+  return Math.max(a, Math.min(b, n));
+}
+
+function catat(s: SimulasiState, teks: string): void {
+  s.catatan.unshift(`[${waktu(s.menit)}] ${teks}`);
+  s.catatan = s.catatan.slice(0, 30);
+}
+
+function buatPesanan(s: SimulasiState): Pesanan {
+  const kain = KAIN[Math.floor(acak(s) * KAIN.length)];
+  const kg = 2 + Math.floor(acak(s) * 8);
+  const noda = 1 + Math.floor(acak(s) * 3);
+  const harga = Math.round((kg * kain.dasar + noda * 20000) / 1000) * 1000;
+  const tenggat = s.menit + Math.max(180, 240 + kg * 20 - noda * 5);
+  s.jumlahPesanan += 1;
+  return {
+    id: s.jumlahPesanan,
+    nama: NAMA[Math.floor(acak(s) * NAMA.length)],
+    kain: kain.nama,
+    ikon: kain.ikon,
+    kg,
+    noda,
+    harga,
+    tenggat,
+    fase: 0,
+    status: 'tawaran',
+    mesinId: null,
+  };
+}
+
+export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
+  const s: SimulasiState = {
+    versi: 2,
+    benih,
+    menit: 0,
+    uang: 5000000,
+    reputasi: 50,
+    mesin: [],
+    pesanan: [],
+    deterjen: 0,
+    parfum: 0,
+    staf: 0,
+    selesai: 0,
+    telat: 0,
+    jumlahPesanan: 0,
+    jumlahMesin: 0,
+    catatan: [],
+  };
+  for (const jenis of TAHAP) {
+    s.jumlahMesin += 1;
+    s.mesin.push({
+      id: s.jumlahMesin,
+      jenis,
+      level: 1,
+      kapasitas: 8,
+      selesaiMenit: null,
+      mulaiMenit: null,
+      pesananId: null,
+      rusak: false,
+    });
+  }
+  for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
+  catat(s, 'Laundry dibuka. Terima pesanan, jalankan mesin, lalu antar tepat waktu.');
+  return s;
+}
+
+function lepas(m: SimulasiState['mesin'][number]): void {
+  m.pesananId = null;
+  m.selesaiMenit = null;
+  m.mulaiMenit = null;
+}
+
+function bayarAntar(s: SimulasiState, p: Pesanan): void {
+  const bonus = 1 + s.parfum * 0.08;
+  const terima = Math.round(p.harga * bonus);
+  s.uang += terima;
+  s.selesai += 1;
+  p.status = 'selesai';
+  p.mesinId = null;
+  if (s.menit <= p.tenggat) s.reputasi = jepit(s.reputasi + 4, 0, 100);
+  catat(s, `${p.nama} menerima ${p.kain} ${p.kg} kg. Masuk Rp ${terima.toLocaleString('id-ID')}.`);
+}
+
+export function menitBerikut(masuk: SimulasiState): SimulasiState {
+  const s = structuredClone(masuk);
+  s.menit += 1;
+
+  for (const m of s.mesin) {
+    if (m.pesananId === null || m.selesaiMenit === null || m.rusak || m.selesaiMenit > s.menit) continue;
+    const p = s.pesanan.find((x) => x.id === m.pesananId);
+    lepas(m);
+    if (!p || p.status !== 'proses') continue;
+    p.mesinId = null;
+    p.fase += 1;
+    if (p.fase >= TAHAP.length) {
+      p.status = 'siap';
+      catat(s, `${p.kain} ${p.nama} sudah bersih dan siap diantar.`);
+    } else {
+      p.status = 'antrian';
+    }
+  }
+
+  for (const m of s.mesin) {
+    if (m.pesananId === null || m.rusak || acak(s) >= 0.0008) continue;
+    const p = s.pesanan.find((x) => x.id === m.pesananId);
+    m.rusak = true;
+    lepas(m);
+    if (p) {
+      p.status = 'antrian';
+      p.mesinId = null;
+    }
+    catat(s, `${NAMA_MESIN[m.jenis]} nomor ${m.id} rusak. Perbaiki sebelum dipakai lagi.`);
+  }
+
+  if (s.staf > 0) {
+    for (const p of s.pesanan) {
+      if (p.status === 'siap') bayarAntar(s, p);
+    }
+  }
+
+  for (const p of s.pesanan) {
+    if (!['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)) continue;
+    if (p.tenggat >= s.menit) continue;
+    p.status = 'batal';
+    s.telat += 1;
+    s.reputasi = jepit(s.reputasi - 2, 0, 100);
+    if (p.mesinId !== null) {
+      const m = s.mesin.find((x) => x.id === p.mesinId);
+      if (m) lepas(m);
+      p.mesinId = null;
+    }
+    catat(s, `Pesanan ${p.nama} telat dan dibatalkan. Reputasi turun 2.`);
+  }
+
+  const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
+  if (aktif < 6 && acak(s) < 0.012 + s.reputasi / 10000) {
+    const p = buatPesanan(s);
+    s.pesanan.push(p);
+    catat(s, `${p.nama} menawarkan ${p.kain} ${p.kg} kg, noda ${p.noda}, Rp ${p.harga.toLocaleString('id-ID')}.`);
+  }
+
+  s.pesanan = s.pesanan.filter((p) => p.status !== 'selesai').slice(-40);
+  return s;
+}
+
+function gagal(masuk: SimulasiState, pesan: string): HasilAksi {
+  return { state: masuk, pesan };
+}
+
+export function aksiTerima(masuk: SimulasiState, id: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'tawaran') return gagal(masuk, 'Pesanan tidak tersedia.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  q.status = 'antrian';
+  catat(s, `Pesanan ${q.nama} diterima. Mulai dari tahap cuci.`);
+  return { state: s, pesan: `Pesanan ${q.nama} masuk antrean.` };
+}
+
+export function aksiTolak(masuk: SimulasiState, id: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'tawaran') return gagal(masuk, 'Pesanan tidak tersedia.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  q.status = 'batal';
+  s.reputasi = jepit(s.reputasi - 1, 0, 100);
+  catat(s, `Tawaran ${q.nama} ditolak.`);
+  return { state: s, pesan: 'Tawaran ditolak. Reputasi turun 1.' };
+}
+
+export function aksiMulai(masuk: SimulasiState, pesananId: number, mesinId: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === pesananId);
+  const m = masuk.mesin.find((x) => x.id === mesinId);
+  if (!p || !m) return gagal(masuk, 'Pesanan atau mesin tidak ada.');
+  if (p.status !== 'antrian') return gagal(masuk, 'Pesanan belum siap diproses.');
+  if (m.rusak) return gagal(masuk, 'Mesin rusak, perbaiki dulu.');
+  if (m.pesananId !== null) return gagal(masuk, 'Mesin sedang dipakai.');
+  if (m.jenis !== TAHAP[p.fase]) return gagal(masuk, `Tahap ini butuh ${NAMA_MESIN[TAHAP[p.fase]].toLowerCase()}.`);
+  if (p.kg > m.kapasitas) return gagal(masuk, `Mesin ini hanya muat ${m.kapasitas} kg.`);
+
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === pesananId)!;
+  const mm = s.mesin.find((x) => x.id === mesinId)!;
+  const pakaiDeterjen = mm.jenis === 'cuci' && q.noda > 0 && s.deterjen > 0;
+  const dasar = q.kg * (mm.jenis === 'cuci' ? 12 : mm.jenis === 'kering' ? 9 : 6) / mm.level;
+  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? 4 : 10) : 0;
+  const durasi = Math.max(5, Math.ceil(dasar + tambah));
+  if (pakaiDeterjen) {
+    s.deterjen -= 1;
+    catat(s, `Deterjen dipakai untuk noda ${q.noda}. Sisa ${s.deterjen}.`);
+  }
+  mm.pesananId = q.id;
+  mm.mulaiMenit = s.menit;
+  mm.selesaiMenit = s.menit + durasi;
+  q.status = 'proses';
+  q.mesinId = mm.id;
+  return { state: s, pesan: `${NAMA_MESIN[mm.jenis]} jalan ${durasi} menit untuk ${q.kain} ${q.nama}.` };
+}
+
+export function aksiAntar(masuk: SimulasiState, id: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'siap') return gagal(masuk, 'Pesanan belum siap diantar.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  bayarAntar(s, q);
+  return { state: s, pesan: `${q.kain} ${q.nama} diantar. Uang masuk.` };
+}
+
+export function aksiPerbaiki(masuk: SimulasiState, id: number): HasilAksi {
+  const m = masuk.mesin.find((x) => x.id === id);
+  if (!m || !m.rusak) return gagal(masuk, 'Mesin tidak perlu diperbaiki.');
+  const biaya = BIAYA_PERBAIKAN * m.level;
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup untuk perbaikan.');
+  const s = structuredClone(masuk);
+  const mm = s.mesin.find((x) => x.id === id)!;
+  s.uang -= biaya;
+  mm.rusak = false;
+  catat(s, `${NAMA_MESIN[mm.jenis]} nomor ${mm.id} diperbaiki seharga Rp ${biaya.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: 'Mesin bisa dipakai lagi.' };
+}
+
+export function aksiBeliMesin(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {
+  const biaya = HARGA_MESIN[jenis];
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= biaya;
+  s.jumlahMesin += 1;
+  s.mesin.push({
+    id: s.jumlahMesin,
+    jenis,
+    level: 1,
+    kapasitas: 8,
+    selesaiMenit: null,
+    mulaiMenit: null,
+    pesananId: null,
+    rusak: false,
+  });
+  catat(s, `${NAMA_MESIN[jenis]} baru dibeli.`);
+  return { state: s, pesan: `${NAMA_MESIN[jenis]} baru siap dipakai.` };
+}
+
+export function aksiNaikLevel(masuk: SimulasiState, id: number): HasilAksi {
+  const m = masuk.mesin.find((x) => x.id === id);
+  if (!m) return gagal(masuk, 'Mesin tidak ada.');
+  if (m.level >= 3) return gagal(masuk, 'Mesin sudah level maksimal.');
+  if (m.pesananId !== null) return gagal(masuk, 'Mesin sedang dipakai.');
+  const biaya = BIAYA_NAIK_LEVEL * m.level;
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  const mm = s.mesin.find((x) => x.id === id)!;
+  s.uang -= biaya;
+  mm.level += 1;
+  mm.kapasitas += 2;
+  catat(s, `${NAMA_MESIN[mm.jenis]} nomor ${mm.id} naik ke level ${mm.level}.`);
+  return { state: s, pesan: 'Mesin lebih cepat dan muat lebih banyak.' };
+}
+
+export function aksiBeliDeterjen(masuk: SimulasiState): HasilAksi {
+  if (masuk.uang < HARGA_DETERJEN) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_DETERJEN;
+  s.deterjen += 5;
+  return { state: s, pesan: 'Lima takaran deterjen masuk stok.' };
+}
+
+export function aksiBeliParfum(masuk: SimulasiState): HasilAksi {
+  if (masuk.uang < HARGA_PARFUM) return gagal(masuk, 'Uang tidak cukup.');
+  if (masuk.parfum >= 3) return gagal(masuk, 'Parfum sudah maksimal.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_PARFUM;
+  s.parfum += 1;
+  return { state: s, pesan: 'Pendapatan per pesanan naik 8 persen.' };
+}
+
+export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {
+  if (masuk.staf > 0) return gagal(masuk, 'Staf sudah ada.');
+  if (masuk.uang < HARGA_STAF) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_STAF;
+  s.staf = 1;
+  return { state: s, pesan: 'Staf mengantar pesanan siap otomatis tiap menit.' };
+}
+
+export function progresMesin(s: SimulasiState, id: number): number {
+  const m = s.mesin.find((x) => x.id === id);
+  if (!m || m.selesaiMenit === null || m.mulaiMenit === null) return 0;
+  const total = Math.max(1, m.selesaiMenit - m.mulaiMenit);
+  return jepit((s.menit - m.mulaiMenit) / total, 0, 1);
+}

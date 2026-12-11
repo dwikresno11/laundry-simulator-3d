@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <g stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Handuk Bawah (Lipatan di Kanan) -->
+    <rect x="44" y="160" width="168" height="44" rx="22" fill="#F3E4C5"/>
+    <rect x="64" y="160" width="20" height="44" fill="#B4593C"/>
+    <line x1="44" y1="182" x2="188" y2="182"/>
+    
+    <!-- Handuk Tengah (Lipatan di Kiri) -->
+    <rect x="44" y="116" width="168" height="44" rx="22" fill="#F3E4C5"/>
+    <rect x="172" y="116" width="20" height="44" fill="#B4593C"/>
+    <line x1="68" y1="138" x2="212" y2="138"/>
+    
+    <!-- Handuk Atas (Lipatan di Kanan) -->
+    <rect x="44" y="72" width="168" height="44" rx="22" fill="#F3E4C5"/>
+    <rect x="64" y="72" width="20" height="44" fill="#B4593C"/>
+    <line x1="44" y1="94" x2="188" y2="94"/>
+  </g>
+</svg>

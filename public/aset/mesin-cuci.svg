@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="100%" height="100%">
+  <!-- Kaki Mesin Cuci -->
+  <rect x="48" y="232" width="28" height="12" rx="4" fill="#1E3A5F" />
+  <rect x="180" y="232" width="28" height="12" rx="4" fill="#1E3A5F" />
+
+  <!-- Bodi Utama -->
+  <rect x="32" y="20" width="192" height="216" rx="16" fill="#F3E4C5" stroke="#1E3A5F" stroke-width="8" stroke-linejoin="round" />
+
+  <!-- Garis Pemisah Panel Kontrol -->
+  <line x1="32" y1="76" x2="224" y2="76" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" />
+
+  <!-- Laci Deterjen -->
+  <line x1="60" y1="20" x2="60" y2="76" stroke="#1E3A5F" stroke-width="8" />
+  <line x1="120" y1="20" x2="120" y2="76" stroke="#1E3A5F" stroke-width="8" />
+  <line x1="76" y1="48" x2="104" y2="48" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round" />
+
+  <!-- Kenop Kontrol (Aksen Terracotta) -->
+  <circle cx="156" cy="48" r="14" fill="#B4593C" stroke="#1E3A5F" stroke-width="8" />
+
+  <!-- Tombol Power Kecil -->
+  <circle cx="196" cy="48" r="6" fill="#1E3A5F" />
+
+  <!-- Pintu Bundar Besar (Bingkai Luar) -->
+  <circle cx="128" cy="156" r="58" fill="#F3E4C5" stroke="#1E3A5F" stroke-width="8" />
+
+  <!-- Kaca Pintu Dalam -->
+  <circle cx="128" cy="156" r="40" fill="#F3E4C5" stroke="#1E3A5F" stroke-width="8" />
+
+  <!-- Aksen Pakaian/Air di Dalam Mesin (Terracotta) -->
+  <path d="M 90 169 A 40 40 0 0 0 166 169 Q 147 180 128 169 Q 109 158 90 169 Z" fill="#B4593C" stroke="#1E3A5F" stroke-width="8" stroke-linejoin="round" />
+
+  <!-- Handel Pintu -->
+  <rect x="174" y="140" width="16" height="32" rx="6" fill="#F3E4C5" stroke="#1E3A5F" stroke-width="8" stroke-linejoin="round" />
+</svg>
