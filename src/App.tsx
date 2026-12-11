@@ -92,6 +92,7 @@ export default function App() {
   const [namaProfil, setNamaProfil] = useState(sim.profil.nama);
   const [laundryProfil, setLaundryProfil] = useState(sim.profil.laundry);
   const [pilihMesin, setPilihMesin] = useState<number | null>(null);
+  const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
   const panggung = useRef<Panggung | null>(null);
 
@@ -219,7 +220,7 @@ export default function App() {
                       </p>
                     ) : (
                       <div className="pilih-mesin">
-                        {cocok.map((m) => (
+                        {cocok.slice(0, 1).map((m) => (
                           <button className="tombol kecil" key={m.id} onClick={() => beri(aksiMulai(sim, p.id, m.id))}>
                             Mulai: {NAMA_MESIN[m.jenis]} #{m.id} · L{m.level}
                           </button>
@@ -280,8 +281,20 @@ export default function App() {
               <h1>Mesin</h1>
               <span className="kecil">{sim.mesin.length} unit</span>
             </div>
+            <div className="sub-tab">
+              {TAHAP.map((jenis) => (
+                <button
+                  key={jenis}
+                  className={subTabMesin === jenis ? 'aktif' : ''}
+                  onClick={() => setSubTabMesin(jenis)}
+                  aria-pressed={subTabMesin === jenis}
+                >
+                  {NAMA_MESIN[jenis]} · {sim.mesin.filter((m) => m.jenis === jenis).length}
+                </button>
+              ))}
+            </div>
             <div className="grid-kartu">
-              {sim.mesin.map((m) => {
+              {sim.mesin.filter((m) => m.jenis === subTabMesin).map((m) => {
                 const p = sim.pesanan.find((x) => x.id === m.pesananId);
                 const sisa = m.selesaiMenit ? Math.max(0, m.selesaiMenit - sim.menit) : 0;
                 return (
