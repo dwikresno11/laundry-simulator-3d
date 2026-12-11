@@ -14,7 +14,7 @@ export const IKON_MESIN: Record<JenisMesin, string> = {
 };
 export const HARGA_DETERJEN = 250000;
 export const HARGA_PARFUM = 400000;
-export const HARGA_STAF = 500000;
+export const HARGA_REKRUT = 500000;
 export const BIAYA_PERBAIKAN = 150000;
 export const BIAYA_NAIK_LEVEL = 800000;
 export const MENIT_BUKA = 840;
@@ -69,7 +69,8 @@ export const LENCANA: Array<{ id: string; nama: string; cek: (s: SimulasiState) 
   { id: 'pertama', nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
   { id: 'sepuluh', nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
   { id: 'reputasi', nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
-  { id: 'staf', nama: 'Punya staf', cek: (s) => s.staf > 0 },
+  { id: 'staf', nama: 'Punya staf laundry', cek: (s) => s.stafLaundry > 0 },
+  { id: 'kurir', nama: 'Punya staf antar', cek: (s) => s.stafAntar > 0 },
   { id: 'mesin', nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
   { id: 'bebas-utang', nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
 ];
@@ -139,7 +140,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
 
 export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
   const s: SimulasiState = {
-    versi: 6,
+    versi: 7,
     benih,
     menit: 0,
     uang: 5000000,
@@ -148,7 +149,8 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     pesanan: [],
     deterjen: 0,
     parfum: 0,
-    staf: 0,
+    stafLaundry: 0,
+    stafAntar: 0,
     selesai: 0,
     telat: 0,
     jumlahPesanan: 0,
@@ -268,7 +270,7 @@ function bayarTagihan(s: SimulasiState): void {
 }
 
 function tutupHari(s: SimulasiState): void {
-  s.tagihanGaji = GAJI_HARIAN * s.staf;
+  s.tagihanGaji = GAJI_HARIAN * (s.stafLaundry + s.stafAntar);
   const listrik = s.tagihanListrik;
   const air = s.tagihanAir;
   const sewa = s.tagihanSewa;
@@ -355,6 +357,11 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
   }
 
   isiOtomatis(s);
+  if (s.stafAntar > 0) {
+    for (const p of s.pesanan) {
+      if (p.status === 'siap') bayarAntar(s, p);
+    }
+  }
 
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
   const peluang = 0.012 + s.reputasi / 10000 + (s.promosiSisa > 0 ? s.promosiTingkat : 0);
@@ -400,7 +407,7 @@ function mulaiInternal(s: SimulasiState, q: Pesanan, mm: Mesin): number {
 }
 
 function isiOtomatis(s: SimulasiState): number {
-  if (s.staf <= 0) return 0;
+  if (s.stafLaundry <= 0) return 0;
   let jumlah = 0;
   const menunggu = s.pesanan
     .filter((q) => q.status === 'antrian')
@@ -638,16 +645,29 @@ export function aksiTutupLaporan(masuk: SimulasiState): HasilAksi {
   return { state: s, pesan: 'Toko buka kembali jam 07.00.' };
 }
 
-export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {
-  if (masuk.staf > 0) return gagal(masuk, 'Staf sudah ada.');
-  if (masuk.uang < HARGA_STAF) return gagal(masuk, 'Uang tidak cukup.');
+export function aksiRekrut(masuk: SimulasiState, jenis: 'laundry' | 'antar'): HasilAksi {
+  const kunci = jenis === 'laundry' ? 'stafLaundry' : 'stafAntar';
+  if (masuk[kunci] > 0) return gagal(masuk, 'Staf itu sudah direkrut.');
+  if (masuk.uang < HARGA_REKRUT) return gagal(masuk, 'Uang tidak cukup.');
   const s = structuredClone(masuk);
-  s.uang -= HARGA_STAF;
-  catatKeluar(s, HARGA_STAF);
-  s.staf = 1;
-  isiOtomatis(s);
-  return { state: s, pesan: `Staf direkrut. Gaji Rp ${GAJI_HARIAN.toLocaleString('id-ID')} per hari, cuci sampai setrika otomatis.` };
+  s.uang -= HARGA_REKRUT;
+  catatKeluar(s, HARGA_REKRUT);
+  s[kunci] = 1;
+  if (jenis === 'laundry') isiOtomatis(s);
+  const nama = jenis === 'laundry' ? 'Staf laundry' : 'Staf antar';
+  const tugas = jenis === 'laundry' ? 'cuci, kering, sampai setrika otomatis' : 'mengantar pesanan siap otomatis';
+  catat(s, `${nama} direkrut. Gaji Rp ${GAJI_HARIAN.toLocaleString('id-ID')} per hari, ${tugas}.`);
+  return { state: s, pesan: `${nama} direkrut. Gaji ${rupiahKecil(GAJI_HARIAN)} per hari, ${tugas}.` };
 }
+
+function rupiahKecil(n: number): string {
+  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+}
+
+export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {
+  return aksiRekrut(masuk, 'laundry');
+}
+
 
 export function progresMesin(s: SimulasiState, id: number): number {
   const m = s.mesin.find((x) => x.id === id);

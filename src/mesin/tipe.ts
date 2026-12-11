@@ -30,7 +30,7 @@ export interface Pesanan {
 }
 
 export interface SimulasiState {
-  versi: 6;
+  versi: 7;
   benih: number;
   menit: number;
   uang: number;
@@ -39,7 +39,8 @@ export interface SimulasiState {
   pesanan: Pesanan[];
   deterjen: number;
   parfum: number;
-  staf: number;
+  stafLaundry: number;
+  stafAntar: number;
   selesai: number;
   telat: number;
   jumlahPesanan: number;

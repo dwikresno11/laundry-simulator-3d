@@ -31,9 +31,9 @@ Metode `bangunRuangan()` di `src/panggung.ts` dihasilkan model Gemini-4-Argon le
 ## Jam buka dan laporan harian
 
 - Toko buka 07.00 sampai 21.00, jadi 840 menit permainan per hari. 1 detik nyata = 1 menit.
-- Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan, pengeluaran, laba, rincian listrik, air, sewa, gaji, promosi, pesanan selesai, telat, dan saldo.
+- Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan hijau, pengeluaran dan rincian biaya merah, lalu hasil akhir profit hari itu dengan tanda warna.
 - Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Laporan.
-- Staf direkrut dengan biaya Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagihkan saat tutup, bukan per menit.
+- Ada dua peran staf: Staf laundry (cuci, kering, setrika otomatis) dan Staf antar (mengantar pesanan siap otomatis). Tiap peran direkrut sekali dengan Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagih saat tutup. Baris rekrut hilang setelah peran itu terisi.
 
 ## Promosi
 

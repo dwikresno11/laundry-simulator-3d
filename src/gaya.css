@@ -126,3 +126,8 @@ h2 { font-family: var(--serif); font-size: 1.05rem; margin: 0 0 8px; }
 .laporan-popup .angka-iq { margin: 10px 0; }
 .laporan-popup .angka-iq strong { font-family: var(--serif); font-size: 1.6rem; }
 .laporan-popup .tombol-utama { margin-top: 12px; }
+
+.uang-masuk { color: var(--benar); }
+.uang-keluar { color: var(--salah); }
+.profit-akhir { margin-top: 12px; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; background: var(--kertas); text-align: center; }
+.profit-akhir strong { display: block; font-family: var(--serif); font-size: 1.6rem; margin-top: 4px; }

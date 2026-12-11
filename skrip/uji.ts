@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiPromosi, aksiTerima, aksiTutupLaporan, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, hari, kapasitasRuangan, level, menitBerikut, totalTagihan, waktu, TARIF_SIAGA, GAJI_HARIAN, PAKET_PROMOSI } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBatal, aksiBayarPinjaman, aksiBeliDeterjen, aksiBeliMesin, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiPinjam, aksiPromosi, aksiRekrut, aksiTerima, aksiTutupLaporan, aksiUbahProfil, aksiUpgradeRuangan, buatAwal, hari, kapasitasRuangan, level, menitBerikut, totalTagihan, waktu, TARIF_SIAGA, GAJI_HARIAN, PAKET_PROMOSI } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -219,3 +219,28 @@ const tanpa = jumlahTawaran(6161, false);
 const dengan = jumlahTawaran(6161, true);
 console.log('promosi datangkan pelanggan:', dengan > tanpa ? 'LULUS' : 'GAGAL', '| tanpa', tanpa, 'dengan', dengan);
 if (dengan <= tanpa) process.exit(1);
+
+// Dua peran staf, rekrut sekali, gaji dan antar otomatis.
+let peran = buatAwal(7171);
+peran = aksiRekrut(peran, 'antar').state;
+const peranOk = peran.stafAntar === 1 && peran.stafLaundry === 0 && aksiRekrut(peran, 'antar').state === peran;
+console.log('rekrut staf antar sekali:', peranOk ? 'LULUS' : 'GAGAL');
+if (!peranOk) process.exit(1);
+
+peran = aksiRekrut(peran, 'laundry').state;
+for (let i = 0; i < 840; i += 1) peran = menitBerikut(peran);
+const gajiDuaOk = peran.laporanTerakhir?.gaji === GAJI_HARIAN * 2;
+console.log('gaji dua staf:', gajiDuaOk ? 'LULUS' : 'GAGAL', '|', peran.laporanTerakhir?.gaji);
+if (!gajiDuaOk) process.exit(1);
+
+let antar = buatAwal(7272);
+antar = aksiRekrut(antar, 'antar').state;
+const siap = antar.pesanan[0];
+siap.status = 'siap';
+siap.fase = 3;
+const uangSebelum = antar.uang;
+const selesaiSebelum = antar.selesai;
+antar = menitBerikut(antar);
+const antarOk = antar.selesai === selesaiSebelum + 1 && antar.uang > uangSebelum;
+console.log('staf antar otomatis:', antarOk ? 'LULUS' : 'GAGAL');
+if (!antarOk) process.exit(1);

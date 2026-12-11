@@ -8,11 +8,12 @@ import {
   HARGA_DETERJEN,
   HARGA_MESIN,
   HARGA_PARFUM,
-  HARGA_STAF,
+  HARGA_REKRUT,
   IKON_MESIN,
   NAMA_MESIN,
   aksiAntar,
   aksiBatal,
+  aksiRekrut,
   aksiPromosi,
   aksiTutupLaporan,
   aksiUpgradeRuangan,
@@ -22,7 +23,6 @@ import {
   aksiBeliDeterjen,
   aksiBeliMesin,
   aksiBeliParfum,
-  aksiBeliStaf,
   aksiMulai,
   aksiNaikLevel,
   aksiPerbaiki,
@@ -51,7 +51,7 @@ import {
   xp,
 } from './mesin/simulasi';
 
-const KUNCI = 'laundry:simpan:v7';
+const KUNCI = 'laundry:simpan:v8';
 const JEDA_DASAR = 1000;
 const MAKS_KEJAR = 240;
 
@@ -82,7 +82,7 @@ function muat(): SimulasiState {
     const t = localStorage.getItem(KUNCI);
     if (!t) return kosong;
     const d = JSON.parse(t) as Simpan;
-    if (!d.sim || d.sim.versi !== 6) return kosong;
+    if (!d.sim || d.sim.versi !== 7) return kosong;
     let s = d.sim;
     // Waktu nyata yang terlewat saat halaman tertutup dikejar, dibatasi 240 menit permainan.
     const lewat = Date.now() - (d.waktuNyata || Date.now());
@@ -427,12 +427,33 @@ export default function App() {
                 <div className="baris-teks"><strong>Parfum level {sim.parfum}</strong><span className="kecil">Pendapatan +8% per level · {rupiah(HARGA_PARFUM)}</span></div>
                 <button className="tombol-utama kecil" onClick={() => beri(aksiBeliParfum(sim))}>Beli</button>
               </div>
-              <div className="baris">
-                <Ikon nama="pelanggan" />
-                <div className="baris-teks"><strong>Staf laundry</strong><span className="kecil">{sim.staf ? 'Sudah ada' : `Rekrut ${rupiah(HARGA_STAF)}`} · gaji {rupiah(GAJI_HARIAN)} per hari · otomatis cuci, kering, setrika</span></div>
-                <button className="tombol-utama kecil" onClick={() => beri(aksiBeliStaf(sim))}>Beli</button>
-              </div>
+
             </section>
+            {(sim.stafLaundry === 0 || sim.stafAntar === 0) && (
+              <section className="kartu">
+                <h2>Staf</h2>
+                {sim.stafLaundry === 0 && (
+                  <div className="baris">
+                    <Ikon nama="setrika" />
+                    <div className="baris-teks">
+                      <strong>Staf laundry</strong>
+                      <span className="kecil">Rekrut {rupiah(HARGA_REKRUT)} · gaji {rupiah(GAJI_HARIAN)} per hari · otomatis cuci, kering, setrika</span>
+                    </div>
+                    <button className="tombol-utama kecil" onClick={() => beri(aksiRekrut(sim, 'laundry'))}>Rekrut</button>
+                  </div>
+                )}
+                {sim.stafAntar === 0 && (
+                  <div className="baris">
+                    <Ikon nama="pelanggan" />
+                    <div className="baris-teks">
+                      <strong>Staf antar</strong>
+                      <span className="kecil">Rekrut {rupiah(HARGA_REKRUT)} · gaji {rupiah(GAJI_HARIAN)} per hari · mengantar pesanan siap otomatis</span>
+                    </div>
+                    <button className="tombol-utama kecil" onClick={() => beri(aksiRekrut(sim, 'antar'))}>Rekrut</button>
+                  </div>
+                )}
+              </section>
+            )}
             <section className="kartu">
               <h2>Bank</h2>
               <p className="kecil">Pinjaman {rupiah(sim.pinjaman)} · bunga 0,3 persen per hari · maksimal Rp 20 juta.</p>
@@ -464,6 +485,7 @@ export default function App() {
                 <div><span className="label">Telat</span><strong>{sim.telat}</strong></div>
                 <div><span className="label">Mesin</span><strong>{sim.mesin.length} / {kapasitasRuangan(sim)}</strong></div>
                 <div><span className="label">Level ruangan</span><strong>{sim.ruangan}</strong></div>
+                <div><span className="label">Staf</span><strong>{sim.stafLaundry + sim.stafAntar} / 2</strong></div>
                 <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
               </div>
             </section>
@@ -474,8 +496,8 @@ export default function App() {
               {sim.riwayatLaporan.map((l) => (
                 <div className="baris-laporan" key={l.hari}>
                   <strong>Hari {l.hari}</strong>
-                  <span className={l.laba >= 0 ? 'naik' : 'turun'}>{l.laba >= 0 ? '+' : ''}{rupiah(l.laba)}</span>
-                  <span className="kecil">masuk {rupiah(l.pemasukan)} · keluar {rupiah(l.pengeluaran)}</span>
+                  <span className={l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</span>
+                  <span className="kecil"><span className="uang-masuk">+{rupiah(l.pemasukan)}</span> · <span className="uang-keluar">-{rupiah(l.pengeluaran)}</span></span>
                 </div>
               ))}
             </section>
@@ -598,18 +620,21 @@ export default function App() {
             <section className="panel-mesin laporan-popup" aria-label="Laporan keuangan harian">
               <p className="label">Tutup jam {JAM_TUTUP} · hari {l.hari}</p>
               <h2>Laporan keuangan</h2>
-              <div className="angka-iq"><strong className={l.laba >= 0 ? 'naik' : 'turun'}>{rupiah(l.laba)}</strong><span>laba hari ini</span></div>
               <div className="ringkasan">
-                <div><span className="label">Pemasukan</span><strong>{rupiah(l.pemasukan)}</strong></div>
-                <div><span className="label">Pengeluaran</span><strong>{rupiah(l.pengeluaran)}</strong></div>
-                <div><span className="label">Listrik</span><strong>{rupiah(l.listrik)}</strong></div>
-                <div><span className="label">Air</span><strong>{rupiah(l.air)}</strong></div>
-                <div><span className="label">Sewa</span><strong>{rupiah(l.sewa)}</strong></div>
-                <div><span className="label">Gaji</span><strong>{rupiah(l.gaji)}</strong></div>
-                <div><span className="label">Promosi</span><strong>{rupiah(l.promosi)}</strong></div>
+                <div><span className="label">Pemasukan</span><strong className="uang-masuk">+{rupiah(l.pemasukan)}</strong></div>
+                <div><span className="label">Pengeluaran</span><strong className="uang-keluar">-{rupiah(l.pengeluaran)}</strong></div>
+                <div><span className="label">Listrik</span><strong className="uang-keluar">-{rupiah(l.listrik)}</strong></div>
+                <div><span className="label">Air</span><strong className="uang-keluar">-{rupiah(l.air)}</strong></div>
+                <div><span className="label">Sewa</span><strong className="uang-keluar">-{rupiah(l.sewa)}</strong></div>
+                <div><span className="label">Gaji</span><strong className="uang-keluar">-{rupiah(l.gaji)}</strong></div>
+                <div><span className="label">Promosi</span><strong className="uang-keluar">-{rupiah(l.promosi)}</strong></div>
                 <div><span className="label">Saldo</span><strong>{rupiah(l.saldo)}</strong></div>
                 <div><span className="label">Selesai</span><strong>{l.selesai}</strong></div>
                 <div><span className="label">Telat</span><strong>{l.telat}</strong></div>
+              </div>
+              <div className={`profit-akhir ${l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>
+                <span className="label">Hasil akhir profit hari ini</span>
+                <strong>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</strong>
               </div>
               <button className="tombol-utama lebar" onClick={() => beri(aksiTutupLaporan(sim))}>Buka toko lagi jam {JAM_BUKA}</button>
             </section>
