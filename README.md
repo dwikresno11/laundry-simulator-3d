@@ -20,6 +20,8 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 
 ## Adegan 3D
 
+Metode `bangunRuangan()` di `src/panggung.ts` dihasilkan model Gemini-4-Argon lewat OpenCode Go, lalu divalidasi dengan `tsc`, build, dan uji kanvas di peramban.
+
 - Semua geometri dibuat dari kode Three.js, tanpa berkas model.
 - Kamera ortografis isometrik; putar dan perbesar terbatas. Klik mesin membuka panel aksi.
 - Drum berputar saat mesin bekerja, lampu status hijau, kuning, atau merah saat rusak.

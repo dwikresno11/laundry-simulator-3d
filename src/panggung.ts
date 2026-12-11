@@ -162,68 +162,107 @@ export class Panggung {
   };
 
   private bangunRuangan(): void {
-    const lantai = kotak(12, 0.2, 10, WARNA.lantai);
-    lantai.position.y = -0.1;
-    this.scene.add(lantai);
+  const tambah = (m: THREE.Object3D, x: number, y: number, z: number) => {
+    m.position.set(x, y, z);
+    this.scene.add(m);
+    return m;
+  };
+  const silinder = (rt: number, rb: number, h: number, w: number, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), new THREE.MeshStandardMaterial({ color: w, roughness: 0.8 }));
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
 
-    for (let i = -5; i <= 5; i += 1) {
-      const garis = kotak(0.03, 0.01, 10, 0xd0c2a6);
-      garis.position.set(i, 0.01, 0);
-      garis.castShadow = false;
-      this.scene.add(garis);
-    }
-    for (let j = -4; j <= 4; j += 1) {
-      const garis = kotak(12, 0.01, 0.03, 0xd0c2a6);
-      garis.position.set(0, 0.01, j);
-      garis.castShadow = false;
-      this.scene.add(garis);
-    }
+  tambah(kotak(12, 0.2, 10, WARNA.lantai), 0, -0.1, 0.5);
+  for (let i = -5; i <= 5; i += 2) tambah(kotak(0.03, 0.01, 10, WARNA.kayuGelap), i, 0.005, 0.5);
+  for (let j = -4; j <= 5; j += 2) tambah(kotak(12, 0.01, 0.03, WARNA.kayuGelap), 0, 0.005, j);
 
-    const dinding = kotak(12, 4.2, 0.2, WARNA.dinding);
-    dinding.position.set(0, 2.1, -4.3);
-    this.scene.add(dinding);
-    const samping = kotak(0.2, 4.2, 9, 0xe8dcc4);
-    samping.position.set(-6, 2.1, 0);
-    this.scene.add(samping);
+  tambah(kotak(12, 5, 0.2, WARNA.dinding), 0, 2.5, -4.3);
+  tambah(kotak(12, 0.3, 0.24, WARNA.navy), 0, 0.15, -4.3);
+  tambah(kotak(0.2, 5, 10, WARNA.dinding), -5.9, 2.5, 0.5);
+  tambah(kotak(0.24, 0.3, 10, WARNA.navy), -5.9, 0.15, 0.5);
 
-    const tanda = papanTeks('LAUNDRY');
-    tanda.position.set(0, 3.3, -4.18);
-    this.scene.add(tanda);
+  const plang = tambah(papanTeks('LAUNDRY'), -2.2, 3.8, -4.16);
+  tambah(kotak(3.2, 0.9, 0.06, WARNA.kayuGelap), -2.2, 3.8, -4.19);
+  plang.scale.set(1.1, 1.1, 1);
 
-    const jendela = kotak(2.2, 1.5, 0.06, WARNA.kaca);
-    jendela.position.set(4, 2.4, -4.16);
-    this.scene.add(jendela);
+  tambah(kotak(2.8, 1.6, 0.1, WARNA.kayuGelap), 2.5, 3.1, -4.2);
+  tambah(kotak(2.5, 1.3, 0.12, WARNA.kaca), 2.5, 3.1, -4.19);
+  tambah(kotak(0.08, 1.3, 0.14, WARNA.kayuGelap), 2.5, 3.1, -4.18);
+  tambah(kotak(2.5, 0.08, 0.14, WARNA.kayuGelap), 2.5, 3.1, -4.18);
 
-    const meja = kotak(3.4, 0.9, 0.9, WARNA.kayu);
-    meja.position.set(0, 0.45, 3.2);
-    this.scene.add(meja);
-    const atasMeja = kotak(3.6, 0.1, 1.05, WARNA.kayuGelap);
-    atasMeja.position.set(0, 0.95, 3.2);
-    this.scene.add(atasMeja);
+  tambah(kotak(11.6, 0.08, 0.08, WARNA.besi), 0, 4.4, -4.12);
+  tambah(kotak(0.08, 4.4, 0.08, WARNA.besi), -5.2, 2.2, -4.12);
+  tambah(kotak(0.08, 4.4, 0.08, WARNA.besi), 0.4, 2.2, -4.12);
 
-    const tali = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 8, 6),
-      new THREE.MeshStandardMaterial({ color: WARNA.besi }),
-    );
-    tali.rotation.z = Math.PI / 2;
-    tali.position.set(0, 2.8, -3.8);
-    this.scene.add(tali);
-    const warnaKain = [0x9b2c2c, 0x1e3a5f, 0xd8b45a, 0x4d7a5a, 0xc98a4b];
-    for (let i = 0; i < 7; i += 1) {
-      const kain = kotak(0.62, 0.72, 0.04, warnaKain[i % warnaKain.length]);
-      kain.position.set(-3.4 + i * 1.1, 2.35, -3.8);
-      kain.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.06;
-      this.scene.add(kain);
-    }
+  tambah(kotak(2.6, 1.0, 0.9, WARNA.kayu), 3.6, 0.5, -3.3);
+  tambah(kotak(2.8, 0.1, 1.1, WARNA.kayuGelap), 3.6, 1.05, -3.3);
+  tambah(kotak(0.6, 0.3, 0.5, WARNA.besi), 4.1, 1.25, -3.3);
 
-    const keranjang = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.38, 0.6, 10),
-      new THREE.MeshStandardMaterial({ color: WARNA.kayu, roughness: 1 }),
-    );
-    keranjang.position.set(4.6, 0.3, 2.4);
-    keranjang.castShadow = true;
-    this.scene.add(keranjang);
+  tambah(kotak(0.08, 2.1, 0.08, WARNA.besi), -3.8, 1.05, -3.7);
+  tambah(kotak(0.08, 2.1, 0.08, WARNA.besi), -0.8, 1.05, -3.7);
+  tambah(kotak(3.1, 0.06, 0.06, WARNA.besi), -2.3, 2.05, -3.7);
+  const warnaKain = [WARNA.navy, WARNA.krim, 0xb4593c, WARNA.kaca, WARNA.kayu, WARNA.navy, 0xb4593c];
+  for (let i = 0; i < 7; i++) {
+    tambah(kotak(0.3, 0.65 + (i % 2) * 0.12, 0.06, warnaKain[i]), -3.4 + i * 0.37, 1.68, -3.7);
   }
+
+  for (let i = 0; i < 3; i++) {
+    const kz = -0.6 + i * 0.85;
+    tambah(kotak(0.65, 0.45, 0.55, i === 1 ? 0xb4593c : WARNA.krim), 3.6, 0.225, kz);
+    tambah(kotak(0.71, 0.07, 0.61, WARNA.kayuGelap), 3.6, 0.46, kz);
+    tambah(kotak(0.45, 0.12, 0.38, WARNA.navy), 3.6, 0.5, kz);
+  }
+
+  tambah(kotak(0.45, 1.6, 1.3, WARNA.kayuGelap), -5.5, 0.8, -3.3);
+  tambah(kotak(0.5, 0.06, 1.34, WARNA.kayu), -5.45, 1.15, -3.3);
+  tambah(kotak(0.5, 0.06, 1.34, WARNA.kayu), -5.45, 1.62, -3.3);
+  const warnaBotol = [0xb4593c, WARNA.navy, WARNA.kaca, WARNA.krim];
+  for (let i = 0; i < 4; i++) {
+    const bz = -3.75 + i * 0.3;
+    tambah(kotak(0.18, 0.28, 0.18, warnaBotol[i]), -5.42, 1.8, bz);
+    tambah(kotak(0.08, 0.08, 0.08, WARNA.kayuGelap), -5.42, 1.98, bz);
+  }
+
+  tambah(silinder(0.32, 0.24, 0.5, 0xb4593c, 10), -5.2, 0.25, 4.3);
+  tambah(kotak(0.28, 0.7, 0.28, WARNA.navy), -5.2, 0.75, 4.3);
+  tambah(kotak(0.55, 0.35, 0.25, WARNA.kaca), -5.2, 0.95, 4.3);
+  tambah(kotak(0.25, 0.45, 0.55, WARNA.kaca), -5.2, 1.05, 4.3);
+
+  for (let i = 0; i < 2; i++) {
+    const cx = 1.6 + i * 1.15;
+    tambah(kotak(0.85, 0.1, 0.65, WARNA.kayu), cx, 0.45, 4.2);
+    tambah(kotak(0.85, 0.55, 0.1, WARNA.navy), cx, 0.75, 4.48);
+    tambah(kotak(0.1, 0.45, 0.6, WARNA.besi), cx - 0.35, 0.225, 4.2);
+    tambah(kotak(0.1, 0.45, 0.6, WARNA.besi), cx + 0.35, 0.225, 4.2);
+  }
+
+  tambah(kotak(0.08, 0.9, 1.2, WARNA.kayuGelap), -5.78, 2.7, 1.2);
+  tambah(kotak(0.09, 0.74, 1.04, WARNA.krim), -5.76, 2.7, 1.2);
+  for (let i = 0; i < 3; i++) {
+    tambah(kotak(0.1, 0.08, 0.8, i === 0 ? 0xb4593c : WARNA.navy), -5.74, 2.9 - i * 0.2, 1.2);
+  }
+
+  tambah(kotak(0.2, 0.2, 0.2, WARNA.besi), -5.72, 3.7, -1.2);
+  const bingkaiKipas = silinder(0.38, 0.38, 0.08, WARNA.krim, 14);
+  bingkaiKipas.rotation.z = Math.PI / 2;
+  tambah(bingkaiKipas, -5.58, 3.7, -1.2);
+  const bilah1 = kotak(0.04, 0.6, 0.1, WARNA.navy);
+  const bilah2 = kotak(0.04, 0.1, 0.6, WARNA.navy);
+  tambah(bilah1, -5.53, 3.7, -1.2);
+  tambah(bilah2, -5.53, 3.7, -1.2);
+
+  for (let i = 0; i < 2; i++) {
+    const lx = -1.8 + i * 3.6;
+    tambah(silinder(0.02, 0.02, 1.1, WARNA.besi, 8), lx, 4.45, -0.5);
+    tambah(silinder(0.12, 0.38, 0.28, 0xb4593c, 12), lx, 3.85, -0.5);
+    tambah(kotak(0.16, 0.12, 0.16, WARNA.krim), lx, 3.7, -0.5);
+  }
+
+  tambah(silinder(0.25, 0.19, 0.42, WARNA.navy, 12), 4.6, 0.21, 2.3);
+  tambah(silinder(0.22, 0.22, 0.04, WARNA.kaca, 12), 4.6, 0.38, 2.3);
+  tambah(kotak(0.52, 0.04, 0.04, WARNA.besi), 4.6, 0.44, 2.3);
+}
 
   private slot(i: number): { x: number; z: number } {
     const kolom = i % 3;
