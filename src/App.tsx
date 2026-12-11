@@ -15,6 +15,25 @@ import {
   aksiAntar,
   aksiBatal,
   aksiRekrut,
+  aksiTerimaInvestor,
+  aksiTolakInvestor,
+  aksiAturStokKasir,
+  persenInvestor,
+  MAKS_INVESTOR,
+  MAKS_PERSEN_INVESTOR,
+  LEVEL_INVESTOR,
+  BATAS_STOK_DETERJEN,
+  aksiBeliCabang,
+  aksiPindahCabang,
+  daftarCabang,
+  infoLokasi,
+  LOKASI,
+  maksStaf,
+  butuhStaf,
+  jumlahStaf,
+  totalStafSemua,
+  MESIN_PER_STAF,
+  WAKTU_ANTAR,
   normalisasi,
   aksiServis,
   aksiKopi,
@@ -168,7 +187,7 @@ function muat(): SimulasiState {
   }
 }
 
-type Tab = 'antrean' | 'mesin' | 'toko' | 'laporan';
+type Tab = 'antrean' | 'mesin' | 'toko' | 'keuangan' | 'laporan';
 
 export default function App() {
   const [sim, setSim] = useState<SimulasiState>(muat);
@@ -209,11 +228,12 @@ export default function App() {
       p.hancur();
       panggung.current = null;
     };
-  }, []);
+    // Adegan dibangun ulang saat pindah cabang supaya tokoh dan mesin cabang lama tidak ikut terbawa.
+  }, [sim.cabangAktif]);
 
   useEffect(() => {
     panggung.current?.perbarui(sim);
-  }, [sim]);
+  }, [sim, sim.cabangAktif]);
 
   // Suara dari perubahan keadaan: naik level, telat, ulasan, kejadian, dan tutup hari.
   useEffect(() => {
@@ -299,7 +319,25 @@ export default function App() {
         <div className="hud-atas">
           <div>
             <p className="label">Halo, {sim.profil.nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</p>
-            <strong className="judul">{sim.profil.laundry} · Lv {level(sim)} · Ruang {sim.ruangan}</strong>
+            <strong className="judul">{sim.profil.laundry} · {infoLokasi(sim.lokasi).nama} · Lv {level(sim)}</strong>
+            {sim.cabang.length > 1 && (
+              <div className="pilih-cabang" role="tablist" aria-label="Pilih cabang">
+                {sim.cabang.map((c, i) => {
+                  const lok = i === sim.cabangAktif ? sim.lokasi : c.lokasi;
+                  return (
+                    <button
+                      key={lok}
+                      role="tab"
+                      aria-selected={i === sim.cabangAktif}
+                      className={i === sim.cabangAktif ? 'aktif' : ''}
+                      onClick={() => { if (i !== sim.cabangAktif) beri('tab', aksiPindahCabang(sim, i)); }}
+                    >
+                      {infoLokasi(lok).nama}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="hud-tombol">
             <button className="tombol-avatar" onClick={() => bukaJendela('profil')} aria-label="Profil pemain">
@@ -612,7 +650,7 @@ export default function App() {
               <Judul info="Deterjen mempercepat cuci noda dan menambah bintang. Parfum menaikkan pendapatan 8% per level dan menambah bintang.">Perlengkapan</Judul>
               <div className="baris">
                 <Ikon nama="deterjen" />
-                <div className="baris-teks"><strong>Deterjen 5 takaran</strong><span className="kecil">Stok {sim.deterjen} · {rupiah(HARGA_DETERJEN)}</span></div>
+                <div className="baris-teks"><strong>Deterjen 5 takaran</strong><span className={`kecil${sim.deterjen <= BATAS_STOK_DETERJEN ? ' kurang' : ''}`}>Stok {sim.deterjen} · {rupiah(HARGA_DETERJEN)}{sim.stafKasir > 0 && sim.kasirStok ? ' · kasir pesan otomatis' : ''}</span></div>
                 <button className="tombol-utama kecil" onClick={() => beri('beli', aksiBeliDeterjen(sim))}>Beli</button>
               </div>
               <div className="baris">
@@ -632,7 +670,7 @@ export default function App() {
                     return (
                       <div className="baris" key={r}>
                         <div className="baris-teks">
-                          <strong>{NAMA_PERAN[r]} · skill {levelStaf(info.xp)}</strong>
+                          <strong>{NAMA_PERAN[r]} × {jumlahStaf(sim, r)} · skill {levelStaf(info.xp)}</strong>
                           <span className="kecil">Energi {Math.round(info.energi)}{info.energi < BATAS_LELAH ? ' · lelah' : ''}</span>
                           <div className={`bar energi${info.energi < BATAS_LELAH ? ' lelah' : ''}`}><span style={{ width: `${info.energi}%` }} /></div>
                         </div>
@@ -646,6 +684,11 @@ export default function App() {
                   {sim.stafKasir > 0 && (
                     <button className="tombol kecil" onClick={() => beri('klik', aksiAturKasir(sim, !sim.kasirTolakKilat))} aria-pressed={sim.kasirTolakKilat}>
                       Kasir {sim.kasirTolakKilat ? 'menolak' : 'menerima'} pesanan kilat
+                    </button>
+                  )}
+                  {sim.stafKasir > 0 && (
+                    <button className="tombol kecil" onClick={() => beri('klik', aksiAturStokKasir(sim, !sim.kasirStok))} aria-pressed={sim.kasirStok}>
+                      Kasir {sim.kasirStok ? 'memesan' : 'tidak memesan'} deterjen
                     </button>
                   )}
                 </div>
@@ -669,41 +712,134 @@ export default function App() {
                 );
               })}
             </section>
-            {(sim.stafLaundry === 0 || sim.stafAntar === 0 || sim.stafKasir === 0) && (
-              <section className="kartu">
-                <Judul info={`Rekrut sekali ${rupiah(HARGA_REKRUT)}, gaji ${rupiah(GAJI_HARIAN)} per hari dibayar saat tutup. Bila ketiga staf ada, pemilik bisa santai.`}>Rekrut staf</Judul>
-                {sim.stafLaundry === 0 && (
-                  <div className="baris">
-                    <Ikon nama="setrika" />
+            <section className="kartu">
+              <Judul info={`Rekrut ${rupiah(HARGA_REKRUT)} per orang, gaji ${rupiah(GAJI_HARIAN)} per hari dibayar saat tutup. Satu staf laundry mengurus ${MESIN_PER_STAF} mesin sekaligus. Batas staf naik seiring level ruangan. Bila staf cukup, pemilik bisa santai.`}>Rekrut staf</Judul>
+              {([
+                ['laundry', 'setrika', 'Staf laundry', 'Cuci, kering, setrika otomatis'],
+                ['antar', 'pelanggan', 'Staf antar', `Antar pesanan, ${WAKTU_ANTAR} menit per perjalanan`],
+                ['kasir', 'koin', 'Staf kasir', 'Terima dan serahkan pesanan'],
+              ] as Array<[PeranStaf, string, string, string]>).map(([peran, ikon, nama, ket]) => {
+                const ada = jumlahStaf(sim, peran);
+                const maks = maksStaf(sim, peran);
+                const butuh = butuhStaf(sim, peran);
+                return (
+                  <div className="baris" key={peran}>
+                    <Ikon nama={ikon} />
                     <div className="baris-teks">
-                      <strong>Staf laundry</strong>
-                      <span className="kecil">Cuci, kering, setrika otomatis</span>
+                      <strong>{nama} · {ada}/{maks}</strong>
+                      <span className={`kecil${ada < butuh ? ' kurang' : ''}`}>{ada < butuh ? `Butuh ${butuh} · ` : ''}{ket}</span>
                     </div>
-                    <button className="tombol-utama kecil" onClick={() => beri('beli', aksiRekrut(sim, 'laundry'))}>Rekrut {singkat(HARGA_REKRUT)}</button>
+                    <button className="tombol-utama kecil" disabled={ada >= maks || sim.uang < HARGA_REKRUT} onClick={() => beri('beli', aksiRekrut(sim, peran))}>
+                      {ada >= maks ? 'Penuh' : `Rekrut ${singkat(HARGA_REKRUT)}`}
+                    </button>
                   </div>
-                )}
-                {sim.stafAntar === 0 && (
-                  <div className="baris">
-                    <Ikon nama="pelanggan" />
+                );
+              })}
+            </section>
+            <section className="kartu">
+              <Judul info="Beli bangunan baru untuk membuka cabang. Tiap cabang punya mesin, ruangan, staf, dan dekorasi sendiri, sedangkan uang, reputasi, dan level dipakai bersama. Cabang yang tidak sedang dibuka tetap berjalan bila stafnya cukup.">Cabang</Judul>
+              {LOKASI.map((l) => {
+                const indeks = sim.cabang.findIndex((c, i) => (i === sim.cabangAktif ? sim.lokasi : c.lokasi) === l.id);
+                const punya = indeks >= 0;
+                const c = punya ? daftarCabang(sim)[indeks] : null;
+                const aktif = indeks === sim.cabangAktif;
+                const terkunci = level(sim) < l.minLevel;
+                return (
+                  <div className="baris" key={l.id}>
                     <div className="baris-teks">
-                      <strong>Staf antar</strong>
-                      <span className="kecil">Antar pesanan otomatis</span>
+                      <strong>{l.nama}{aktif ? ' · di sini' : ''}</strong>
+                      <span className="kecil">
+                        {c
+                          ? `${c.mesin.length} mesin · ${c.stafLaundry + c.stafAntar + c.stafKasir} staf · ${c.pesanan.filter((p) => ['antrian', 'proses', 'siap'].includes(p.status)).length} pesanan`
+                          : terkunci ? `Butuh level ${l.minLevel} · ${l.ket}` : l.ket}
+                      </span>
                     </div>
-                    <button className="tombol-utama kecil" onClick={() => beri('beli', aksiRekrut(sim, 'antar'))}>Rekrut {singkat(HARGA_REKRUT)}</button>
+                    {punya ? (
+                      <button className="tombol kecil" disabled={aktif} onClick={() => beri('tab', aksiPindahCabang(sim, indeks))}>{aktif ? 'Aktif' : 'Kunjungi'}</button>
+                    ) : (
+                      <button className="tombol-utama kecil" disabled={terkunci || sim.uang < l.harga} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
+                        Beli {singkat(l.harga)}
+                      </button>
+                    )}
                   </div>
-                )}
-                {sim.stafKasir === 0 && (
-                  <div className="baris">
-                    <Ikon nama="koin" />
-                    <div className="baris-teks">
-                      <strong>Staf kasir</strong>
-                      <span className="kecil">Terima dan serahkan pesanan otomatis</span>
+                );
+              })}
+            </section>
+          </>
+        )}
+
+        {tab === 'keuangan' && (() => {
+          const labaHari = sim.masukHari - sim.keluarHari;
+          const riwayat = [...sim.riwayatLaporan].reverse();
+          const puncak = Math.max(1, ...riwayat.map((l) => Math.abs(l.laba)));
+          return (
+          <>
+            <div className="kepala-bagian">
+              <h1>Keuangan</h1>
+              <span className="kecil">Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
+            </div>
+            <section className="kartu">
+              <div className="saldo-besar">
+                <span className="label">Kas</span>
+                <strong>{rupiah(sim.uang)}</strong>
+                <span className={`kecil ${labaHari >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>
+                  Hari ini {labaHari >= 0 ? '+' : '-'}{rupiah(Math.abs(labaHari))}
+                </span>
+              </div>
+              <div className="ringkasan">
+                <div><span className="label">Masuk hari ini</span><strong className="uang-masuk">{rupiah(sim.masukHari)}</strong></div>
+                <div><span className="label">Keluar hari ini</span><strong className="uang-keluar">{rupiah(sim.keluarHari)}</strong></div>
+                <div><span className="label">Tagihan berjalan</span><strong>{rupiah(totalTagihan(sim))}</strong></div>
+                <div><span className="label">Pinjaman bank</span><strong>{rupiah(sim.pinjaman)}</strong></div>
+                <div><span className="label">Utang tagihan</span><strong>{rupiah(sim.utang)}</strong></div>
+                <div><span className="label">Bagi hasil investor</span><strong>{persenInvestor(sim)}% laba</strong></div>
+              </div>
+            </section>
+            <section className="kartu">
+              <Judul info="Laba bersih tiap hari setelah tagihan dan bagi hasil, sampai 7 hari terakhir.">Laba 7 hari</Judul>
+              {riwayat.length === 0 ? (
+                <p className="ket">Grafik muncul setelah toko tutup pertama kali.</p>
+              ) : (
+                <div className="grafik-laba" role="img" aria-label="Grafik laba harian">
+                  {riwayat.map((l) => (
+                    <div className="kolom-laba" key={l.hari} title={`Hari ${l.hari}: ${rupiah(l.laba)}`}>
+                      <span className="nilai-laba">{singkat(l.laba).replace('Rp ', '').replace(' ', '')}</span>
+                      <div className="wadah-batang">
+                        <div className={`batang ${l.laba >= 0 ? 'naik' : 'turun'}`} style={{ height: `${Math.max(3, (Math.abs(l.laba) / puncak) * 100)}%` }} />
+                      </div>
+                      <span className="kecil">H{l.hari}</span>
                     </div>
-                    <button className="tombol-utama kecil" onClick={() => beri('beli', aksiRekrut(sim, 'kasir'))}>Rekrut {singkat(HARGA_REKRUT)}</button>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section className="kartu">
+              <Judul info={`Investor menyetor modal tanpa bunga. Sebagai gantinya mereka mendapat persentase laba harian selama kontrak. Hari rugi, mereka tidak dapat apa-apa. Maksimal ${MAKS_INVESTOR} investor dan total ${MAKS_PERSEN_INVESTOR}% laba. Tawaran datang sesekali tiap pagi mulai level ${LEVEL_INVESTOR}.`}>Investor</Judul>
+              {sim.tawaranInvestor.length === 0 && sim.investor.length === 0 && (
+                <p className="ket">{level(sim) < LEVEL_INVESTOR ? `Investor mulai tertarik di level ${LEVEL_INVESTOR}.` : 'Belum ada tawaran. Tawaran datang sesekali tiap pagi.'}</p>
+              )}
+              {sim.tawaranInvestor.map((t) => (
+                <div className="baris tawaran-investor" key={t.id}>
+                  <div className="baris-teks">
+                    <strong>{t.nama} · modal {singkat(t.modal)}</strong>
+                    <span className="kecil">Minta {t.persen}% laba selama {t.hari} hari · berlaku sampai hari {hari(t.berlaku)}</span>
                   </div>
-                )}
-              </section>
-            )}
+                  <div className="dua-tombol">
+                    <button className="tombol-utama kecil" onClick={() => beri('beli', aksiTerimaInvestor(sim, t.id))}>Terima</button>
+                    <button className="tombol kecil" onClick={() => beri('tolak', aksiTolakInvestor(sim, t.id))}>Tolak</button>
+                  </div>
+                </div>
+              ))}
+              {sim.investor.map((i) => (
+                <div className="baris" key={i.id}>
+                  <div className="baris-teks">
+                    <strong>{i.nama} · {i.persen}%</strong>
+                    <span className="kecil">Modal {singkat(i.modal)} · sudah dibagi {singkat(i.dibayar)} · sisa {i.sisaHari} hari</span>
+                    <div className="bar"><span style={{ width: `${((i.hari - i.sisaHari) / i.hari) * 100}%` }} /></div>
+                  </div>
+                </div>
+              ))}
+            </section>
             <section className="kartu">
               <Judul info="Bunga 0,3% per hari ditambahkan saat tagihan dibayar. Pinjaman maksimal Rp 20 juta. Tagihan yang tidak terbayar jadi utang dan dicicil otomatis.">Bank</Judul>
               <p className="kecil">Pinjaman {rupiah(sim.pinjaman)}</p>
@@ -718,25 +854,15 @@ export default function App() {
               </div>
               {(sim.bungaDibayar > 0 || sim.utang > 0) && <p className="kecil">Bunga {rupiah(sim.bungaDibayar)} · utang {rupiah(sim.utang)}</p>}
             </section>
-          </>
-        )}
-
-        {tab === 'laporan' && (
-          <>
-            <div className="kepala-bagian">
-              <h1>Laporan</h1>
-              <span className="kecil">Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
-            </div>
             <section className="kartu">
+              <Judul info="Listrik per menit: cuci 18, pengering 35, setrika 12, menganggur 2. Air 20 per menit saat mencuci. Sewa 185 dan gaji tetap berjalan. Semua dibayar tiap 1440 menit permainan.">Biaya operasional</Judul>
               <div className="ringkasan">
-                <div><span className="label">Uang</span><strong>{rupiah(sim.uang)}</strong></div>
-                <div><span className="label">Reputasi</span><strong>{Math.round(sim.reputasi)}</strong></div>
-                <div><span className="label">Selesai</span><strong>{sim.selesai}</strong></div>
-                <div><span className="label">Telat</span><strong>{sim.telat}</strong></div>
-                <div><span className="label">Mesin</span><strong>{sim.mesin.length} / {kapasitasRuangan(sim)}</strong></div>
-                <div><span className="label">Level ruangan</span><strong>{sim.ruangan}</strong></div>
-                <div><span className="label">Staf</span><strong>{sim.stafLaundry + sim.stafAntar + sim.stafKasir} / 3</strong></div>
-                <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
+                <div><span className="label">Listrik berjalan</span><strong>{rupiah(sim.tagihanListrik)}</strong></div>
+                <div><span className="label">Air berjalan</span><strong>{rupiah(sim.tagihanAir)}</strong></div>
+                <div><span className="label">Sewa berjalan</span><strong>{rupiah(sim.tagihanSewa)}</strong></div>
+                <div><span className="label">Gaji berjalan</span><strong>{rupiah(sim.tagihanGaji)}</strong></div>
+                <div><span className="label">Deterjen dibeli</span><strong>{rupiah(sim.biayaDeterjen)}</strong></div>
+                <div><span className="label">Total dibayar</span><strong>{rupiah(sim.biayaDibayar)}</strong></div>
               </div>
             </section>
             <section className="kartu">
@@ -746,9 +872,30 @@ export default function App() {
                 <div className="baris-laporan" key={l.hari}>
                   <strong>Hari {l.hari}</strong>
                   <span className={l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</span>
-                  <span className="kecil"><span className="uang-masuk">+{rupiah(l.pemasukan)}</span> · <span className="uang-keluar">-{rupiah(l.pengeluaran)}</span></span>
+                  <span className="kecil"><span className="uang-masuk">+{rupiah(l.pemasukan)}</span> · <span className="uang-keluar">-{rupiah(l.pengeluaran)}</span>{l.bagiHasil ? ` · investor ${singkat(l.bagiHasil)}` : ''}</span>
                 </div>
               ))}
+            </section>
+          </>
+          );
+        })()}
+
+        {tab === 'laporan' && (
+          <>
+            <div className="kepala-bagian">
+              <h1>Laporan</h1>
+              <span className="kecil">Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
+            </div>
+            <section className="kartu">
+              <div className="ringkasan">
+                <div><span className="label">Reputasi</span><strong>{Math.round(sim.reputasi)}</strong></div>
+                <div><span className="label">Selesai</span><strong>{sim.selesai}</strong></div>
+                <div><span className="label">Telat</span><strong>{sim.telat}</strong></div>
+                <div><span className="label">Mesin</span><strong>{sim.mesin.length} / {kapasitasRuangan(sim)}</strong></div>
+                <div><span className="label">Level ruangan</span><strong>{sim.ruangan}</strong></div>
+                <div><span className="label">Staf semua cabang</span><strong>{totalStafSemua(sim)}</strong></div>
+                <div><span className="label">Deterjen</span><strong>{sim.deterjen}</strong></div>
+              </div>
             </section>
             <section className="kartu">
               <Judul info="Bintang dari ketepatan waktu, noda dan deterjen, parfum, pesanan kilat, dan kenyamanan ruang tunggu. 4–5 bintang menaikkan reputasi, 1–2 menurunkan.">Ulasan pelanggan</Judul>
@@ -779,20 +926,6 @@ export default function App() {
                   )}
                 </div>
               ))}
-            </section>
-            <section className="kartu">
-              <Judul info="Listrik per menit: cuci 18, pengering 35, setrika 12, menganggur 2. Air 20 per menit saat mencuci. Sewa 185 dan gaji tetap berjalan. Semua dibayar tiap 1440 menit permainan.">Biaya operasional</Judul>
-              <div className="ringkasan">
-                <div><span className="label">Listrik berjalan</span><strong>{rupiah(sim.tagihanListrik)}</strong></div>
-                <div><span className="label">Air berjalan</span><strong>{rupiah(sim.tagihanAir)}</strong></div>
-                <div><span className="label">Sewa berjalan</span><strong>{rupiah(sim.tagihanSewa)}</strong></div>
-                <div><span className="label">Gaji berjalan</span><strong>{rupiah(sim.tagihanGaji)}</strong></div>
-                <div><span className="label">Deterjen dibeli</span><strong>{rupiah(sim.biayaDeterjen)}</strong></div>
-                <div><span className="label">Total dibayar</span><strong>{rupiah(sim.biayaDibayar)}</strong></div>
-                <div><span className="label">Utang tagihan</span><strong>{rupiah(sim.utang)}</strong></div>
-                <div><span className="label">Pinjaman bank</span><strong>{rupiah(sim.pinjaman)}</strong></div>
-                <div><span className="label">Tagihan berjalan</span><strong>{rupiah(totalTagihan(sim))}</strong></div>
-              </div>
             </section>
             <section className="kartu">
               <h2>Catatan</h2>
@@ -951,6 +1084,7 @@ export default function App() {
                 <div><span className="label">Sewa</span><strong className="uang-keluar">-{rupiah(l.sewa)}</strong></div>
                 <div><span className="label">Gaji</span><strong className="uang-keluar">-{rupiah(l.gaji)}</strong></div>
                 <div><span className="label">Promosi</span><strong className="uang-keluar">-{rupiah(l.promosi)}</strong></div>
+                {l.bagiHasil ? <div><span className="label">Bagi hasil investor</span><strong className="uang-keluar">-{rupiah(l.bagiHasil)}</strong></div> : null}
                 <div><span className="label">Saldo</span><strong>{rupiah(l.saldo)}</strong></div>
                 <div><span className="label">Selesai</span><strong>{l.selesai}</strong></div>
                 <div><span className="label">Telat</span><strong>{l.telat}</strong></div>
@@ -1087,7 +1221,7 @@ export default function App() {
       )}
 
       <nav className="nav-bawah" aria-label="Bagian permainan">
-        {([['antrean', 'Antrean'], ['mesin', 'Mesin'], ['toko', 'Toko'], ['laporan', 'Laporan']] as Array<[Tab, string]>).map(([id, nama]) => (
+        {([['antrean', 'Antrean'], ['mesin', 'Mesin'], ['toko', 'Toko'], ['keuangan', 'Keuangan'], ['laporan', 'Laporan']] as Array<[Tab, string]>).map(([id, nama]) => (
           <button key={id} className={tab === id ? 'aktif' : ''} onClick={() => { if (tab !== id) suara.aksi('tab'); setTab(id); }}>{nama}</button>
         ))}
       </nav>

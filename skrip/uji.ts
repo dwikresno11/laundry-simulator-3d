@@ -500,12 +500,103 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
 // Simpanan lama tanpa data fitur baru tetap bisa dimuat.
 {
   const lama = F.buatAwal(1313) as unknown as Record<string, unknown>;
-  for (const k of ['cuaca', 'ulasan', 'langganan', 'stafInfo', 'dekorasi', 'target', 'kasirTolakKilat']) delete lama[k];
+  for (const k of ['cuaca', 'ulasan', 'langganan', 'stafInfo', 'dekorasi', 'target', 'kasirTolakKilat', 'cabang', 'cabangAktif', 'lokasi', 'kurirBebas']) delete lama[k];
   const s = F.normalisasi(lama as unknown as ReturnType<typeof F.buatAwal>);
   let jalan = s;
   for (let i = 0; i < 1000; i += 1) {
     jalan = F.menitBerikut(jalan);
     if (jalan.laporanTerakhir) jalan = F.aksiTutupLaporan(jalan).state;
   }
-  cek('simpanan lama', s.cuaca === 'cerah' && Array.isArray(s.ulasan) && s.stafInfo.kasir.energi === 100 && !Number.isNaN(jalan.uang));
+  cek('simpanan lama', s.cuaca === 'cerah' && Array.isArray(s.ulasan) && s.stafInfo.kasir.energi === 100 && !Number.isNaN(jalan.uang)
+    && s.cabang.length === 1 && s.lokasi === 'pusat' && s.cabang[0].mesin.length === s.mesin.length);
+}
+
+// Ruangan besar butuh lebih banyak staf: satu staf laundry hanya mengurus 3 mesin sekaligus.
+{
+  let s = F.buatAwal(1414);
+  s.uang = 50_000_000;
+  s.selesai = 30;
+  s = F.aksiUpgradeRuangan(s).state;
+  for (const j of ['cuci', 'kering'] as const) s = F.aksiBeliMesin(s, j).state;
+  s = F.aksiRekrut(s, 'laundry').state;
+  const tolakKasirKedua = F.aksiRekrut(F.aksiRekrut(s, 'kasir').state, 'kasir').state.stafKasir === 1;
+  const s2 = F.aksiRekrut(s, 'laundry').state;
+  const tolakKetiga = F.aksiRekrut(s2, 'laundry').state.stafLaundry === 2;
+  // Enam pesanan siap cuci, tiga mesin cuci kosong, dua mesin lain kosong.
+  s.pesanan = [];
+  for (let i = 0; i < 6; i += 1) {
+    s.jumlahPesanan += 1;
+    s.pesanan.push({ ...F.buatAwal(1).pesanan[0], id: 900 + i, status: 'antrian', fase: i < 3 ? 0 : 1, kg: 3, tenggat: 2000, minLevel: 1 });
+  }
+  const satu = F.menitBerikut(s).mesin.filter((m) => m.pesananId !== null).length;
+  const dua = F.menitBerikut({ ...s, stafLaundry: 2 }).mesin.filter((m) => m.pesananId !== null).length;
+  const butuh = F.butuhStaf(s, 'laundry');
+  cek('staf mengikuti ruangan', satu === 3 && dua > 3 && tolakKetiga && tolakKasirKedua && butuh === 2, { satu, dua, tolakKetiga, tolakKasirKedua, butuh });
+}
+
+// Staf antar butuh waktu di jalan, jadi satu kurir tidak bisa mengantar semua sekaligus.
+{
+  let s = F.buatAwal(1515);
+  s = F.aksiRekrut(s, 'antar').state;
+  for (const p of s.pesanan) Object.assign(p, { status: 'siap', fase: 3, diantar: true, tenggat: 2000 });
+  const sebelum = s.selesai;
+  s = F.menitBerikut(s);
+  const langsung = s.selesai - sebelum;
+  for (let i = 0; i < F.WAKTU_ANTAR; i += 1) s = F.menitBerikut(s);
+  const kemudian = s.selesai - sebelum;
+  cek('kurir perlu waktu', langsung === 1 && kemudian === 2, { langsung, kemudian });
+}
+
+// Cabang: beli bangunan, pindah, dan cabang di latar tetap berjalan.
+{
+  let s = F.buatAwal(1616);
+  s.uang = 60_000_000;
+  const terkunci = !F.aksiBeliCabang(s, 'kampus').state.cabang[1];
+  s.selesai = 20;
+  const idPusat = s.mesin.map((m) => m.id);
+  s = F.aksiRekrut(s, 'laundry').state;
+  s = F.aksiRekrut(s, 'kasir').state;
+  s = F.aksiRekrut(s, 'antar').state;
+  s = F.aksiBeliCabang(s, 'kampus').state;
+  const pindah = s.cabangAktif === 1 && s.lokasi === 'kampus' && s.mesin.every((m) => !idPusat.includes(m.id)) && s.stafLaundry === 0;
+  const tolakDobel = F.aksiBeliCabang(s, 'kampus').state.cabang.length === 2;
+  const uangAwal = s.uang;
+  const selesaiAwal = s.selesai;
+  for (let i = 0; i < 600; i += 1) s = F.menitBerikut(s);
+  const latarJalan = s.selesai > selesaiAwal;
+  s = F.aksiPindahCabang(s, 0).state;
+  const kembali = s.lokasi === 'pusat' && s.stafLaundry === 1 && s.mesin.map((m) => m.id).join() === idPusat.join();
+  const gaji = F.totalStafSemua(s) === 3;
+  cek('cabang', terkunci && pindah && tolakDobel && latarJalan && kembali && gaji && s.uang !== uangAwal,
+    { terkunci, pindah, tolakDobel, latarJalan, kembali, gaji, selesai: s.selesai - selesaiAwal });
+}
+
+// Kasir memesan deterjen sendiri saat stok hampir habis, dan investor menerima bagi hasil dari laba.
+{
+  let s = F.buatAwal(1717);
+  s.deterjen = 1;
+  const tanpaKasir = F.menitBerikut(s).deterjen === 1;
+  s = F.aksiRekrut(s, 'kasir').state;
+  const pesan = F.menitBerikut(s).deterjen === 6;
+  const mati = F.menitBerikut(F.aksiAturStokKasir(s, false).state).deterjen === 1;
+  cek('kasir pesan deterjen', tanpaKasir && pesan && mati, { tanpaKasir, pesan, mati });
+}
+{
+  let s = F.buatAwal(1818);
+  s.tawaranInvestor = [{ id: 1, nama: 'Pak Uji', modal: 5_000_000, persen: 20, hari: 2, sisaHari: 2, dibayar: 0, berlaku: 5000 }];
+  const uang0 = s.uang;
+  s = F.aksiTerimaInvestor(s, 1).state;
+  const modal = s.uang === uang0 + 5_000_000 && s.masukHari === 0;
+  // Hari untung: laba 1 juta, investor dapat 200 ribu.
+  s.masukHari = 1_000_000 + s.keluarHari + s.tagihanListrik + s.tagihanAir + s.tagihanSewa;
+  for (let i = 0; i < 1000 && !s.laporanTerakhir; i += 1) { s.masukHari = Math.max(s.masukHari, 0); s = F.menitBerikut(s); }
+  const l1 = s.laporanTerakhir!;
+  const dapat = (l1.bagiHasil ?? 0) > 0 && s.investor[0]?.sisaHari === 1;
+  s = F.aksiTutupLaporan(s).state;
+  for (let i = 0; i < 1500 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const l2 = s.laporanTerakhir!;
+  const rugiNol = l2.laba < 0 ? (l2.bagiHasil ?? 0) === 0 : true;
+  const selesai = s.investor.length === 0;
+  const batas = F.aksiTerimaInvestor({ ...s, tawaranInvestor: [{ id: 9, nama: 'X', modal: 1, persen: 60, hari: 5, sisaHari: 5, dibayar: 0, berlaku: s.menit + 100 }] }, 9).state.investor.length === 0;
+  cek('investor bagi hasil', modal && dapat && rugiNol && selesai && batas, { modal, dapat, bagi1: l1.bagiHasil, laba2: l2.laba, rugiNol, selesai, batas });
 }

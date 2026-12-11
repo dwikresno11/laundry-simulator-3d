@@ -135,6 +135,48 @@ export interface SimulasiState {
   kasirTolakKilat: boolean;
   dekorasi: string[];
   target: TargetHarian | null;
+  /** Menit ketika tiap staf antar di cabang aktif kembali dari mengantar. */
+  kurirBebas: number[];
+  /** Lokasi cabang yang sedang dibuka di layar. */
+  lokasi: string;
+  /** Semua cabang. Data cabang aktif yang terbaru ada di kolom utama state, bukan di sini. */
+  cabang: Cabang[];
+  cabangAktif: number;
+  /** Kontrak bagi hasil yang sedang berjalan. */
+  investor: Investor[];
+  /** Tawaran investor yang menunggu jawaban. */
+  tawaranInvestor: Investor[];
+  idInvestor: number;
+  /** Kasir memesan deterjen sendiri saat stok hampir habis. */
+  kasirStok: boolean;
+}
+
+/** Investor menyetor modal dan menerima persentase laba harian selama beberapa hari. */
+export interface Investor {
+  id: number;
+  nama: string;
+  modal: number;
+  persen: number;
+  hari: number;
+  sisaHari: number;
+  dibayar: number;
+  /** Menit terakhir tawaran masih berlaku. */
+  berlaku: number;
+}
+
+/** Data yang dimiliki tiap cabang. Uang, reputasi, level, dan profil dipakai bersama. */
+export interface Cabang {
+  lokasi: string;
+  mesin: Mesin[];
+  pesanan: Pesanan[];
+  ruangan: number;
+  stafLaundry: number;
+  stafAntar: number;
+  stafKasir: number;
+  stafInfo: Record<PeranStaf, InfoStaf>;
+  kasirTolakKilat: boolean;
+  dekorasi: string[];
+  kurirBebas: number[];
 }
 
 export interface HasilAksi {
@@ -157,6 +199,7 @@ export interface LaporanHari {
   saldo: number;
   bintang?: number | null;
   target?: { teks: string; tercapai: boolean; hadiah: number } | null;
+  bagiHasil?: number;
 }
 
 export interface PaketPromosi {

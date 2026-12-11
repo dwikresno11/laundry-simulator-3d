@@ -37,7 +37,8 @@ Adegan di `src/panggung.ts` adalah diorama Three.js yang hidup dan interaktif. S
 - Toko buka 07.00 sampai 21.00, jadi 840 menit permainan per hari. 1 detik nyata = 1 menit.
 - Jam 21.00 waktu dijeda dan muncul popup laporan keuangan hari itu: pemasukan hijau, pengeluaran dan rincian biaya merah, lalu hasil akhir profit hari itu dengan tanda warna.
 - Setelah popup ditutup, jam tutup sampai buka besoknya dilewati otomatis ke 07.00. Riwayat tujuh hari terakhir ada di tab Laporan.
-- Ada tiga peran staf: Staf laundry (cuci, kering, setrika otomatis), Staf antar (mengantar pesanan antar-rumah otomatis), dan Staf kasir (menerima tawaran otomatis bila ada mesin cuci yang muat beratnya, serta menyerahkan pesanan ke pelanggan yang menunggu). Tiap peran direkrut sekali dengan Rp 500 ribu dan gaji Rp 350 ribu per hari, ditagih saat tutup. Baris rekrut hilang setelah peran itu terisi.
+- Ada tiga peran staf: Staf laundry (cuci, kering, setrika otomatis), Staf antar (mengantar pesanan antar-rumah), dan Staf kasir (menerima tawaran selama mesin masih sanggup, menyerahkan pesanan ke pelanggan yang menunggu, dan memesan deterjen saat stok tinggal 1). Tiap staf direkrut Rp 500 ribu dan digaji Rp 350 ribu per hari, ditagih saat tutup.
+- Makin besar ruangan, makin banyak staf yang dibutuhkan. Satu staf laundry mengurus 3 mesin sekaligus, maksimal sebanyak level ruangan. Staf antar butuh 20 menit tiap perjalanan, maksimal setengah level ruangan (dibulatkan ke atas). Kasir cukup satu per cabang. Tokoh staf baru muncul di adegan 3D.
 
 ## Promosi
 
@@ -67,6 +68,17 @@ Biaya promosi masuk laporan keuangan hari itu.
 - **Musik dan efek suara.** Musik latar santai bergaya bossa yang disusun langsung oleh Web Audio: lebih riang di siang hari, pelan saat malam, teredam saat hujan, dan berhenti saat listrik padam. Efek suara: bel pintu, mesin mulai (air, angin pengering, uap setrika), ting selesai, koin, kasir "kring", rusak, perbaikan, kopi, ulasan, naik level, target tercapai, pesanan telat, ketukan inspektur, guntur, listrik padam dan menyala. Semua tanpa berkas audio.
 - **Pemilik santai.** Bila staf laundry, antar, dan kasir sudah lengkap, pemilik berkeliling toko sambil main HP, dan tetap datang bila ada mesin yang perlu diperbaiki.
 - **Profil dan Pengaturan.** Tombol avatar di kanan atas membuka profil (level, statistik, pencapaian, ubah nama). Tombol roda gigi membuka pengaturan (musik, efek suara, volume, kamera, layar penuh, reset). Permainan dijeda selama menu terbuka. Penjelasan aturan disembunyikan di ikon i agar layar tidak penuh tulisan.
+
+## Cabang
+
+- Beli bangunan di lokasi baru untuk membuka cabang: Dekat kampus (Rp 12 juta, level 4, ramai, jarang minta diantar), Perumahan (Rp 20 juta, level 7, kebanyakan minta diantar), Dekat pasar (Rp 32 juta, level 10, paling ramai).
+- Tiap cabang punya mesin, ruangan, staf, dekorasi, dan pesanan sendiri. Uang, reputasi, level, deterjen, dan profil dipakai bersama. Sewa dan listrik dihitung per cabang, gaji untuk semua staf di semua cabang.
+- Cabang yang tidak sedang dibuka tetap berjalan tiap menit. Tanpa staf, pesanannya tertunda; tawaran yang tidak dijawab di cabang itu hilang tanpa denda. Pindah cabang lewat tombol di bawah nama laundry atau di tab Toko. Tiap cabang punya warna dinding sendiri.
+
+## Keuangan
+
+- Tab Keuangan berisi kas, laba hari ini, grafik laba 7 hari, investor, bank, biaya operasional, dan laporan harian.
+- **Investor bagi hasil.** Mulai level 3, investor sesekali datang tiap pagi menawarkan modal tanpa bunga dengan imbalan persentase laba harian selama 10 sampai 30 hari. Hari rugi, investor tidak mendapat apa pun. Maksimal 3 investor dan total 50 persen laba. Tawaran berlaku dua hari. Modal investor tidak dihitung sebagai pendapatan.
 
 ## Fitur umum game
 

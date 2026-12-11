@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
-import { BATAS_LELAH, kondisiMesin } from './mesin/simulasi';
+import { BATAS_LELAH, kondisiMesin, stafLengkap } from './mesin/simulasi';
 import { suara } from './suara';
 
 /*
@@ -49,6 +49,9 @@ const RAK = Array.from({ length: 8 }, (_, i) => v(5.5, -3.7 + i * 0.66, 0.9));
 const RUMAH_PEMILIK = v(5.25, 2.55);
 const RUMAH_STAF = v(4.45, -0.6);
 const RUMAH_KURIR = v(6.2, 2.45);
+/** Warna dinding tiap cabang supaya mudah dibedakan. */
+const WARNA_LOKASI: Record<string, number> = { pusat: 0xf1e6d2, kampus: 0xdde7ee, perumahan: 0xe4edd6, pasar: 0xf3dbc6 };
+const WARNA_STAF = [0x2f8f8a, 0x4d6fa8, 0x8a4d8f, 0x5f8a3a];
 const RUMAH_PEMILIK_DENGAN_KASIR = v(4.5, 1.75);
 // Meja paket siap antar di belakang loket, dan titik staf berdiri mengambilnya.
 const MEJA_ANTAR = [v(7.05, 1.65, 0.9), v(7.05, 2.05, 0.9), v(7.05, 2.45, 0.9)];
@@ -559,8 +562,10 @@ export class Panggung {
   /** Semua staf sudah ada: pemilik berkeliling sambil main HP. */
   private santai = false;
   private titikSantai = -1;
-  private staf: Pekerja | null = null;
-  private kurir: Pekerja | null = null;
+  private stafList: Pekerja[] = [];
+  private bahanDinding = bahan(WARNA.dinding);
+  private lokasi = '';
+  private kurirList: Pekerja[] = [];
   private kasir: Pekerja | null = null;
   private antarLama = new Map<number, { warna: number; harga: number; nama: string }>();
   private ulasanBaru = new Map<string, number>();
@@ -760,18 +765,18 @@ export class Panggung {
     trotoar.castShadow = false;
     t(trotoar, -9.6, -0.1, KORIDOR);
 
-    // Dinding belakang dan kiri, dengan pintu masuk di dinding kiri.
-    t(kotak(14.8, 3.3, 0.2, WARNA.dinding), 0.3, 1.65, -5.2);
+    // Dinding belakang dan kiri, dengan pintu masuk di dinding kiri. Satu bahan supaya warnanya bisa ganti per cabang.
+    t(kotak(14.8, 3.3, 0.2, this.bahanDinding), 0.3, 1.65, -5.2);
     t(kotak(14.8, 0.32, 0.24, WARNA.navy), 0.3, 0.16, -5.2);
     t(kotak(14.8, 0.1, 0.26, WARNA.kayuGelap), 0.3, 3.3, -5.2);
     const ujungPintu = KORIDOR - 0.65;
     const panjangA = ujungPintu - -5.3;
-    t(kotak(0.2, 3.3, panjangA, WARNA.dinding), -7.1, 1.65, -5.3 + panjangA / 2);
+    t(kotak(0.2, 3.3, panjangA, this.bahanDinding), -7.1, 1.65, -5.3 + panjangA / 2);
     t(kotak(0.24, 0.32, panjangA, WARNA.navy), -7.1, 0.16, -5.3 + panjangA / 2);
     const awalB = KORIDOR + 0.65;
     const panjangB = 7.05 - awalB;
-    t(kotak(0.2, 3.3, panjangB, WARNA.dinding), -7.1, 1.65, awalB + panjangB / 2);
-    t(kotak(0.2, 1.0, 1.3, WARNA.dinding), -7.1, 2.8, KORIDOR);
+    t(kotak(0.2, 3.3, panjangB, this.bahanDinding), -7.1, 1.65, awalB + panjangB / 2);
+    t(kotak(0.2, 1.0, 1.3, this.bahanDinding), -7.1, 2.8, KORIDOR);
     t(kotak(0.28, 0.12, 1.5, WARNA.kayuGelap), -7.1, 2.28, KORIDOR);
     t(kotak(0.28, 2.3, 0.1, WARNA.kayuGelap), -7.1, 1.15, ujungPintu);
     t(kotak(0.28, 2.3, 0.1, WARNA.kayuGelap), -7.1, 1.15, awalB);
@@ -1382,9 +1387,8 @@ export class Panggung {
     }
 
     if (this.pertama) return;
-    const pekerja = this.staf ?? this.pemilik;
-    for (const d of tugasSelesai) this.beriTugas(pekerja, this.titikBerdiri(d), Math.PI, 1.0);
-    for (const d of tugasMulai) this.beriTugas(pekerja, this.titikBerdiri(d), Math.PI, 1.6);
+    for (const d of tugasSelesai) this.beriTugas(this.pilihPekerja(this.stafList), this.titikBerdiri(d), Math.PI, 1.0);
+    for (const d of tugasMulai) this.beriTugas(this.pilihPekerja(this.stafList), this.titikBerdiri(d), Math.PI, 1.6);
     for (const d of tugasPerbaiki) this.beriTugas(this.pemilik, this.titikBerdiri(d), Math.PI, 2.2);
   }
 
@@ -1428,7 +1432,7 @@ export class Panggung {
 
   /** Pekerja mengambil paket di meja antar, lalu keluar pintu mengantarnya ke rumah pelanggan. */
   private kirimPaket(warna: number): void {
-    const p = this.kurir ?? this.pemilik;
+    const p = this.pilihPekerja(this.kurirList);
     this.beriTugas(p, AMBIL_PAKET.clone(), Math.PI / 2, 0.6);
     this.beriTugas(p, LUAR.clone(), -Math.PI / 2, 1.2, warna);
   }
@@ -1499,37 +1503,21 @@ export class Panggung {
   }
 
   private sinkronStaf(sim: SimulasiState): void {
-    if (sim.stafLaundry > 0 && !this.staf) {
-      this.staf = this.buatPekerja(
-        { baju: 0x2f8f8a, celana: 0x23262b, kulit: KULIT[2], rambut: RAMBUT[2], topi: 0x2f8f8a, celemek: WARNA.krim },
-        RUMAH_STAF,
-        Math.PI / 2,
-        'laundry',
-      );
-      if (this.pertama) this.staf.tokoh.taruh(RUMAH_STAF, Math.PI / 2);
-      else this.masukLewatPintu(this.staf);
-    } else if (sim.stafLaundry === 0 && this.staf) {
-      this.scene.remove(this.staf.tokoh.grup);
-      this.staf = null;
-    }
-    if (sim.stafAntar > 0 && !this.kurir) {
-      this.kurir = this.buatPekerja(
-        { baju: 0xd9a53b, celana: 0x3b4a6b, kulit: KULIT[0], rambut: RAMBUT[1], topi: WARNA.bata },
-        RUMAH_KURIR,
-        0,
-        'antar',
-      );
-      if (this.pertama) this.kurir.tokoh.taruh(RUMAH_KURIR, 0);
-      else this.masukLewatPintu(this.kurir);
-    } else if (sim.stafAntar === 0 && this.kurir) {
-      this.scene.remove(this.kurir.tokoh.grup);
-      this.kurir = null;
-    }
-    for (const p of [this.staf, this.kurir, this.kasir]) {
+    this.sinkronDaftar(this.stafList, sim.stafLaundry, 'laundry', (i) => ({
+      gaya: { baju: WARNA_STAF[i % WARNA_STAF.length], celana: 0x23262b, kulit: KULIT[(2 + i) % KULIT.length], rambut: RAMBUT[(2 + i) % RAMBUT.length], topi: WARNA_STAF[i % WARNA_STAF.length], celemek: WARNA.krim },
+      rumah: v(RUMAH_STAF.x, RUMAH_STAF.z - i * 1.05),
+      arah: Math.PI / 2,
+    }));
+    this.sinkronDaftar(this.kurirList, sim.stafAntar, 'antar', (i) => ({
+      gaya: { baju: i % 2 ? 0xc77d2e : 0xd9a53b, celana: 0x3b4a6b, kulit: KULIT[i % KULIT.length], rambut: RAMBUT[(1 + i) % RAMBUT.length], topi: WARNA.bata },
+      rumah: v(RUMAH_KURIR.x + i * 0.7, RUMAH_KURIR.z),
+      arah: 0,
+    }));
+    for (const p of [...this.stafList, ...this.kurirList, this.kasir]) {
       if (p?.peran) p.lelah = (sim.stafInfo?.[p.peran]?.energi ?? 100) < BATAS_LELAH;
     }
     const adaKasir = (sim.stafKasir ?? 0) > 0;
-    this.santai = sim.stafLaundry > 0 && sim.stafAntar > 0 && adaKasir;
+    this.santai = stafLengkap(sim);
     if (adaKasir && !this.kasir) {
       this.kasir = this.buatPekerja(
         { baju: 0x8a4b7a, celana: 0x2f3640, kulit: KULIT[1], rambut: RAMBUT[3], hijab: HIJAB[3], celemek: WARNA.krim },
@@ -1552,6 +1540,33 @@ export class Panggung {
       if (this.pertama) this.pemilik.tokoh.taruh(rumahPemilik, arahPemilik);
       else this.pemilik.diRumah = false;
     }
+  }
+
+  /** Menyamakan jumlah tokoh staf dengan jumlah staf di simulasi. */
+  private sinkronDaftar(
+    daftar: Pekerja[],
+    jumlah: number,
+    peran: PeranStaf,
+    bentuk: (i: number) => { gaya: GayaTokoh; rumah: V3; arah: number },
+  ): void {
+    while (daftar.length < jumlah) {
+      const { gaya, rumah, arah } = bentuk(daftar.length);
+      const p = this.buatPekerja(gaya, rumah, arah, peran);
+      if (this.pertama) p.tokoh.taruh(rumah, arah);
+      else this.masukLewatPintu(p);
+      daftar.push(p);
+    }
+    while (daftar.length > jumlah) {
+      const p = daftar.pop()!;
+      this.scene.remove(p.tokoh.grup);
+      this.scene.remove(p.bangku);
+    }
+  }
+
+  /** Staf yang tugasnya paling sedikit, atau pemilik bila belum ada staf. */
+  private pilihPekerja(daftar: Pekerja[]): Pekerja {
+    if (daftar.length === 0) return this.pemilik;
+    return daftar.reduce((a, b) => (b.tugas.length < a.tugas.length ? b : a));
   }
 
   private masukLewatPintu(p: Pekerja): void {
@@ -2020,6 +2035,10 @@ export class Panggung {
   /* ---------------- sinkron utama ---------------- */
 
   perbarui(sim: SimulasiState): void {
+    if ((sim.lokasi ?? 'pusat') !== this.lokasi) {
+      this.lokasi = sim.lokasi ?? 'pusat';
+      this.bahanDinding.color.setHex(WARNA_LOKASI[this.lokasi] ?? WARNA.dinding);
+    }
     this.cuaca = sim.cuaca ?? 'cerah';
     this.padam = sim.acara?.id === 'padam';
     // Ulasan yang baru masuk sejak pembaruan terakhir, untuk bintang melayang.
@@ -2301,7 +2320,7 @@ export class Panggung {
     }
 
     // Pekerja.
-    for (const p of [this.pemilik, this.staf, this.kurir, this.kasir]) {
+    for (const p of [this.pemilik, ...this.stafList, ...this.kurirList, this.kasir]) {
       if (!p) continue;
       p.bangku.visible = p.tokoh.duduk;
       this.updatePekerja(p);
@@ -2311,7 +2330,7 @@ export class Panggung {
     // Pintu masuk membuka saat ada yang lewat.
     let dekat = false;
     const semua: Tokoh[] = [...[...this.pelanggan.values()].map((c) => c.tokoh)];
-    for (const p of [this.pemilik, this.staf, this.kurir, this.kasir]) if (p) semua.push(p.tokoh);
+    for (const p of [this.pemilik, ...this.stafList, ...this.kurirList, this.kasir]) if (p) semua.push(p.tokoh);
     for (const tk of semua) {
       if (tk.grup.position.distanceTo(PINTU) < 1.8) dekat = true;
     }
