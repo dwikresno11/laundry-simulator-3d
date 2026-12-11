@@ -161,12 +161,6 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
     catat(s, `${NAMA_MESIN[m.jenis]} nomor ${m.id} rusak. Perbaiki sebelum dipakai lagi.`);
   }
 
-  if (s.staf > 0) {
-    for (const p of s.pesanan) {
-      if (p.status === 'siap') bayarAntar(s, p);
-    }
-  }
-
   for (const p of s.pesanan) {
     if (!['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)) continue;
     if (p.tenggat >= s.menit) continue;
@@ -220,15 +214,16 @@ function mulaiInternal(s: SimulasiState, q: Pesanan, mm: Mesin): number {
 }
 
 function isiOtomatis(s: SimulasiState): number {
+  if (s.staf <= 0) return 0;
   let jumlah = 0;
   const menunggu = s.pesanan
-    .filter((q) => q.status === 'antrian' && q.fase === 0)
+    .filter((q) => q.status === 'antrian')
     .sort((a, b) => a.tenggat - b.tenggat);
   for (const q of menunggu) {
     const m = s.mesin.find((x) => mesinCocok(q, x));
-    if (!m) break;
+    if (!m) continue;
     const durasi = mulaiInternal(s, q, m);
-    catat(s, `${q.kain} ${q.nama} otomatis masuk ${NAMA_MESIN[m.jenis]} #${m.id}, ${durasi} menit.`);
+    catat(s, `Staf memasukkan ${q.kain} ${q.nama} ke ${NAMA_MESIN[m.jenis]} #${m.id}, ${durasi} menit.`);
     jumlah += 1;
   }
   return jumlah;
@@ -245,8 +240,8 @@ export function aksiTerima(masuk: SimulasiState, id: number): HasilAksi {
   return {
     state: s,
     pesan: otomatis > 0
-      ? `Pesanan ${q.nama} langsung masuk mesin cuci yang kosong.`
-      : `Pesanan ${q.nama} masuk antrean, mesin cuci sedang penuh.`,
+      ? `Staf langsung memproses pesanan ${q.nama}.`
+      : `Pesanan ${q.nama} masuk antrean. Masukkan manual ke mesin cuci.`,
   };
 }
 
@@ -359,7 +354,8 @@ export function aksiBeliStaf(masuk: SimulasiState): HasilAksi {
   const s = structuredClone(masuk);
   s.uang -= HARGA_STAF;
   s.staf = 1;
-  return { state: s, pesan: 'Staf mengantar pesanan siap otomatis tiap menit.' };
+  isiOtomatis(s);
+  return { state: s, pesan: 'Staf laundry otomatis menjalankan cuci, kering, sampai setrika.' };
 }
 
 export function progresMesin(s: SimulasiState, id: number): number {

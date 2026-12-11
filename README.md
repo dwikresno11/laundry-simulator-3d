@@ -5,8 +5,8 @@ Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sam
 ## Alur
 
 - Pelanggan menawarkan pesanan: jenis kain, berat, tingkat noda, harga, dan tenggat.
-- Terima atau tolak tawaran. Saat ada mesin cuci kosong yang muat, pesanan otomatis masuk ke mesin itu.
-- Lanjutkan dua tahap berikutnya secara manual: kering, setrika dan lipat.
+- Terima atau tolak tawaran. Tanpa staf, pesanan dimasukkan manual ke mesin.
+- Rekrut staf laundry supaya cuci, kering, dan setrika berjalan otomatis. Mengantar tetap manual.
 - Tiap tahap butuh mesin yang sesuai, mesin bekerja beberapa jam, dan pesanan siap diantar setelah tahap ketiga.
 - Mengantar masuk uang dan menaikkan reputasi. Telat membatalkan pesanan dan menurunkan reputasi.
 - Mesin bisa rusak saat dipakai. Perbaiki, naikkan level, atau beli unit baru.

@@ -182,7 +182,7 @@ export default function App() {
 
             <section className="kartu">
               <h2>Siap diproses</h2>
-              <p className="ket kecil">Menerima pelanggan otomatis mengisi mesin cuci yang kosong.</p>
+              <p className="ket kecil">Tanpa staf, masukkan pesanan ke mesin secara manual. Dengan staf, cuci sampai setrika jalan otomatis.</p>
               {antrian.length === 0 && <p className="ket">Tidak ada pesanan di antrean.</p>}
               {antrian.map((p) => {
                 const cocok = mesinUntuk(p.fase, p.kg);
@@ -324,7 +324,7 @@ export default function App() {
               </div>
               <div className="baris">
                 <Ikon nama="pelanggan" />
-                <div className="baris-teks"><strong>Staf antar</strong><span className="kecil">{sim.staf ? 'Sudah ada' : rupiah(HARGA_STAF)}</span></div>
+                <div className="baris-teks"><strong>Staf laundry</strong><span className="kecil">{sim.staf ? 'Sudah ada' : rupiah(HARGA_STAF)} · otomatis cuci, kering, setrika</span></div>
                 <button className="tombol-utama kecil" onClick={() => beri(aksiBeliStaf(sim))}>Beli</button>
               </div>
             </section>

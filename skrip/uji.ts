@@ -1,4 +1,4 @@
-import { aksiAntar, aksiBeliDeterjen, aksiMulai, aksiPerbaiki, aksiTerima, buatAwal, menitBerikut } from '../src/mesin/simulasi';
+import { aksiAntar, aksiBeliDeterjen, aksiBeliStaf, aksiMulai, aksiPerbaiki, aksiTerima, buatAwal, menitBerikut } from '../src/mesin/simulasi';
 import { TAHAP } from '../src/mesin/tipe';
 import type { SimulasiState } from '../src/mesin/tipe';
 
@@ -33,14 +33,40 @@ const rusak = hasil.some((s) => s.pesanan.some((p) => p.status === 'proses' && p
 console.log(rusak ? 'HASIL: GAGAL (pesanan tanpa mesin)' : nan ? 'HASIL: GAGAL (NaN)' : 'HASIL: LULUS');
 if (nan || rusak) process.exit(1);
 
-// Menerima pelanggan harus otomatis mengisi mesin cuci yang kosong.
+// Tanpa staf, pesanan tetap menunggu untuk dimasukkan manual.
 const awal = buatAwal(77);
 const tawaran = awal.pesanan.find((p) => p.status === 'tawaran' && p.kg <= 8)!;
 const diterima = aksiTerima(awal, tawaran.id).state;
-const mesinCuci = diterima.mesin.find((m) => m.jenis === 'cuci')!;
-const pesanan = diterima.pesanan.find((p) => p.id === tawaran.id)!;
-console.log(
-  'auto isi:',
-  mesinCuci.pesananId === tawaran.id && pesanan.status === 'proses' ? 'LULUS' : 'GAGAL',
-);
-if (mesinCuci.pesananId !== tawaran.id || pesanan.status !== 'proses') process.exit(1);
+const pesananManual = diterima.pesanan.find((p) => p.id === tawaran.id)!;
+const cuci = diterima.mesin.find((m) => m.jenis === 'cuci')!;
+const manualOk = pesananManual.status === 'antrian' && cuci.pesananId === null;
+console.log('tanpa staf (manual):', manualOk ? 'LULUS' : 'GAGAL');
+if (!manualOk) process.exit(1);
+
+// Dengan staf, tiga tahap berjalan otomatis.
+let berstaf = aksiBeliStaf(diterima).state;
+const pesananStaf = berstaf.pesanan.find((p) => p.id === tawaran.id)!;
+const cuciStaf = berstaf.mesin.find((m) => m.jenis === 'cuci')!;
+const mulaiOk = cuciStaf.pesananId === tawaran.id && pesananStaf.status === 'proses';
+console.log('staf isi cuci:', mulaiOk ? 'LULUS' : 'GAGAL');
+if (!mulaiOk) process.exit(1);
+
+let keringOtomatis = false;
+for (let i = 0; i < 200; i += 1) {
+  berstaf = menitBerikut(berstaf);
+  const p = berstaf.pesanan.find((q) => q.id === tawaran.id);
+  const kering = berstaf.mesin.find((m) => m.jenis === 'kering');
+  if (kering?.pesananId === tawaran.id || (p && p.fase >= 2)) { keringOtomatis = true; break; }
+}
+console.log('staf lanjut ke kering:', keringOtomatis ? 'LULUS' : 'GAGAL');
+if (!keringOtomatis) process.exit(1);
+
+let setrikaOtomatis = false;
+for (let i = 0; i < 300; i += 1) {
+  berstaf = menitBerikut(berstaf);
+  const p = berstaf.pesanan.find((q) => q.id === tawaran.id);
+  const setrika = berstaf.mesin.find((m) => m.jenis === 'setrika');
+  if (setrika?.pesananId === tawaran.id || (p && (p.fase >= 3 || p.status === 'siap'))) { setrikaOtomatis = true; break; }
+}
+console.log('staf lanjut ke setrika:', setrikaOtomatis ? 'LULUS' : 'GAGAL');
+if (!setrikaOtomatis) process.exit(1);
