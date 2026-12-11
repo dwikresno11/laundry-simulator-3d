@@ -420,7 +420,7 @@ export default function App() {
                   : `Reputasi ${Math.round(sim.reputasi)}. Tanpa iklan, peluang pelanggan ${(peluangPelanggan(sim) * 100).toFixed(1).replace('.', ',')} persen per menit.`}
               </p>
               <p className="kecil">
-                Saat reputasi 100, kedatangan pelanggan tinggi tanpa promosi. Naik reputasi pelan, {0.75} per pesanan tepat waktu.
+                Saat reputasi 100, kedatangan pelanggan tinggi tanpa promosi. Naik reputasi pelan, 0,75 per pesanan tepat waktu.
                 {sim.promosiSisa === 0 ? '' : ' Promosi tetap menambah peluang sementara.'}
               </p>
               <div className="pilih-mesin">
