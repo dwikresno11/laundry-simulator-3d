@@ -53,6 +53,14 @@ export function kapasitasRuangan(s: SimulasiState): number {
   return s.ruangan * MESIN_PER_RUANGAN;
 }
 
+export function kapasitasJenis(s: SimulasiState): number {
+  return s.ruangan;
+}
+
+export function jumlahJenis(s: SimulasiState, jenis: JenisMesin): number {
+  return s.mesin.filter((m) => m.jenis === jenis).length;
+}
+
 export function biayaUpgradeRuangan(s: SimulasiState): number {
   return BIAYA_UPGRADE_RUANGAN * s.ruangan;
 }
@@ -515,6 +523,7 @@ export function aksiPerbaiki(masuk: SimulasiState, id: number): HasilAksi {
 
 export function aksiBeliMesin(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {
   const biaya = HARGA_MESIN[jenis];
+  if (jumlahJenis(masuk, jenis) >= kapasitasJenis(masuk)) return gagal(masuk, `Kuota ${NAMA_MESIN[jenis].toLowerCase()} penuh (${jumlahJenis(masuk, jenis)}/${kapasitasJenis(masuk)}). Upgrade ruangan dulu.`);
   if (masuk.mesin.length >= kapasitasRuangan(masuk)) return gagal(masuk, 'Ruangan penuh. Upgrade ruangan dulu.');
   if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
   const s = structuredClone(masuk);

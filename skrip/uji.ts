@@ -244,3 +244,12 @@ antar = menitBerikut(antar);
 const antarOk = antar.selesai === selesaiSebelum + 1 && antar.uang > uangSebelum;
 console.log('staf antar otomatis:', antarOk ? 'LULUS' : 'GAGAL');
 if (!antarOk) process.exit(1);
+
+// Kuota seimbang per jenis mesin.
+let kuota = aksiUpgradeRuangan(buatAwal(9090)).state;
+kuota = aksiBeliMesin(kuota, 'cuci').state;
+const tolak = aksiBeliMesin(kuota, 'cuci');
+const boleh = aksiBeliMesin(kuota, 'kering').state;
+const kuotaOk = tolak.state === kuota && tolak.pesan.includes('Kuota') && boleh !== kuota && boleh.mesin.filter((m) => m.jenis === 'kering').length === 2;
+console.log('kuota per jenis:', kuotaOk ? 'LULUS' : 'GAGAL', '|', tolak.pesan);
+if (!kuotaOk) process.exit(1);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { Mesin, SimulasiState } from './mesin/tipe';
+import type { JenisMesin, Mesin, SimulasiState } from './mesin/tipe';
 
 interface Opsi {
   onPilihMesin: (id: number) => void;
@@ -264,15 +264,14 @@ export class Panggung {
   tambah(kotak(0.52, 0.04, 0.04, WARNA.besi), 4.6, 0.44, 2.3);
 }
 
-  private slot(i: number): { x: number; z: number } {
-    const kolom = i % 3;
-    const baris = Math.floor(i / 3);
-    return { x: -3.2 + kolom * 3.2, z: -2.4 + baris * 2.0 };
+  private slot(jenis: JenisMesin, urutan: number): { x: number; z: number } {
+    const baris = jenis === 'cuci' ? 0 : jenis === 'kering' ? 1 : 2;
+    return { x: -3.9 + urutan * 2.6, z: -2.4 + baris * 2.0 };
   }
 
-  private buatMesin(m: Mesin, i: number): DataMesin {
+  private buatMesin(m: Mesin, urutan: number): DataMesin {
     const grup = new THREE.Group();
-    const { x, z } = this.slot(i);
+    const { x, z } = this.slot(m.jenis, urutan);
     grup.position.set(x, 0, z);
     const mesh: THREE.Mesh[] = [];
     const tambah = (b: THREE.Mesh) => {
@@ -359,12 +358,13 @@ export class Panggung {
     }
     this.meshKlik = [];
     sim.mesin.forEach((m, i) => {
+      const urutan = sim.mesin.slice(0, i).filter((x) => x.jenis === m.jenis).length;
       let data = this.mesin.get(m.id);
       if (!data) {
-        data = this.buatMesin(m, i);
+        data = this.buatMesin(m, urutan);
         this.mesin.set(m.id, data);
       }
-      const { x, z } = this.slot(i);
+      const { x, z } = this.slot(m.jenis, urutan);
       data.grup.position.set(x, 0, z);
       const sibuk = m.pesananId !== null && !m.rusak;
       data.sibuk = sibuk;

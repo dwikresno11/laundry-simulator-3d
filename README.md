@@ -42,7 +42,7 @@ Biaya promosi masuk laporan keuangan hari itu.
 
 ## Ruangan dan level
 
-- Kapasitas mesin = 3 kali level ruangan, jadi jumlah mesin berbanding lurus dengan upgrade ruangan.
+- Kapasitas mesin = 3 kali level ruangan, dengan kuota maksimal satu per jenis per level. Ruangan 2 berarti 2 cuci, 2 pengering, 2 setrika, total 6 mesin. Adegan 3D menata tiap jenis dalam satu baris.
 - Upgrade pertama bisa langsung dilakukan. Upgrade berikutnya butuh level pemain minimal sama dengan level ruangan, biaya Rp 1,5 juta kali level ruangan, maksimal ruangan 4 atau 12 mesin.
 - Adegan 3D menata mesin sampai empat baris mengikuti kapasitas itu.
 

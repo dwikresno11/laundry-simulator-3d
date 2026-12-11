@@ -37,7 +37,9 @@ import {
   perkiraanDurasi,
   totalTagihan,
   biayaUpgradeRuangan,
+  kapasitasJenis,
   kapasitasRuangan,
+  jumlahJenis,
   durasiTeks,
   MAKS_RUANGAN,
   LENCANA,
@@ -307,7 +309,7 @@ export default function App() {
                   onClick={() => setSubTabMesin(jenis)}
                   aria-pressed={subTabMesin === jenis}
                 >
-                  {NAMA_MESIN[jenis]} · {sim.mesin.filter((m) => m.jenis === jenis).length}
+                  {NAMA_MESIN[jenis]} · {jumlahJenis(sim, jenis)}/{kapasitasJenis(sim)}
                 </button>
               ))}
             </div>
@@ -356,9 +358,8 @@ export default function App() {
             <section className="kartu">
               <h2>Mesin baru</h2>
               <p className="kecil">
-                {sim.mesin.length >= kapasitasRuangan(sim)
-                  ? `Ruangan penuh (${sim.mesin.length}/${kapasitasRuangan(sim)}). Upgrade ruangan dulu di kartu Ruangan.`
-                  : `Slot tersedia ${kapasitasRuangan(sim) - sim.mesin.length} dari ${kapasitasRuangan(sim)}.`}
+                Kuota per jenis {kapasitasJenis(sim)} mesin · cuci {jumlahJenis(sim, 'cuci')}, kering {jumlahJenis(sim, 'kering')}, setrika {jumlahJenis(sim, 'setrika')}.
+                {sim.mesin.length >= kapasitasRuangan(sim) ? ' Ruangan penuh, upgrade ruangan dulu.' : ''}
               </p>
               {(Object.keys(HARGA_MESIN) as JenisMesin[]).map((jenis) => (
                 <div className="baris" key={jenis}>
@@ -370,7 +371,7 @@ export default function App() {
                   <button
                     className="tombol-utama kecil"
                     onClick={() => beri(aksiBeliMesin(sim, jenis))}
-                    disabled={sim.mesin.length >= kapasitasRuangan(sim) || sim.uang < HARGA_MESIN[jenis]}
+                    disabled={jumlahJenis(sim, jenis) >= kapasitasJenis(sim) || sim.mesin.length >= kapasitasRuangan(sim) || sim.uang < HARGA_MESIN[jenis]}
                   >
                     Beli
                   </button>
@@ -395,7 +396,7 @@ export default function App() {
             <section className="kartu">
               <h2>Ruangan</h2>
               <p className="kecil">
-                Level ruangan {sim.ruangan} dari {MAKS_RUANGAN} · muat {kapasitasRuangan(sim)} mesin · terpasang {sim.mesin.length}.
+                Level ruangan {sim.ruangan} dari {MAKS_RUANGAN} · muat {kapasitasRuangan(sim)} mesin, maksimal {kapasitasJenis(sim)} per jenis · terpasang {sim.mesin.length}.
               </p>
               <p className="ket">
                 {sim.ruangan >= MAKS_RUANGAN
