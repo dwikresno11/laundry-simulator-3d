@@ -927,11 +927,31 @@ export default function App() {
               <Judul info={`Muncul otomatis saat toko tutup jam ${JAM_TUTUP}.`}>Laporan harian</Judul>
               {sim.riwayatLaporan.length === 0 && <p className="ket">Belum ada hari yang ditutup.</p>}
               {sim.riwayatLaporan.map((l) => (
-                <div className="baris-laporan" key={l.hari}>
-                  <strong>Hari {l.hari}</strong>
-                  <span className={l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</span>
-                  <span className="kecil"><span className="uang-masuk">+{rupiah(l.pemasukan)}</span> · <span className="uang-keluar">-{rupiah(l.pengeluaran)}</span>{l.bagiHasil ? ` · investor ${singkat(l.bagiHasil)}` : ''}</span>
-                </div>
+                <details className="rekapan-hari" key={l.hari}>
+                  <summary>
+                    <span className="rekapan-hari-nama">Hari {l.hari} <span className="kecil">· {l.selesai} selesai</span></span>
+                    <span className={`rekapan-profit ${l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</span>
+                  </summary>
+                  <div className="rekapan-isi">
+                    <div className="struk-baris utama"><span>Pemasukan</span><strong className="uang-masuk">+{rupiah(l.pemasukan)}</strong></div>
+                    {([
+                      ['Listrik', l.listrik],
+                      ['Air', l.air],
+                      ['Sewa', l.sewa],
+                      ['Gaji staf', l.gaji],
+                      ['Promosi', l.promosi],
+                      ...(l.bagiHasil ? [['Bagi hasil investor', l.bagiHasil]] : []),
+                    ] as [string, number][]).map(([nama, nilai]) => (
+                      <div className="struk-baris" key={nama}><span>{nama}</span><strong className="uang-keluar">-{rupiah(nilai)}</strong></div>
+                    ))}
+                    <div className="struk-baris total"><span>Pengeluaran</span><strong className="uang-keluar">-{rupiah(l.pengeluaran)}</strong></div>
+                    <div className={`profit-rekapan ${l.laba >= 0 ? 'uang-masuk' : 'uang-keluar'}`}>
+                      <span className="label">Profit hari ini</span>
+                      <strong>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</strong>
+                    </div>
+                    <p className="struk-catatan">{l.telat} telat · saldo {rupiah(l.saldo)}{l.bintang != null ? ` · ulasan ${l.bintang.toFixed(1).replace('.', ',')}` : ''}</p>
+                  </div>
+                </details>
               ))}
             </section>
           </>

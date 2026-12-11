@@ -355,3 +355,15 @@ button.chip { cursor: pointer; }
 .struk-catatan { margin: 6px 0 0; font-size: 0.78rem; color: var(--tinta-3); }
 .profit-akhir.uang-masuk { background: #eef4ea; border-color: #bcd0b8; }
 .profit-akhir.uang-keluar { background: #fbe9e7; border-color: #e2b7b3; }
+
+.rekapan-hari { border: 1px solid var(--garis); border-radius: 10px; background: var(--kertas); margin: 8px 0; overflow: hidden; }
+.rekapan-hari summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.rekapan-hari summary::-webkit-details-marker { display: none; }
+.rekapan-hari[open] summary { border-bottom: 1px solid var(--garis); }
+.rekapan-hari-nama { font-weight: 600; font-size: 0.9rem; }
+.rekapan-profit { font-family: var(--serif); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rekapan-isi { padding: 8px 12px 10px; }
+.profit-rekapan { margin-top: 10px; padding: 8px 10px; border-radius: 8px; text-align: center; border: 1px solid var(--garis); }
+.profit-rekapan strong { display: block; font-family: var(--serif); font-size: 1.3rem; margin-top: 2px; }
+.profit-rekapan.uang-masuk { background: #eef4ea; border-color: #bcd0b8; }
+.profit-rekapan.uang-keluar { background: #fbe9e7; border-color: #e2b7b3; }
