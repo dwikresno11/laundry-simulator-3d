@@ -2,7 +2,7 @@ import { angkaSingkat } from './angka';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
-import { BATAS_LELAH, kondisiMesin, stafLengkap } from './mesin/simulasi';
+import { BATAS_LELAH, hari, kalender, kondisiMesin, stafLengkap } from './mesin/simulasi';
 import { suara } from './suara';
 import type { GayaTokoh } from './karakter';
 
@@ -580,6 +580,8 @@ export class Panggung {
   private hujan!: THREE.LineSegments;
   private posHujan!: Float32Array;
   private dekorasi = new Map<string, THREE.Group>();
+  /** Hiasan musiman: lebaran (Ramadan sampai mudik) dan agustusan. */
+  private musiman = new Map<string, THREE.Group>();
   private layarTv: THREE.MeshStandardMaterial | null = null;
   private timerAc = 0;
   private pintuTerbuka = false;
@@ -682,6 +684,7 @@ export class Panggung {
     this.bangunRuangan();
     this.bangunHujan();
     this.bangunDekorasi();
+    this.bangunMusiman();
 
     this.cincin = new THREE.Mesh(
       new THREE.RingGeometry(0.8, 0.95, 40),
@@ -994,6 +997,77 @@ export class Panggung {
     this.hujan.visible = false;
     this.hujan.frustumCulled = false;
     this.scene.add(this.hujan);
+  }
+
+  private bangunMusiman(): void {
+    const lebaran = new THREE.Group();
+    const agustus = new THREE.Group();
+    // Tali hiasan di sepanjang dinding belakang dan kiri.
+    const titik: Array<[number, number, number]> = [];
+    for (let x = -6.8; x <= 7.4; x += 0.55) titik.push([x, 3.05 - Math.abs(Math.sin((x + 6.8) * 1.1)) * 0.18, -5.0]);
+    for (let z = -4.7; z <= 6.6; z += 0.55) if (Math.abs(z - KORIDOR) > 0.9) titik.push([-6.9, 3.05 - Math.abs(Math.sin(z * 1.1)) * 0.18, z]);
+    const tali = kotak(14.2, 0.015, 0.015, 0x3a3a3a);
+    tali.position.set(0.3, 3.08, -5.0);
+    const tali2 = kotak(0.015, 0.015, 11.6, 0x3a3a3a);
+    tali2.position.set(-6.9, 3.08, 0.95);
+    agustus.add(tali.clone(), tali2.clone());
+    lebaran.add(tali, tali2);
+    const bentukBendera = new THREE.Shape();
+    bentukBendera.moveTo(-0.17, 0);
+    bentukBendera.lineTo(0.17, 0);
+    bentukBendera.lineTo(0, -0.34);
+    const geoBendera = new THREE.ShapeGeometry(bentukBendera);
+    const merah = bahan(0xd0202a, { side: THREE.DoubleSide });
+    const putih = bahan(0xf6f6f2, { side: THREE.DoubleSide });
+    const hijau = bahan(0x2f8a3a, { roughness: 0.8 });
+    const kuning = bahan(0xe8c25a, { roughness: 0.8 });
+    titik.forEach(([x, y, z], i) => {
+      const b = new THREE.Mesh(geoBendera, i % 2 === 0 ? merah : putih);
+      b.position.set(x, y, z + (z === -5.0 ? 0.04 : 0));
+      if (x === -6.9) {
+        b.rotation.y = Math.PI / 2;
+        b.position.x += 0.04;
+      }
+      agustus.add(b);
+      if (i % 2 === 0) {
+        // Ketupat anyaman hijau-kuning menggantung.
+        const k = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), i % 4 === 0 ? hijau : kuning);
+        k.scale.set(1, 1.25, 0.7);
+        k.rotation.y = Math.PI / 4;
+        k.position.set(x, y - 0.24, z + (z === -5.0 ? 0.1 : 0));
+        if (x === -6.9) k.position.x += 0.1;
+        lebaran.add(k);
+      } else {
+        // Lampion kecil yang menyala.
+        const l = bola(0.08, bahan(0xffd27a, { emissive: 0xffb347, emissiveIntensity: 0.9 }), 10);
+        l.castShadow = false;
+        l.position.set(x, y - 0.12, z + (z === -5.0 ? 0.1 : 0));
+        if (x === -6.9) l.position.x += 0.1;
+        lebaran.add(l);
+      }
+    });
+    // Tiang bendera merah putih di depan pintu.
+    const tiang = silinder(0.035, 0.035, 3.4, 0xdedede, 8);
+    tiang.position.set(-8.6, 1.7, KORIDOR - 1.4);
+    const atas = kotak(0.02, 0.35, 0.8, merah);
+    atas.position.set(-8.6, 3.12, KORIDOR - 0.98);
+    const bawah = kotak(0.02, 0.35, 0.8, putih);
+    bawah.position.set(-8.6, 2.77, KORIDOR - 0.98);
+    agustus.add(tiang, atas, bawah);
+    // Tulisan ucapan di atas pintu.
+    for (const [g, teks, warna] of [[lebaran, 'Mohon maaf lahir batin', '#2f6b3a'], [agustus, 'Dirgahayu RI', '#b0141c']] as const) {
+      const papan = spriteTeks(512, 96, 0.5);
+      this.gambarLabelSederhana(papan.c, teks, warna);
+      papan.tekstur.needsUpdate = true;
+      (papan.sprite.material as THREE.SpriteMaterial).depthTest = true;
+      papan.sprite.position.set(3.2, 2.95, -4.85);
+      g.add(papan.sprite);
+    }
+    for (const [id, g] of [['lebaran', lebaran], ['agustus', agustus]] as const) {
+      g.visible = false;
+      this.musiman.set(id, g);
+      this.scene.add(g);
+    }
   }
 
   private bangunDekorasi(): void {
@@ -2121,6 +2195,9 @@ export class Panggung {
     }
     this.jumlahUlasan = jumlah;
     for (const [id, g] of this.dekorasi) g.visible = (sim.dekorasi ?? []).includes(id);
+    const besar = kalender(hari(sim.menit)).besar?.id;
+    const musim = besar === 'ramadan' || besar === 'jelang-lebaran' || besar === 'lebaran' || besar === 'mudik' ? 'lebaran' : besar === 'agustusan' ? 'agustus' : null;
+    for (const [id, g] of this.musiman) g.visible = id === musim;
     this.suara.aturHujan(this.cuaca === 'hujan');
     this.suara.aturDengung(this.padam ? 0 : sim.mesin.filter((m) => m.pesananId !== null && !m.rusak).length);
     this.menitSim = sim.menit;

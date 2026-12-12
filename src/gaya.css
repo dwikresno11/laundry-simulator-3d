@@ -915,3 +915,23 @@ button.chip { cursor: pointer; }
 @media (max-height: 640px) { .jam-hp strong { font-size: 2.6rem; } }
 .kode-aset.jenis-properti { background: #8a6a2f; }
 .kecil.blok { display: block; margin-top: 2px; }
+
+/* ---------- Aksesibilitas ---------- */
+:root { --skala-teks: 1; }
+.panel-menu, .hud-game, .telepon, .toast, .kartu-tutorial, .laporan-struk, .pindah-cabang, .panel-mesin {
+  zoom: var(--skala-teks);
+}
+/* Biru dan oranye menggantikan hijau dan merah agar naik/turun tetap terbedakan. */
+html.buta-warna {
+  --benar: #1f5fae;
+  --salah: #b35a00;
+}
+html.buta-warna .naik, html.buta-warna .untung, html.buta-warna .bebas { color: #1f5fae !important; }
+html.buta-warna .turun, html.buta-warna .rugi, html.buta-warna .kurang, html.buta-warna .rusak, html.buta-warna .buruk { color: #b35a00 !important; }
+html.buta-warna .bar.energi.lelah span { background: #b35a00 !important; }
+html.kurangi-gerak *, html.kurangi-gerak *::before, html.kurangi-gerak *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

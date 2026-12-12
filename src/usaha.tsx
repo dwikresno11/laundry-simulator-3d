@@ -5,6 +5,7 @@ import {
   BENSIN,
   DP_KPR,
   GAJI_MANAJER,
+  GAJI_MANAJER_INTERNAL,
   HARGA_GANTI_GAYA,
   HARGA_KUCING,
   HARGA_MANAJER,
@@ -60,11 +61,11 @@ export function SeksiToko({ sim, beri }: { sim: SimulasiState; beri: Beri }) {
   return (
     <>
       <section className="kartu">
-        <Judul info={`Manajer menjaga loket bila tidak ada kasir, memanggil teknisi untuk mesin rusak, menservis mesin yang sangat aus, dan tiap pagi merekrut staf yang kurang selama kas cukup. Cocok untuk cabang yang jarang kamu buka. Gaji ${rupiah(GAJI_MANAJER)} per hari. Tersedia mulai level ${LEVEL_MANAJER}.`}>Manajer cabang</Judul>
+        <Judul info={`Manajer menjaga loket bila tidak ada kasir, memanggil teknisi untuk mesin rusak, menservis mesin yang sangat aus, membelikan kopi untuk staf yang lelah, memesan deterjen dan stok produk loket, membeli air tangki saat PDAM mati, menyervis mesin koin, meminta maaf pada komplain yang hampir lewat, memberi bonus saat semangat staf rendah, dan tiap pagi merekrut staf yang kurang selama kas cukup. Cocok untuk cabang yang jarang kamu buka. Gaji ${rupiah(GAJI_MANAJER)} per hari. Tersedia mulai level ${LEVEL_MANAJER}.`}>Manajer cabang</Judul>
         <div className="baris">
           <div className="baris-teks">
             <strong>{sim.manajer ? `Manajer ${nama} bekerja` : 'Belum ada manajer'}</strong>
-            <span className="kecil">{sim.manajer ? `Gaji ${singkat(GAJI_MANAJER)}/hari` : level(sim) < LEVEL_MANAJER ? `Terbuka di level ${LEVEL_MANAJER}` : `Rekrut ${singkat(HARGA_MANAJER)}, gaji ${singkat(GAJI_MANAJER)}/hari`}</span>
+            <span className="kecil">{sim.manajer ? `Gaji ${singkat(sim.manajerInternal ? GAJI_MANAJER_INTERNAL : GAJI_MANAJER)}/hari${sim.manajerInternal ? ' · dari staf sendiri' : ''}` : level(sim) < LEVEL_MANAJER ? `Terbuka di level ${LEVEL_MANAJER}` : `Rekrut ${singkat(HARGA_MANAJER)}, gaji ${singkat(GAJI_MANAJER)}/hari`}</span>
           </div>
           {sim.manajer ? (
             <button className="tombol kecil" onClick={() => beri('tolak', aksiBerhentikanManajer(sim))}>Berhentikan</button>

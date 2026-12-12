@@ -179,6 +179,33 @@ Versi sebelumnya memakai FLUX lewat Pollinations dan menghasilkan ikon abstrak y
 Tool `image_generate` bawaan Hermes juga belum aktif karena `FAL_KEY` tidak ada dan gateway FAL
 langganan Nous belum login.
 
+## Operasional, staf, dan krisis
+
+- **Shift malam**: toko buka sampai 24.00 (menu Toko). Pesanan malam 25% lebih mahal, lembur Rp 100.000 per staf per hari, staf lebih cepat lelah, dan semangat turun tiap pagi.
+- **Laundry koin**: sampai 4 mesin koin per cabang, pendapatan pasif tanpa staf. Mesin koin aus dan perlu diservis.
+- **Loker titip** di stasiun, kampus, dan bandara: titipan cucian masuk tiap pagi ke cabang yang memasangnya.
+- **Jualan di loket**: parfum botol, plastik vakum, dan hanger dijual ke pelanggan yang mengambil cucian; kasir ramah lebih sering berhasil.
+- **Semangat staf**: bonus harian dan acara tim mingguan menaikkan semangat. Semangat rendah memicu permintaan naik gaji, mogok, atau staf mengundurkan diri. Staf dengan skill 4 bisa dipromosikan jadi manajer bergaji lebih murah.
+- **Krisis**: air PDAM mati (beli air tangki), klaim palsu (periksa CCTV di kartu komplain), dan korsleting pada mesin yang sangat aus.
+- **Saingan pintar**: perang harga, saingan baru, dan tawaran membeli cabang (muncul di notifikasi).
+- **Tingkat kesulitan** Santai, Normal, Sulit di Pengaturan. Tantangan mingguan selalu Normal.
+- **Tugas manajer**: membelikan kopi untuk staf lelah, memesan deterjen dan stok produk, membeli air tangki, menyervis mesin koin, menanggapi komplain yang hampir lewat, dan memberi bonus saat semangat rendah, asal kas cukup.
+- **Mesin**: tombol "Maks semua" menaikkan semua mesin satu jenis, atau semua jenis, sampai level 3 sekaligus.
+- **Investasi berdividen**: beberapa saham dan dana properti membagikan dividen tiap pagi.
+
+## Sosial
+
+- **Slot usaha**: tiga usaha terpisah di perangkat dan akun (Pengaturan).
+- **Teman**: aplikasi Teman di ponsel; cari kode teman, lihat tokonya dalam 3D, beri suka atau hadiah Rp 100.000 sekali sehari.
+- **Papan peringkat**: skor dihitung ulang di server dari isi permainan.
+
+## Aplikasi dan tampilan
+
+- **PWA**: bisa dipasang ke layar utama dan dibuka tanpa internet (`public/manifest.webmanifest`, `public/sw.js`). Notifikasi perangkat (Pengaturan) muncul saat game terbuka di latar; tidak ada push saat game benar-benar ditutup.
+- **Bahasa Inggris** sebagian: menu dan tombol diterjemahkan lewat kamus di `src/bahasa.ts`; cerita, catatan, dan pesan pelanggan tetap berbahasa Indonesia.
+- **Aksesibilitas**: ukuran teks, warna ramah buta warna (biru/oranye), dan kurangi animasi.
+- **Dekorasi musiman**: ketupat dan lampion saat Ramadan sampai mudik, bendera merah putih saat pekan 17-an.
+
 ## Perintah
 
 ```

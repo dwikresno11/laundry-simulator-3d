@@ -54,5 +54,17 @@ Cadangkan berkas `.db` beserta `.db-wal` dan `.db-shm` bila memindahkan data.
 ## Papan peringkat
 
 - `GET /papan/<minggu>`: 20 skor tertinggi tantangan minggu itu; `aku` diisi bila membawa token Google yang sah.
-- `POST /papan/<minggu>` dengan `Authorization: Bearer <ID token>` dan `{"skor":N,"nama":"…","laundry":"…"}`: disimpan bila lebih baik dari skor akun itu minggu ini. Minggu berformat `2026-W50`, skor 0 sampai 10^11. Skor tidak diverifikasi ulang di server.
+- `POST /papan/<minggu>` dengan token atau cookie dan `{"sim":{...},"nama":"…","laundry":"…"}`: server menghitung ulang nilai usaha dari `sim` (port Python dari `nilaiUsaha`) lalu memeriksa kewajarannya: minggu cocok, hari ≥ 3, kesulitan normal, paling banyak 3 cabang, 200 pesanan selesai, uang 300 juta. Gagal → 400 dengan alasan. Ini bukan replay penuh, jadi save yang diubah dengan teliti masih bisa lolos.
+
+## Slot usaha
+
+`GET`/`PUT /progres/aku?slot=2` atau `?slot=3` menyimpan usaha terpisah; tanpa `slot` berarti slot 1.
+
+## Teman
+
+- `GET /teman/aku` → `{"kode":"1A2B3C4D"}`, kode teman 8 karakter dari kunci akun.
+- `GET /teman/<KODE>` → ringkasan toko teman beserta `sim` untuk tampilan 3D, jumlah suka, dan apakah sudah disukai atau diberi hadiah hari ini.
+- `POST /teman/<KODE>/suka` dan `POST /teman/<KODE>/hadiah`: sekali per hari per teman, tidak bisa ke diri sendiri. Hadiah Rp 100.000 diambil dari uang pengirim di klien.
+- `GET /hadiah` dan `POST /hadiah/ambil`: hadiah yang belum diambil; `ambil` menandainya sudah diambil.
+- Tabel `suka` dan `hadiah` dibuat otomatis.
 - Tabel `papan (minggu, kunci, nama, laundry, skor, waktu)` dibuat otomatis saat layanan berjalan. Salin `server/progres.py` ke `/opt/laundry-api/` lalu restart layanan.
