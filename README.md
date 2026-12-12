@@ -81,6 +81,7 @@ Biaya promosi masuk laporan keuangan hari itu.
 
 ## Intro dan karakter
 
+- Layar pembuka logo Juragan Laundry tiap kali halaman dibuka: logo muncul, bilah muat, lalu "Ketuk untuk mulai" (sekaligus menyalakan suara). Pemain lama melihat nama laundry dan harinya. Permainan dijeda selama layar ini tampil. Logo juga dipakai sebagai ikon tab dan ikon layar utama ponsel.
 - Saat pertama kali bermain, cerita pembuka tiga adegan: kena PHK, sisa pesangon Rp 5 juta, lalu ide membuka laundry. Bisa dilewati.
 - Pilih satu dari enam karakter (Budi, Sari, Rina, Agus, Dewi, Pak Joko), masing-masing dengan latar pekerjaan lama dan pratinjau 3D yang berputar. Isi nama sendiri dan nama laundry, lalu adegan penutup memperkenalkan hari pertama.
 - Karakter yang dipilih menjadi tokoh pemilik di toko 3D. Bisa diganti kapan saja dari Profil → Ganti karakter. Karakter hanya mengubah tampilan dan cerita, tidak memengaruhi angka permainan.

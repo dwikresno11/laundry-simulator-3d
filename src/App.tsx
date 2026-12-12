@@ -490,6 +490,19 @@ export default function App() {
   });
   const berkasMuat = useRef<HTMLInputElement | null>(null);
   // Intro cerita: angka langkah awal, null bila tertutup. Mode ganti hanya membuka pilihan karakter.
+  // Layar pembuka dengan logo, tampil tiap kali halaman dibuka.
+  const [splash, setSplash] = useState<'muat' | 'siap' | 'keluar' | null>('muat');
+  useEffect(() => {
+    const t = window.setTimeout(() => setSplash((x) => (x === 'muat' ? 'siap' : x)), 1700);
+    return () => window.clearTimeout(t);
+  }, []);
+  const tutupSplash = () => {
+    if (splash !== 'siap') return;
+    suara.aktifkan();
+    suara.aksi('pagi');
+    setSplash('keluar');
+    window.setTimeout(() => setSplash(null), 450);
+  };
   const [intro, setIntro] = useState<{ awal: number; ganti: boolean } | null>(() =>
     localStorage.getItem(KUNCI_INTRO) === null && sim.selesai === 0 ? { awal: 0, ganti: false } : null);
 
@@ -677,7 +690,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null;
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null;
 
   useEffect(() => {
     if (jeda) return;
@@ -2197,7 +2210,30 @@ export default function App() {
         );
       })()}
 
-      {intro && (
+      {splash && (
+        <div
+          className={`splash${splash === 'keluar' ? ' keluar' : ''}`}
+          role="button"
+          tabIndex={0}
+          aria-label="Ketuk untuk mulai"
+          onClick={tutupSplash}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') tutupSplash(); }}
+        >
+          <img className="splash-logo" src={`${import.meta.env.BASE_URL}aset/logo.webp`} alt="Juragan Laundry" />
+          <div className="splash-bawah">
+            {splash === 'muat' ? (
+              <div className="splash-muat" aria-label="Memuat"><span /></div>
+            ) : (
+              <>
+                <span className="splash-ketuk">Ketuk untuk mulai</span>
+                {sim.selesai > 0 && <span className="splash-lanjut">Lanjutkan {sim.profil.laundry} · hari {hari(sim.menit)}</span>}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {intro && !splash && (
         <Intro
           awal={intro.awal}
           ganti={intro.ganti}
@@ -2221,7 +2257,7 @@ export default function App() {
         />
       )}
 
-      {tutorial >= 0 && tutorial < TUTORIAL.length && !sim.laporanTerakhir && jendela === null && intro === null && (
+      {tutorial >= 0 && tutorial < TUTORIAL.length && !sim.laporanTerakhir && jendela === null && intro === null && splash === null && (
         <aside className="kartu-tutorial" aria-label="Tutorial">
           <span className="label">Tutorial {tutorial + 1}/{TUTORIAL.length}</span>
           <strong>{TUTORIAL[tutorial].judul}</strong>
