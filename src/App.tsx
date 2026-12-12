@@ -251,6 +251,9 @@ function muat(): SimulasiState {
 
 type Tab = 'antrean' | 'mesin' | 'toko' | 'bisnis' | 'keuangan' | 'laporan';
 
+/** Menu yang tampil di sisi kiri pada layar lebar. */
+const MENU_KIRI: Tab[] = ['antrean', 'mesin'];
+
 const NAMA_MENU: Record<Tab, string> = { antrean: 'Antrean', mesin: 'Mesin', toko: 'Toko', bisnis: 'Bisnis', keuangan: 'Keuangan', laporan: 'Laporan' };
 
 const KUNCI_TUTORIAL = 'laundry:tutorial';
@@ -481,6 +484,9 @@ function IkonUI({ nama }: { nama: Tab | 'gerigi' | 'kamera' | 'tutup' | 'peta' |
 export default function App() {
   const [sim, setSim] = useState<SimulasiState>(muat);
   const [tab, setTab] = useState<Tab | null>(null);
+  // Di layar lebar menu kerja (Antrean, Mesin) dibuka di kiri, menu manajemen di kanan, dan keduanya bisa terbuka bersamaan.
+  const [tabKiri, setTabKiri] = useState<Tab | null>(null);
+  const [layarLebar, setLayarLebar] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
   const [pesan, setPesan] = useState<string | null>(null);
   const [konfirmasiReset, setKonfirmasiReset] = useState(false);
   const [namaProfil, setNamaProfil] = useState(sim.profil.nama);
@@ -780,17 +786,18 @@ export default function App() {
 
   // Esc menutup kartu lahan di peta.
   useEffect(() => {
-    if (!pilihLahan || tab !== null) return;
+    if (!pilihLahan || tab !== null || tabKiri !== null) return;
     const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setPilihLahan(null); };
     window.addEventListener('keydown', tutup);
     return () => window.removeEventListener('keydown', tutup);
-  }, [pilihLahan, tab]);
+  }, [pilihLahan, tab, tabKiri]);
 
   const bukaKota = (buka: boolean, lahan: string | null = null) => {
     suara.aksi('tab');
     setPilihMesin(null);
     setPilihPesanan(null);
     setTab(null);
+    setTabKiri(null);
     setPilihLahan(buka ? lahan : null);
     setModeKota(buka);
   };
@@ -826,16 +833,44 @@ export default function App() {
 
   // Esc menutup menu yang terbuka.
   useEffect(() => {
-    if (tab === null) return;
-    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setTab(null); };
+    if (tab === null && tabKiri === null) return;
+    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') { setTab(null); setTabKiri(null); } };
     window.addEventListener('keydown', tutup);
     return () => window.removeEventListener('keydown', tutup);
-  }, [tab]);
+  }, [tab, tabKiri]);
+
+  const diKiri = (id: Tab) => layarLebar && MENU_KIRI.includes(id);
 
   const bukaMenu = (id: Tab) => {
     suara.aksi('tab');
-    setTab((lama) => (lama === id ? null : id));
+    if (diKiri(id)) setTabKiri((lama) => (lama === id ? null : id));
+    else setTab((lama) => (lama === id ? null : id));
   };
+
+  /** Buka menu tanpa menutupnya bila sudah terbuka, di sisi yang sesuai. */
+  const keMenuSisi = (id: Tab) => {
+    if (diKiri(id)) setTabKiri(id);
+    else setTab(id);
+  };
+
+  const tutupSemuaMenu = () => {
+    setTab(null);
+    setTabKiri(null);
+  };
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1100px)');
+    const ubah = () => setLayarLebar(mq.matches);
+    mq.addEventListener('change', ubah);
+    return () => mq.removeEventListener('change', ubah);
+  }, []);
+
+  // Saat layar menyempit, menu kiri dipindah ke panel tunggal supaya tidak hilang.
+  useEffect(() => {
+    if (layarLebar || tabKiri === null) return;
+    setTab(tabKiri);
+    setTabKiri(null);
+  }, [layarLebar, tabKiri]);
 
   const layarPenuhBrowser = () => {
     const el = document.documentElement;
@@ -885,7 +920,7 @@ export default function App() {
 
   type Notifikasi = { id: string; judul: string; ket: string; penting: boolean; label?: string; aksi?: () => void };
   const notifikasi: Notifikasi[] = [];
-  const keMenu = (id: Tab) => () => { setTab(id); suara.aksi('tab'); };
+  const keMenu = (id: Tab) => () => { keMenuSisi(id); suara.aksi('tab'); };
 
   for (const m of sim.mesin.filter((x) => x.rusak)) {
     notifikasi.push({
@@ -1021,138 +1056,9 @@ export default function App() {
       (m) => m.jenis === TAHAP[fase] && !m.rusak && m.pesananId === null && m.kapasitas >= kg,
     );
 
-  return (
-    <div className="layar-game">
-      <div className="panggung3d" ref={wadah} aria-label={modeKota ? 'Peta kota tiga dimensi' : 'Adegan laundry tiga dimensi'} />
-
-      <header className="hud-game">
-        <div className="hud-baris">
-          <button className="tombol-avatar" onClick={() => bukaJendela('profil')} aria-label="Profil pemain">
-            <span className="avatar" style={{ background: warnaCss(karakterDari(sim.profil.karakter).gaya.baju) }}>{(sim.profil.nama.trim()[0] ?? 'P').toUpperCase()}</span>
-            <span className="avatar-level">{level(sim)}</span>
-          </button>
-          <div className="hud-nama">
-            <strong>{sim.profil.laundry}</strong>
-            <span>{infoLokasi(sim.lokasi).nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
-            <div className="bar xp"><span style={{ width: `${xp(sim) * 100}%` }} /></div>
-          </div>
-          <div className="hud-angka">
-            <span className="chip" title="Uang"><Ikon nama="koin" kelas="ikon-chip" />{singkat(sim.uang)}</span>
-            <span className="chip" title="Reputasi"><Ikon nama="pelanggan" kelas="ikon-chip" />{Math.round(sim.reputasi)}</span>
-          </div>
-          <button
-            className={`tombol-bulat tombol-notif${jumlahNotif > 0 ? ' ada' : ''}`}
-            onClick={() => { suara.aksi('tab'); setNotifTerbuka((v) => !v); }}
-            aria-label={jumlahNotif > 0 ? `Notifikasi, ${jumlahNotif} perlu diperhatikan` : 'Notifikasi'}
-            aria-pressed={notifTerbuka} title="Notifikasi"
-          >
-            <IkonUI nama="lonceng" />
-            {jumlahNotif > 0 && <span className="lencana-notif">{jumlahNotif > 9 ? '9+' : jumlahNotif}</span>}
-          </button>
-          <button className="tombol-bulat" onClick={() => bukaJendela('pengaturan')} aria-label="Pengaturan" title="Pengaturan">
-            <IkonUI nama="gerigi" />
-          </button>
-        </div>
-        {sim.cabang.length > 1 && (() => {
-          const n = sim.cabang.length;
-          const i = sim.cabangAktif;
-          const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
-          return (
-            <div className="pindah-cabang" role="group" aria-label="Pindah cabang">
-              <button onClick={() => pindah(-1)} aria-label="Cabang sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-              <span className="nama-cabang"><strong>{infoLokasi(sim.lokasi).nama}</strong><span>Cabang {i + 1} dari {n}</span></span>
-              <button onClick={() => pindah(1)} aria-label="Cabang berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
-            </div>
-          );
-        })()}
-        <div className="hud-chip">
-          <span className={`chip cuaca cuaca-${sim.cuaca}`}>{NAMA_CUACA[sim.cuaca]}</span>
-          {(() => {
-            const kal = kalender(hari(sim.menit));
-            return (
-              <>
-                <span className="chip" title={`Tanggal ${kal.tanggal} dari 30. Tanggal 1–14 kemarau, 15–30 musim hujan.`}>{kal.musim === 'hujan' ? 'Musim hujan' : 'Kemarau'} · tgl {kal.tanggal}</span>
-                {kal.besar && <span className={`chip hari-besar${kal.besar.ramai < 1 ? ' sepi' : ''}`} title={kal.besar.ket}>{kal.besar.nama}</span>}
-              </>
-            );
-          })()}
-          {sim.acaraKawasan && (() => {
-            const a = infoAcaraKawasan(sim.acaraKawasan.id);
-            if (!a) return null;
-            return (
-              <button className={`chip chip-kawasan${a.lokasi === sim.lokasi ? ' di-sini' : ''}`} title={`${a.ket} Pelanggan di ${infoLokasi(a.lokasi).nama} ×${a.ramai.toLocaleString('id-ID')}.`} onClick={() => bukaKota(true, a.lokasi)}>
-                {a.nama}
-              </button>
-            );
-          })()}
-          {sim.viral > 0 && <span className="chip viral">Viral · {Math.ceil(sim.viral / 60)} jam</span>}
-          {sim.acara && <span className="chip acara">{NAMA_ACARA[sim.acara.id]} · {sim.acara.sisa} mnt</span>}
-          {rataBintang(sim) !== null && <span className="chip bintang-hud">★ {rataBintang(sim)!.toFixed(1).replace('.', ',')}</span>}
-          {(() => {
-            const t = progresTarget(sim);
-            if (!sim.target || !t) return null;
-            const nilai = sim.target.jenis === 'pemasukan' ? singkat(t.nilai) : t.nilai;
-            const tujuan = sim.target.jenis === 'pemasukan' ? singkat(t.target) : t.target;
-            const gagal = sim.target.jenis === 'tanpa-telat' && sim.telatHari > 0;
-            return (
-              <span className={`chip target${t.selesai ? ' tercapai' : ''}${gagal ? ' gagal' : ''}`} title={sim.target.teks}>
-                Target {gagal ? 'gagal' : `${nilai}/${tujuan}`}{t.selesai ? ' ✓' : ''}
-              </span>
-            );
-          })()}
-        </div>
-      </header>
-
-      <div className="tombol-samping">
-        {(() => {
-          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length;
-          return (
-            <button className="tombol-bulat tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); setTab(null); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg>
-              {baru > 0 && <span className="lencana-notif">{baru > 9 ? '9+' : baru}</span>}
-            </button>
-          );
-        })()}
-        <button className="tombol-bulat" onClick={() => (modeKota ? peta.current?.resetKamera() : panggung.current?.resetKamera())} aria-label="Kembalikan kamera" title="Kembalikan kamera">
-          <IkonUI nama="kamera" />
-        </button>
-        {modeKota ? (
-          <Info label="Cara memakai peta">
-            Seret untuk menggeser kota, klik kanan atau dua jari untuk memutar, gulir atau cubit untuk zoom. Ketuk lahan berpapan DIJUAL untuk membeli dan membuka cabang, atau ketuk gedung laundry milikmu untuk masuk. Permainan tetap berjalan selama peta dibuka.
-          </Info>
-        ) : (
-          <Info label="Cara bermain">
-            Seret untuk memutar, cubit atau gulir untuk memperbesar, dua jari untuk menggeser. Klik mesin, pelanggan, atau keranjang untuk aksinya. Buka {JAM_BUKA} sampai {JAM_TUTUP}, 1 detik = 1 menit.
-          </Info>
-        )}
-      </div>
-
-      {notifTerbuka && (
-        <section className="panel-mesin panel-notif" aria-label="Notifikasi">
-          <div className="panel-kepala">
-            <h2>Notifikasi {jumlahNotif > 0 && <span className="jumlah-notif">{jumlahNotif}</span>}</h2>
-            <button className="tombol kecil" onClick={() => setNotifTerbuka(false)}>Tutup</button>
-          </div>
-          <p className="ket">Permainan dijeda selama panel ini terbuka.</p>
-          {jumlahNotif === 0 && <p className="ket">Belum ada yang perlu diperhatikan.</p>}
-          {notifikasi.map((n) => (
-            <div className={`baris-notif${n.penting ? ' penting' : ''}`} key={n.id}>
-              <span className="titik-notif" aria-hidden="true" />
-              <div className="baris-teks">
-                <strong>{n.judul}</strong>
-                <span className="kecil">{n.ket}</span>
-              </div>
-              {n.aksi && <button className="tombol kecil" onClick={() => { n.aksi!(); setNotifTerbuka(false); }}>{n.label}</button>}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {pesan && <div className="toast" role="status">{pesan}</div>}
-
-      {tab !== null && (
-      <main className="panel-menu" aria-label={`Menu ${NAMA_MENU[tab]}`}>
-        <button className="tutup-menu" onClick={() => setTab(null)} aria-label="Tutup menu"><IkonUI nama="tutup" /></button>
+  /** Isi satu menu. Dipakai panel kanan dan, di layar lebar, panel kiri. */
+  const isiMenu = (tab: Tab) => (
+      <>
         {tab === 'antrean' && (
           <>
             <div className="kepala-bagian">
@@ -1957,7 +1863,149 @@ export default function App() {
             </section>
           </>
         )}
-      </main>
+      </>
+  );
+
+  return (
+    <div className="layar-game">
+      <div className="panggung3d" ref={wadah} aria-label={modeKota ? 'Peta kota tiga dimensi' : 'Adegan laundry tiga dimensi'} />
+
+      <header className="hud-game">
+        <div className="hud-baris">
+          <button className="tombol-avatar" onClick={() => bukaJendela('profil')} aria-label="Profil pemain">
+            <span className="avatar" style={{ background: warnaCss(karakterDari(sim.profil.karakter).gaya.baju) }}>{(sim.profil.nama.trim()[0] ?? 'P').toUpperCase()}</span>
+            <span className="avatar-level">{level(sim)}</span>
+          </button>
+          <div className="hud-nama">
+            <strong>{sim.profil.laundry}</strong>
+            <span>{infoLokasi(sim.lokasi).nama} · Hari {hari(sim.menit)} · {waktu(sim.menit)}</span>
+            <div className="bar xp"><span style={{ width: `${xp(sim) * 100}%` }} /></div>
+          </div>
+          <div className="hud-angka">
+            <span className="chip" title="Uang"><Ikon nama="koin" kelas="ikon-chip" />{singkat(sim.uang)}</span>
+            <span className="chip" title="Reputasi"><Ikon nama="pelanggan" kelas="ikon-chip" />{Math.round(sim.reputasi)}</span>
+          </div>
+          <button
+            className={`tombol-bulat tombol-notif${jumlahNotif > 0 ? ' ada' : ''}`}
+            onClick={() => { suara.aksi('tab'); setNotifTerbuka((v) => !v); }}
+            aria-label={jumlahNotif > 0 ? `Notifikasi, ${jumlahNotif} perlu diperhatikan` : 'Notifikasi'}
+            aria-pressed={notifTerbuka} title="Notifikasi"
+          >
+            <IkonUI nama="lonceng" />
+            {jumlahNotif > 0 && <span className="lencana-notif">{jumlahNotif > 9 ? '9+' : jumlahNotif}</span>}
+          </button>
+          <button className="tombol-bulat" onClick={() => bukaJendela('pengaturan')} aria-label="Pengaturan" title="Pengaturan">
+            <IkonUI nama="gerigi" />
+          </button>
+        </div>
+        {sim.cabang.length > 1 && (() => {
+          const n = sim.cabang.length;
+          const i = sim.cabangAktif;
+          const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
+          return (
+            <div className="pindah-cabang" role="group" aria-label="Pindah cabang">
+              <button onClick={() => pindah(-1)} aria-label="Cabang sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+              <span className="nama-cabang"><strong>{infoLokasi(sim.lokasi).nama}</strong><span>Cabang {i + 1} dari {n}</span></span>
+              <button onClick={() => pindah(1)} aria-label="Cabang berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+            </div>
+          );
+        })()}
+        <div className="hud-chip">
+          <span className={`chip cuaca cuaca-${sim.cuaca}`}>{NAMA_CUACA[sim.cuaca]}</span>
+          {(() => {
+            const kal = kalender(hari(sim.menit));
+            return (
+              <>
+                <span className="chip" title={`Tanggal ${kal.tanggal} dari 30. Tanggal 1–14 kemarau, 15–30 musim hujan.`}>{kal.musim === 'hujan' ? 'Musim hujan' : 'Kemarau'} · tgl {kal.tanggal}</span>
+                {kal.besar && <span className={`chip hari-besar${kal.besar.ramai < 1 ? ' sepi' : ''}`} title={kal.besar.ket}>{kal.besar.nama}</span>}
+              </>
+            );
+          })()}
+          {sim.acaraKawasan && (() => {
+            const a = infoAcaraKawasan(sim.acaraKawasan.id);
+            if (!a) return null;
+            return (
+              <button className={`chip chip-kawasan${a.lokasi === sim.lokasi ? ' di-sini' : ''}`} title={`${a.ket} Pelanggan di ${infoLokasi(a.lokasi).nama} ×${a.ramai.toLocaleString('id-ID')}.`} onClick={() => bukaKota(true, a.lokasi)}>
+                {a.nama}
+              </button>
+            );
+          })()}
+          {sim.viral > 0 && <span className="chip viral">Viral · {Math.ceil(sim.viral / 60)} jam</span>}
+          {sim.acara && <span className="chip acara">{NAMA_ACARA[sim.acara.id]} · {sim.acara.sisa} mnt</span>}
+          {rataBintang(sim) !== null && <span className="chip bintang-hud">★ {rataBintang(sim)!.toFixed(1).replace('.', ',')}</span>}
+          {(() => {
+            const t = progresTarget(sim);
+            if (!sim.target || !t) return null;
+            const nilai = sim.target.jenis === 'pemasukan' ? singkat(t.nilai) : t.nilai;
+            const tujuan = sim.target.jenis === 'pemasukan' ? singkat(t.target) : t.target;
+            const gagal = sim.target.jenis === 'tanpa-telat' && sim.telatHari > 0;
+            return (
+              <span className={`chip target${t.selesai ? ' tercapai' : ''}${gagal ? ' gagal' : ''}`} title={sim.target.teks}>
+                Target {gagal ? 'gagal' : `${nilai}/${tujuan}`}{t.selesai ? ' ✓' : ''}
+              </span>
+            );
+          })()}
+        </div>
+      </header>
+
+      <div className="tombol-samping">
+        {(() => {
+          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length;
+          return (
+            <button className="tombol-bulat tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); tutupSemuaMenu(); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg>
+              {baru > 0 && <span className="lencana-notif">{baru > 9 ? '9+' : baru}</span>}
+            </button>
+          );
+        })()}
+        <button className="tombol-bulat" onClick={() => (modeKota ? peta.current?.resetKamera() : panggung.current?.resetKamera())} aria-label="Kembalikan kamera" title="Kembalikan kamera">
+          <IkonUI nama="kamera" />
+        </button>
+        {modeKota ? (
+          <Info label="Cara memakai peta">
+            Seret untuk menggeser kota, klik kanan atau dua jari untuk memutar, gulir atau cubit untuk zoom. Ketuk lahan berpapan DIJUAL untuk membeli dan membuka cabang, atau ketuk gedung laundry milikmu untuk masuk. Permainan tetap berjalan selama peta dibuka.
+          </Info>
+        ) : (
+          <Info label="Cara bermain">
+            Seret untuk memutar, cubit atau gulir untuk memperbesar, dua jari untuk menggeser. Klik mesin, pelanggan, atau keranjang untuk aksinya. Buka {JAM_BUKA} sampai {JAM_TUTUP}, 1 detik = 1 menit.
+          </Info>
+        )}
+      </div>
+
+      {notifTerbuka && (
+        <section className="panel-mesin panel-notif" aria-label="Notifikasi">
+          <div className="panel-kepala">
+            <h2>Notifikasi {jumlahNotif > 0 && <span className="jumlah-notif">{jumlahNotif}</span>}</h2>
+            <button className="tombol kecil" onClick={() => setNotifTerbuka(false)}>Tutup</button>
+          </div>
+          <p className="ket">Permainan dijeda selama panel ini terbuka.</p>
+          {jumlahNotif === 0 && <p className="ket">Belum ada yang perlu diperhatikan.</p>}
+          {notifikasi.map((n) => (
+            <div className={`baris-notif${n.penting ? ' penting' : ''}`} key={n.id}>
+              <span className="titik-notif" aria-hidden="true" />
+              <div className="baris-teks">
+                <strong>{n.judul}</strong>
+                <span className="kecil">{n.ket}</span>
+              </div>
+              {n.aksi && <button className="tombol kecil" onClick={() => { n.aksi!(); setNotifTerbuka(false); }}>{n.label}</button>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {pesan && <div className="toast" role="status">{pesan}</div>}
+
+      {tabKiri !== null && (
+        <main className="panel-menu sisi-kiri" aria-label={`Menu ${NAMA_MENU[tabKiri]}`}>
+          <button className="tutup-menu" onClick={() => setTabKiri(null)} aria-label="Tutup menu"><IkonUI nama="tutup" /></button>
+          {isiMenu(tabKiri)}
+        </main>
+      )}
+      {tab !== null && (
+        <main className="panel-menu" aria-label={`Menu ${NAMA_MENU[tab]}`}>
+          <button className="tutup-menu" onClick={() => setTab(null)} aria-label="Tutup menu"><IkonUI nama="tutup" /></button>
+          {isiMenu(tab)}
+        </main>
       )}
 
       {pilihPesanan !== null && (() => {
@@ -2335,7 +2383,7 @@ export default function App() {
           sim={sim}
           beri={beri}
           onTutup={() => { suara.aksi('tab'); setTeleponTerbuka(false); }}
-          onKeuangan={() => { setTeleponTerbuka(false); if (modeKota) bukaKota(false); setTab('keuangan'); suara.aksi('tab'); }}
+          onKeuangan={() => { setTeleponTerbuka(false); if (modeKota) bukaKota(false); keMenuSisi('keuangan'); suara.aksi('tab'); }}
           onPeta={() => { setTeleponTerbuka(false); bukaKota(true); }}
           beritaBaru={sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length}
           onBacaBerita={() => {
@@ -2398,7 +2446,7 @@ export default function App() {
         </>
       )}
 
-      {modeKota && pilihLahan && tab === null && (() => {
+      {modeKota && pilihLahan && tab === null && tabKiri === null && (() => {
         const l = infoLokasi(pilihLahan);
         const indeks = cabangDi(sim, l.id);
         const c = indeks >= 0 ? daftarCabang(sim)[indeks] : null;
@@ -2531,7 +2579,7 @@ export default function App() {
               : id === 'keuangan' ? sim.tawaranInvestor.length
                 : id === 'bisnis' ? sim.tawaranKontrak.length + sim.tawaranWaralaba.length + (misiAktif(sim)?.cek(sim) ? 1 : 0) : 0;
           return (
-            <button key={id} className={tab === id ? 'aktif' : ''} onClick={() => bukaMenu(id)} aria-label={NAMA_MENU[id]} aria-pressed={tab === id} title={NAMA_MENU[id]}>
+            <button key={id} className={tab === id || tabKiri === id ? 'aktif' : ''} onClick={() => bukaMenu(id)} aria-label={NAMA_MENU[id]} aria-pressed={tab === id || tabKiri === id} title={NAMA_MENU[id]}>
               <IkonUI nama={id} />
               {lencana > 0 && <span className={`lencana-ikon${id === 'mesin' || (id === 'antrean' && sim.komplain.length > 0) ? ' bahaya' : ''}`}>{lencana}</span>}
             </button>

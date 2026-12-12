@@ -794,3 +794,13 @@ button.chip { cursor: pointer; }
 .tanda-berita.naik { background: #e3f5ea; } .tanda-berita.turun { background: #fde8e4; }
 @media (max-height: 640px) { .jam-hp strong { font-size: 3rem; } .jam-hp { margin-top: 0; } }
 .isi-app > * { flex-shrink: 0; }
+
+/* ---------- Dua sisi layar: menu kerja di kiri, menu manajemen di kanan ---------- */
+@media (min-width: 1100px) {
+  .panel-menu.sisi-kiri {
+    left: 62px; right: auto; width: 400px;
+    top: calc(178px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom));
+    animation: muncul-kiri 0.2s ease-out;
+  }
+  @keyframes muncul-kiri { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+}
