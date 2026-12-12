@@ -5,7 +5,7 @@ import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
 import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { ambilJarak, gantiKode, kirimJarak, kodeProgres } from './progres';
+import { ambilJarak, gantiKode, keadaanSinkron, kirimJarak, kodeProgres, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -451,6 +451,9 @@ export default function App() {
   const [notifTerbuka, setNotifTerbuka] = useState(false);
   const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
   const [kodeLain, setKodeLain] = useState('');
+  const [cidGoogle, setCidGoogle] = useState('');
+  const [akunGoogle, setAkunGoogle] = useState(false);
+  const wadahGoogle = useRef<HTMLDivElement | null>(null);
   const [ubahProfil, setUbahProfil] = useState(false);
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
@@ -460,6 +463,37 @@ export default function App() {
   const [pilihLahan, setPilihLahan] = useState<string | null>(null);
   const simTerkini = useRef(sim);
   simTerkini.current = sim;
+
+  useEffect(() => { void konfigurasiGoogle().then(setCidGoogle); }, []);
+
+  const terapkanJarak = (j: { sim: SimulasiState; diperbarui: number }) => {
+    let x = normalisasi(j.sim);
+    const lewat = Date.now() - j.diperbarui;
+    const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
+    for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
+    setSim(x);
+    setStatusSinkron('tersinkron');
+  };
+
+  useEffect(() => {
+    if (jendela !== 'pengaturan' || !cidGoogle || akunGoogle || !wadahGoogle.current) return;
+    void pasangTombolGoogle(wadahGoogle.current, cidGoogle, (t) => {
+      pakaiToken(t);
+      setAkunGoogle(true);
+      void (async () => {
+        const j = await ambilJarak();
+        if (j && j.sim.versi === 7) terapkanJarak(j);
+        else await kirimJarak(simTerkini.current);
+        if (masukGoogle()) {
+          setPesan('Progres tersinkron lewat akun Google.');
+          window.setTimeout(() => setPesan(null), 6000);
+        }
+      })();
+    }).catch(() => {
+      setPesan('Tombol Google gagal dimuat.');
+      window.setTimeout(() => setPesan(null), 6000);
+    });
+  }, [jendela, cidGoogle, akunGoogle]);
 
   // Saat halaman dibuka, ambil progres dari database bila lebih baru dari salinan peramban.
   useEffect(() => {
@@ -490,7 +524,17 @@ export default function App() {
   // Kirim progres berkala dan saat halaman disembunyikan. Gagal jaringan tidak menghentikan permainan.
   useEffect(() => {
     const kirim = () => {
-      void kirimJarak(simTerkini.current).then((ok) => setStatusSinkron(ok ? 'tersinkron' : 'gagal'));
+      void kirimJarak(simTerkini.current, stempelJarak()).then((ok) => {
+        setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
+        const keadaan = keadaanSinkron();
+        if (keadaan === 'sesi') {
+          setAkunGoogle(false);
+          setPesan('Sesi Google habis. Masuk lagi untuk menyinkron.');
+          window.setTimeout(() => setPesan(null), 6000);
+        } else if (keadaan === 'konflik') {
+          void ambilJarak().then((j) => { if (j && j.sim.versi === 7) terapkanJarak(j); });
+        }
+      });
     };
     const id = window.setInterval(kirim, 10000);
     const sembunyi = () => { if (document.visibilityState === 'hidden') kirim(); };
@@ -2128,7 +2172,15 @@ export default function App() {
               </div>
             </div>
             <h3 className="sub-judul">Progres di database</h3>
-            <p className="kecil">Kode progres: <strong>{kodeProgres()}</strong>. Pakai kode yang sama di perangkat lain untuk melanjutkan. Status: {statusSinkron === 'tersinkron' ? 'tersinkron' : statusSinkron === 'gagal' ? 'gagal tersambung, tetap tersimpan di perangkat' : 'menghubungkan'}.</p>
+            <p className="kecil">Kode progres: <strong>{kodeProgres()}</strong>. Pakai kode yang sama di perangkat lain untuk melanjutkan. Status: {akunGoogle ? 'tersinkron lewat akun Google' : statusSinkron === 'tersinkron' ? 'tersinkron' : statusSinkron === 'gagal' ? 'gagal tersambung, tetap tersimpan di perangkat' : 'menghubungkan'}.</p>
+            {cidGoogle ? (
+              <div className="baris-setelan">
+                <span className="kecil">{akunGoogle ? 'Akun Google aktif' : 'Masuk dengan Google'}</span>
+                {akunGoogle ? (
+                  <button className="tombol kecil" onClick={() => { pakaiToken(null); setAkunGoogle(false); setPesan('Keluar dari akun Google. Progres memakai kode perangkat lagi.'); window.setTimeout(() => setPesan(null), 6000); }}>Keluar</button>
+                ) : <div className="tombol-google" ref={wadahGoogle} />}
+              </div>
+            ) : <p className="kecil">Login Google belum dikonfigurasi di server. Mode kode progres tetap jalan.</p>}
             <div className="baris-setelan">
               <span className="kecil">Kode perangkat lain</span>
               <div className="dua-tombol">

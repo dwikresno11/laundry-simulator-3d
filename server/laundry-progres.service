@@ -9,6 +9,7 @@ Group=ubuntu
 WorkingDirectory=/opt/laundry-api
 Environment=LAUNDRY_DB=/var/lib/laundry-progres/progres.db
 Environment=LAUNDRY_PORT=4180
+Environment=LAUNDRY_GOOGLE_CLIENT_ID=
 ExecStart=/usr/bin/python3 /opt/laundry-api/progres.py
 Restart=always
 RestartSec=2

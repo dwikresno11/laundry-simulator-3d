@@ -4,7 +4,7 @@ Versi 1.0 · 11 Desember 2026 · Status: terbit di https://gamekusuka.my.id/laun
 
 ## Asumsi
 
-Dokumen ini menjelaskan keadaan permainan yang sudah berjalan, bukan rencana masa depan. Satu pemain mengelola satu toko laundry kecil, tanpa akun, tanpa server, dan tanpa data yang dikirim keluar. Progres tersimpan di `localStorage` peramban dan disinkronkan ke SQLite di server lewat API kecil tanpa akun, memakai kode progres per perangkat. Bila server tak terjangkau, permainan tetap berjalan dari salinan lokal. Waktu berjalan otomatis dengan perbandingan 1 detik nyata sama dengan 1 menit permainan. Angka yang ditulis di sini mengikat ke konstanta di `src/mesin/simulasi.ts`; bila keduanya berbeda, kode yang dipakai sebagai kebenaran sampai dokumen diperbarui.
+Dokumen ini menjelaskan keadaan permainan yang sudah berjalan, bukan rencana masa depan. Satu pemain mengelola satu toko laundry kecil, tanpa akun, tanpa server, dan tanpa data yang dikirim keluar. Progres tersimpan di `localStorage` peramban dan disinkronkan ke SQLite di server lewat API kecil tanpa akun, memakai kode progres per perangkat. Bila server tak terjangkau, permainan tetap berjalan dari salinan lokal. Login Google lewat OAuth Client ID tersendiri tersedia sebagai jalur opsional, nonaktif sampai dikonfigurasi di server, dan tidak memakai project Firebase Katoliku. Waktu berjalan otomatis dengan perbandingan 1 detik nyata sama dengan 1 menit permainan. Angka yang ditulis di sini mengikat ke konstanta di `src/mesin/simulasi.ts`; bila keduanya berbeda, kode yang dipakai sebagai kebenaran sampai dokumen diperbarui.
 
 ## Model bisnis
 
