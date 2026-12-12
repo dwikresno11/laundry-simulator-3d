@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { SimulasiState } from './mesin/tipe';
-import { LOKASI, cabangDi, level, type Lokasi } from './mesin/simulasi';
+import { LOKASI, WAKTU_ANTAR, cabangDi, daftarCabang, hargaAmbilAlih, infoAcaraKawasan, level, type Lokasi } from './mesin/simulasi';
 
 /*
  * Peta kota 3D.
@@ -101,6 +101,33 @@ interface Lahan {
   laundry: THREE.Group;
   label: { sprite: THREE.Sprite; c: CanvasRenderingContext2D; tekstur: THREE.CanvasTexture; kunci: string };
   papan: { c: CanvasRenderingContext2D; tekstur: THREE.CanvasTexture; kunci: string };
+  saingan: THREE.Group;
+  papanSaingan: { c: CanvasRenderingContext2D; tekstur: THREE.CanvasTexture; kunci: string };
+  acara: { grup: THREE.Group; sprite: THREE.Sprite; c: CanvasRenderingContext2D; tekstur: THREE.CanvasTexture; kunci: string };
+}
+
+/** Kurir yang sedang mengantar dari cabang ke rumah pelanggan. */
+interface Kurir {
+  grup: THREE.Group;
+  pin: THREE.Group;
+  jalur: THREE.Vector3[];
+  panjang: number[];
+  bebas: number;
+  dipakai: boolean;
+}
+
+/** Koordinat jalan terdekat (jalan ada di tengah antar blok). */
+function jalanTerdekat(x: number): number {
+  return (Math.round(x / PITCH - 0.5) + 0.5) * PITCH;
+}
+
+function hashKurir(teks: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < teks.length; i += 1) {
+    h ^= teks.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 export class PetaKota {
@@ -130,6 +157,11 @@ export class PetaKota {
   private aktif = 'pusat';
   private fokus: THREE.Vector3 | null = null;
   private pengamat: ResizeObserver;
+  /** Pusat petak rumah dan apartemen, tujuan kurir. */
+  private rumah: THREE.Vector3[] = [];
+  private kurir = new Map<string, Kurir>();
+  private waktuUpdate = performance.now();
+  private sim: SimulasiState | null = null;
 
   constructor(wadah: HTMLElement, sim: SimulasiState, opsi: Opsi) {
     this.wadah = wadah;
@@ -440,6 +472,7 @@ export class PetaKota {
     };
     switch (d) {
       case 'rumah': {
+        this.rumah.push(p.clone());
         this.alas(p, 0x9fbf7f);
         const lebar = 2.2 + r() * 0.9;
         const tinggi = 1.3 + r() * 0.6;
@@ -485,6 +518,7 @@ export class PetaKota {
         break;
       }
       case 'apartemen': {
+        this.rumah.push(p.clone());
         this.alas(p, 0xb7b0a2);
         const lantai = 7 + Math.floor(r() * 5);
         const b = this.gedung(3.9, lantai * 0.75, 2.6, this.pilih([0xe6d9c3, 0xd8c6b3, 0xcfd6dc]), lantai);
@@ -656,6 +690,52 @@ export class PetaKota {
     laundry.visible = false;
     grup.add(laundry);
 
+    // Gedung laundry saingan, warna mencolok supaya mudah dikenali.
+    const saingan = new THREE.Group();
+    const halS = kotak(PETAK, 0.06, PETAK, bahan(0xcfc1b0));
+    halS.castShadow = false;
+    const badanS = kotak(3.6, 2, 2.8, bahan(0xe9d6d0));
+    badanS.position.z = -0.4;
+    const pitaS = kotak(3.7, 0.4, 2.9, bahan(0xc0392b), 2);
+    pitaS.position.z = -0.4;
+    const kacaS = kotak(2.4, 1.1, 0.06, bahan(0x8fb7c4, { emissive: 0xffe0a0, emissiveIntensity: 0, roughness: 0.25 }), 0.35);
+    this.jendela.push(kacaS.material as THREE.MeshStandardMaterial);
+    kacaS.position.z = 1.01;
+    const [cvS, cS] = kanvas(512, 96);
+    const teksS = tekstur(cvS);
+    const papanS = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshStandardMaterial({ map: teksS, emissive: 0xffffff, emissiveMap: teksS, emissiveIntensity: 0.15 }));
+    papanS.position.set(0, 1.75, 1.02);
+    const tendaS = kotak(3.3, 0.1, 0.8, bahan(0xe67e22));
+    tendaS.position.set(0, 1.3, 1.3);
+    tendaS.rotation.x = 0.25;
+    saingan.add(halS, badanS, pitaS, kacaS, papanS, tendaS);
+    saingan.visible = false;
+    grup.add(saingan);
+
+    // Umbul-umbul dan spanduk saat ada acara di kawasan ini.
+    const acaraG = new THREE.Group();
+    const warnaBendera = [0xd65a4a, 0xe0a83c, 0x3d6aa8, 0x2f7a6b, 0x8b5aa0];
+    for (let i = 0; i < 4; i += 1) {
+      const sudut = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const x = Math.cos(sudut) * (PETAK / 2 + 0.35);
+      const z = Math.sin(sudut) * (PETAK / 2 + 0.35);
+      const tiang = kotak(0.06, 2.6, 0.06, bahan(0xdddddd));
+      tiang.position.set(x, 0, z);
+      const kain = kotak(0.04, 1.2, 0.35, bahan(warnaBendera[i % warnaBendera.length]), 1.3);
+      kain.position.set(x, 0, z + 0.2);
+      kain.userData.kibar = i;
+      acaraG.add(tiang, kain);
+    }
+    const [cvA, cA] = kanvas(512, 96);
+    const teksA = tekstur(cvA);
+    const spriteA = new THREE.Sprite(new THREE.SpriteMaterial({ map: teksA, depthTest: false, transparent: true }));
+    spriteA.scale.set(6.4, 1.2, 1);
+    spriteA.position.set(0, 7.2, 0);
+    spriteA.renderOrder = 21;
+    acaraG.add(spriteA);
+    acaraG.visible = false;
+    grup.add(acaraG);
+
     const [cv, c] = kanvas(512, 176);
     const t = tekstur(cv);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
@@ -672,6 +752,9 @@ export class PetaKota {
       laundry,
       label: { sprite, c, tekstur: t, kunci: '' },
       papan: { c: cP, tekstur: papanT, kunci: '' },
+      saingan,
+      papanSaingan: { c: cS, tekstur: teksS, kunci: '' },
+      acara: { grup: acaraG, sprite: spriteA, c: cA, tekstur: teksA, kunci: '' },
     });
   }
 
@@ -734,20 +817,37 @@ export class PetaKota {
 
   perbarui(sim: SimulasiState): void {
     this.menit = sim.menit;
+    this.waktuUpdate = performance.now();
+    this.sim = sim;
     this.aktif = sim.lokasi;
     const lv = level(sim);
     for (const d of this.lahan.values()) {
       const indeks = cabangDi(sim, d.l.id);
       const punya = indeks >= 0;
       const aktif = indeks === sim.cabangAktif;
-      d.dijual.visible = !punya;
+      const rival = (sim.saingan ?? []).find((x) => x.lokasi === d.l.id) ?? null;
+      d.dijual.visible = !punya && !rival;
       d.laundry.visible = punya;
+      d.saingan.visible = !!rival;
+      if (rival && rival.nama !== d.papanSaingan.kunci) {
+        d.papanSaingan.kunci = rival.nama;
+        this.gambarSpanduk(d.papanSaingan.c, rival.nama.toUpperCase(), '#c0392b', '#fff4e8', 512, 96);
+        d.papanSaingan.tekstur.needsUpdate = true;
+      }
+      const kaw = sim.acaraKawasan && sim.acaraKawasan.lokasi === d.l.id ? infoAcaraKawasan(sim.acaraKawasan.id) : null;
+      d.acara.grup.visible = !!kaw;
+      if (kaw && kaw.id !== d.acara.kunci) {
+        d.acara.kunci = kaw.id;
+        this.gambarSpanduk(d.acara.c, `${kaw.nama} · ramai ×${kaw.ramai.toLocaleString('id-ID')}`, '#e0a83c', '#221d19', 512, 96);
+        d.acara.tekstur.needsUpdate = true;
+      }
       const terkunci = !punya && lv < d.l.minLevel;
-      const bisaBeli = !punya && !terkunci && sim.uang >= d.l.harga;
-      const kunci = `${punya}|${aktif}|${terkunci}|${bisaBeli}|${this.hover === d.l.id}|${this.dipilih === d.l.id}`;
+      const harga = rival ? hargaAmbilAlih(d.l.id) : d.l.harga;
+      const bisaBeli = !punya && !terkunci && sim.uang >= harga;
+      const kunci = `${punya}|${aktif}|${terkunci}|${bisaBeli}|${this.hover === d.l.id}|${this.dipilih === d.l.id}|${rival?.nama ?? ''}`;
       if (kunci !== d.label.kunci) {
         d.label.kunci = kunci;
-        this.gambarLabel(d, punya, aktif, terkunci, bisaBeli);
+        this.gambarLabel(d, punya, aktif, terkunci, bisaBeli, rival?.nama ?? null);
       }
       const kunciP = `${terkunci}`;
       if (kunciP !== d.papan.kunci) {
@@ -757,14 +857,33 @@ export class PetaKota {
     }
   }
 
-  private gambarLabel(d: Lahan, punya: boolean, aktif: boolean, terkunci: boolean, bisaBeli: boolean): void {
+  private gambarSpanduk(c: CanvasRenderingContext2D, teks: string, latar: string, warna: string, w: number, h: number): void {
+    c.clearRect(0, 0, w, h);
+    kotakBulat(c, 4, 4, w - 8, h - 8, 18);
+    c.fillStyle = latar;
+    c.fill();
+    c.fillStyle = warna;
+    let ukuran = 44;
+    c.font = `bold ${ukuran}px system-ui, sans-serif`;
+    while (c.measureText(teks).width > w - 40 && ukuran > 20) {
+      ukuran -= 2;
+      c.font = `bold ${ukuran}px system-ui, sans-serif`;
+    }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(teks, w / 2, h / 2 + 2);
+  }
+
+  private gambarLabel(d: Lahan, punya: boolean, aktif: boolean, terkunci: boolean, bisaBeli: boolean, rival: string | null): void {
     const c = d.label.c;
     c.clearRect(0, 0, 512, 176);
     const sorot = this.hover === d.l.id || this.dipilih === d.l.id;
-    const latar = aktif ? '#1e3a5f' : punya ? '#2f6a4a' : terkunci ? '#6b6560' : '#fffdf8';
-    const teks = punya || terkunci ? '#ffffff' : '#221d19';
+    const latar = aktif ? '#1e3a5f' : punya ? '#2f6a4a' : rival ? '#a5432f' : terkunci ? '#6b6560' : '#fffdf8';
+    const teks = punya || terkunci || rival ? '#ffffff' : '#221d19';
     c.font = '600 40px system-ui, sans-serif';
-    const baris2 = punya ? (aktif ? 'Cabang aktif' : 'Cabangmu · ketuk untuk masuk') : terkunci ? `Terkunci · butuh level ${d.l.minLevel}` : `Dijual · Rp ${(d.l.harga / 1e6).toLocaleString('id-ID')} jt`;
+    const baris2 = punya ? (aktif ? 'Cabang aktif' : 'Cabangmu · ketuk untuk masuk')
+      : rival ? `${rival} · alih Rp ${(hargaAmbilAlih(d.l.id) / 1e6).toLocaleString('id-ID')} jt`
+        : terkunci ? `Terkunci · butuh level ${d.l.minLevel}` : `Dijual · Rp ${(d.l.harga / 1e6).toLocaleString('id-ID')} jt`;
     c.font = '500 30px system-ui, sans-serif';
     const lebar = Math.min(500, Math.max(c.measureText(baris2).width, (() => { c.font = '600 40px system-ui, sans-serif'; return c.measureText(d.l.nama).width; })()) + 52);
     const x = (512 - lebar) / 2;
@@ -787,7 +906,9 @@ export class PetaKota {
     c.font = '600 40px system-ui, sans-serif';
     c.fillText(d.l.nama, 256, 52);
     c.font = '500 30px system-ui, sans-serif';
-    c.fillStyle = punya || terkunci ? 'rgba(255,255,255,0.85)' : bisaBeli ? '#2f7a4a' : '#a5432f';
+    // Baris kedua dikecilkan bila terlalu panjang untuk kanvas.
+    for (let u = 30; u > 18 && c.measureText(baris2).width > 470; u -= 2) c.font = `500 ${u}px system-ui, sans-serif`;
+    c.fillStyle = punya || terkunci || rival ? 'rgba(255,255,255,0.88)' : bisaBeli ? '#2f7a4a' : '#a5432f';
     c.fillText(baris2, 256, 100);
     d.label.tekstur.needsUpdate = true;
   }
@@ -882,6 +1003,15 @@ export class PetaKota {
       else m.grup.position.set(m.garis, 0, m.pos);
     }
 
+    this.gerakKurir(t);
+    for (const d of this.lahan.values()) {
+      if (!d.acara.grup.visible) continue;
+      for (const o of d.acara.grup.children) {
+        if (typeof o.userData.kibar === 'number') o.rotation.y = Math.sin(t * 3 + o.userData.kibar) * 0.35;
+      }
+      d.acara.sprite.position.y = 7.2 + Math.sin(t * 2) * 0.15;
+    }
+
     const aktif = this.lahan.get(this.aktif);
     if (aktif) {
       this.penanda.position.set(aktif.grup.position.x, 3.2 + Math.sin(t * 2.4) * 0.25, aktif.grup.position.z);
@@ -922,6 +1052,108 @@ export class PetaKota {
     this.kontrol.update();
     this.renderer.render(this.scene, this.kamera);
   };
+
+  /* ---------------- kurir ---------------- */
+
+  private buatKurir(warna: number): Kurir {
+    const g = new THREE.Group();
+    const badan = kotak(0.7, 0.28, 0.3, bahan(warna, { roughness: 0.5 }), 0.18);
+    const kotakPaket = kotak(0.34, 0.3, 0.34, bahan(0xd9a53b), 0.46);
+    kotakPaket.position.x = -0.22;
+    const tubuh = kotak(0.2, 0.36, 0.24, bahan(0x1e3a5f), 0.46);
+    tubuh.position.x = 0.1;
+    const kepala = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), bahan(0xf2f2f2));
+    kepala.position.set(0.1, 0.96, 0);
+    for (const x of [-0.24, 0.26]) {
+      const roda = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 10), bahan(0x222222));
+      roda.rotation.x = Math.PI / 2;
+      roda.position.set(x, 0.12, 0);
+      g.add(roda);
+    }
+    g.add(badan, kotakPaket, tubuh, kepala);
+    g.scale.setScalar(1.3);
+    this.scene.add(g);
+    const pin = new THREE.Group();
+    const bola = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), bahan(0x3d6aa8, { emissive: 0x1e3a5f, emissiveIntensity: 0.4 }));
+    bola.position.y = 0.75;
+    const ujung = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 12), bahan(0x3d6aa8));
+    ujung.rotation.x = Math.PI;
+    ujung.position.y = 0.3;
+    pin.add(bola, ujung);
+    this.scene.add(pin);
+    return { grup: g, pin, jalur: [], panjang: [], bebas: -1, dipakai: false };
+  }
+
+  /** Jalur kurir menyusuri jalan: keluar ke jalan terdekat, menyusuri jalan, lalu masuk ke rumah tujuan. */
+  private aturJalur(k: Kurir, dari: THREE.Vector3, ke: THREE.Vector3): void {
+    const zJalan = jalanTerdekat(dari.z);
+    const xJalan = jalanTerdekat(ke.x);
+    k.jalur = [
+      new THREE.Vector3(dari.x, 0.2, dari.z),
+      new THREE.Vector3(dari.x, 0.2, zJalan),
+      new THREE.Vector3(xJalan, 0.2, zJalan),
+      new THREE.Vector3(xJalan, 0.2, ke.z),
+      new THREE.Vector3(ke.x, 0.2, ke.z),
+    ];
+    k.panjang = [0];
+    for (let i = 1; i < k.jalur.length; i += 1) k.panjang.push(k.panjang[i - 1] + k.jalur[i].distanceTo(k.jalur[i - 1]));
+  }
+
+  private titikJalur(k: Kurir, u: number): { p: THREE.Vector3; arah: THREE.Vector3 } {
+    const total = k.panjang[k.panjang.length - 1] || 1;
+    const jarak = THREE.MathUtils.clamp(u, 0, 1) * total;
+    for (let i = 1; i < k.jalur.length; i += 1) {
+      if (jarak <= k.panjang[i] || i === k.jalur.length - 1) {
+        const seg = Math.max(1e-6, k.panjang[i] - k.panjang[i - 1]);
+        const f = THREE.MathUtils.clamp((jarak - k.panjang[i - 1]) / seg, 0, 1);
+        return { p: k.jalur[i - 1].clone().lerp(k.jalur[i], f), arah: k.jalur[i].clone().sub(k.jalur[i - 1]) };
+      }
+    }
+    return { p: k.jalur[0].clone(), arah: new THREE.Vector3(1, 0, 0) };
+  }
+
+  private gerakKurir(t: number): void {
+    for (const k of this.kurir.values()) k.dipakai = false;
+    const sim = this.sim;
+    if (sim && this.rumah.length > 0) {
+      const menitHalus = this.menit + Math.min(1, (performance.now() - this.waktuUpdate) / 1000);
+      for (const c of daftarCabang(sim)) {
+        const asal = this.lahan.get(c.lokasi);
+        if (!asal) continue;
+        (c.kurirBebas ?? []).forEach((bebas, i) => {
+          const sisa = bebas - menitHalus;
+          if (sisa <= 0 || sisa > WAKTU_ANTAR) return;
+          const kunci = `${c.lokasi}-${i}`;
+          let k = this.kurir.get(kunci);
+          if (!k) {
+            k = this.buatKurir([0x3d6aa8, 0xd65a4a, 0x2f7a6b, 0x8b5aa0][i % 4]);
+            this.kurir.set(kunci, k);
+          }
+          if (k.bebas !== bebas) {
+            k.bebas = bebas;
+            const tujuan = this.rumah[hashKurir(`${kunci}:${bebas}`) % this.rumah.length];
+            this.aturJalur(k, asal.grup.position, tujuan);
+          }
+          k.dipakai = true;
+          // Separuh waktu berangkat, separuh pulang.
+          const f = 1 - sisa / WAKTU_ANTAR;
+          const pergi = f < 0.5;
+          const u = pergi ? f * 2 : (1 - f) * 2;
+          const { p, arah } = this.titikJalur(k, u);
+          if (!pergi) arah.multiplyScalar(-1);
+          k.grup.position.set(p.x, 0.15 + Math.abs(Math.sin(t * 18)) * 0.03, p.z);
+          if (arah.lengthSq() > 1e-6) k.grup.rotation.y = Math.atan2(-arah.z, arah.x);
+          const akhir = k.jalur[k.jalur.length - 1];
+          k.pin.position.set(akhir.x, 2.2 + Math.sin(t * 3) * 0.2, akhir.z);
+          k.pin.visible = pergi;
+        });
+      }
+    }
+    for (const k of this.kurir.values()) {
+      k.grup.visible = k.dipakai;
+      if (!k.dipakai) k.pin.visible = false;
+    }
+  }
 
   hancur(): void {
     cancelAnimationFrame(this.bingkai);

@@ -46,6 +46,84 @@ export interface Pesanan {
   langganan: boolean;
   /** Dibayar dari kuota paket member, bukan saat diantar. */
   member: boolean;
+  /** Id kontrak B2B bila pesanan ini kiriman rutin klien. */
+  kontrak?: number | null;
+  /** Id pelanggan unik (Bu Ningsih, Mas Arif, ...) bila pesanan ini milik mereka. */
+  tokoh?: string | null;
+  /** Id layanan khusus yang butuh alat (sepatu, boneka, dry clean). */
+  layanan?: string | null;
+}
+
+export type SifatStaf = 'biasa' | 'rajin' | 'ceroboh' | 'ramah' | 'cepat';
+export type Pemasok = 'hemat' | 'standar' | 'premium';
+export type PilihanKomplain = 'maaf' | 'ganti' | 'abaikan';
+
+/** Laundry saingan yang buka di lahan kosong peta kota. */
+export interface Saingan {
+  lokasi: string;
+  nama: string;
+  /** Sisa daya tahan dalam hari. Habis berarti bangkrut. */
+  tahan: number;
+  /** Pengali pelanggan cabang di dekatnya, misalnya 0,8. */
+  kuat: number;
+}
+
+export interface AcaraKawasan {
+  id: string;
+  lokasi: string;
+  sisa: number;
+}
+
+/** Kontrak cucian rutin dari usaha lain: tiap pagi ada kiriman yang harus selesai sebelum jam tertentu. */
+export interface Kontrak {
+  id: number;
+  nama: string;
+  kain: string;
+  ikon: string;
+  lokasi: string;
+  kg: number;
+  perKg: number;
+  /** Batas selesai tiap hari, dalam menit sejak toko buka. */
+  jam: number;
+  hari: number;
+  sisaHari: number;
+  denda: number;
+  peringatan: number;
+  /** Menit terakhir tawaran berlaku. Untuk kontrak aktif tidak dipakai. */
+  berlaku: number;
+}
+
+export interface Komplain {
+  id: number;
+  nama: string;
+  masalah: string;
+  harga: number;
+  /** Ganti rugi penuh bila pelanggan dibayar ganti. */
+  nilai: number;
+  berlaku: number;
+  lokasi: string;
+}
+
+export interface Waralaba {
+  id: number;
+  nama: string;
+  kota: string;
+  biaya: number;
+  royalti: number;
+  hari: number;
+  sisaHari: number;
+  dibayar: number;
+  kecewa: number;
+  berlaku: number;
+}
+
+export interface StatCabang {
+  masukHari: number;
+  masukTotal: number;
+  selesaiHari: number;
+  selesaiTotal: number;
+  telatHari: number;
+  telatTotal: number;
 }
 
 export type Cuaca = 'cerah' | 'mendung' | 'hujan';
@@ -153,6 +231,35 @@ export interface SimulasiState {
   lencanaDiambil: string[];
   /** Kasir memesan deterjen sendiri saat stok hampir habis. */
   kasirStok: boolean;
+  /** Alat layanan khusus di cabang aktif. */
+  alat: string[];
+  /** Sifat tiap staf di cabang aktif, urut sesuai jumlah staf per peran. */
+  sifat: Record<PeranStaf, SifatStaf[]>;
+  /** Statistik cabang aktif. */
+  stat: StatCabang;
+  saingan: Saingan[];
+  sainganKalah: number;
+  acaraKawasan: AcaraKawasan | null;
+  kontrak: Kontrak[];
+  tawaranKontrak: Kontrak[];
+  idKontrak: number;
+  kontrakSelesai: number;
+  /** Harga jual dalam persen dari harga dasar. */
+  hargaPersen: number;
+  pemasok: Pemasok;
+  komplain: Komplain[];
+  idKomplain: number;
+  /** Sisa menit kabar buruk viral di media sosial. */
+  viral: number;
+  tokohKunjungan: Record<string, number>;
+  /** Cucian yang belum dibayar Mas Arif. */
+  piutang: number;
+  /** Indeks bab cerita yang sedang berjalan. */
+  misi: number;
+  waralaba: Waralaba[];
+  tawaranWaralaba: Waralaba[];
+  idWaralaba: number;
+  waralabaTotal: number;
 }
 
 /** Investor menyetor modal dan menerima persentase laba harian selama beberapa hari. */
@@ -183,6 +290,9 @@ export interface Cabang {
   kasirTolakKilat: boolean;
   dekorasi: string[];
   kurirBebas: number[];
+  alat: string[];
+  sifat: Record<PeranStaf, SifatStaf[]>;
+  stat: StatCabang;
 }
 
 export interface HasilAksi {
@@ -208,6 +318,9 @@ export interface LaporanHari {
   bagiHasil?: number;
   /** Pesanan yang belum selesai saat tutup dan dilanjutkan besok pagi tanpa denda. */
   lanjutBesok?: number;
+  royalti?: number;
+  thr?: number;
+  perCabang?: Array<{ lokasi: string; masuk: number; selesai: number; telat: number; staf: number }>;
 }
 
 export interface PaketPromosi {

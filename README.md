@@ -79,6 +79,25 @@ Biaya promosi masuk laporan keuangan hari itu.
 - Tiap cabang punya mesin, ruangan, staf, dekorasi, dan pesanan sendiri. Uang, reputasi, level, deterjen, dan profil dipakai bersama. Sewa dan listrik dihitung per cabang, gaji untuk semua staf di semua cabang.
 - Cabang yang tidak sedang dibuka tetap berjalan tiap menit. Tanpa staf, pesanannya tertunda; tawaran yang tidak dijawab di cabang itu hilang tanpa denda. Pindah cabang lewat tombol di bawah nama laundry atau di tab Toko. Tiap cabang punya warna dinding sendiri.
 
+## Kota hidup dan bisnis
+
+- **Kalender dan hari besar.** Satu bulan 30 hari: tanggal 1–14 kemarau (lebih jarang hujan), 15–30 musim hujan. Gajian tanggal 1 dan 15 (ramai ×1,2), tahun ajaran baru 11–12 (seragam sekolah), jelang Lebaran 24–26 (ramai ×1,6, gamis dan sarung), Lebaran tanggal 27 (sepi, THR satu hari gaji untuk semua staf), mudik 28–29.
+- **Kejadian kawasan.** Tiap pagi 35% peluang satu kawasan mengadakan acara (wisuda, festival kantor, hari pasar, konser, dan lainnya) yang membuat cabang di sana lebih ramai dan memunculkan order khusus. Terlihat sebagai bendera dan spanduk di peta dan chip di HUD.
+- **Saingan.** Mulai level 3 laundry pesaing bisa muncul di lahan kosong dan menarik pelanggan cabang dalam radius 2 blok (setengah efek sampai 4 blok). Mereka melemah tiap hari, lebih cepat bila reputasimu ≥70, sedang promosi, atau harga ≤90%. Bisa diambil alih seharga 1,3× harga lahan.
+- **Kurir di peta.** Staf antar terlihat mengendarai motor di jalan menuju rumah pelanggan lalu kembali.
+- **Daftar harga sendiri** 70–150%. Lebih murah menarik lebih banyak pelanggan, lebih mahal mengurangi.
+- **Pemasok deterjen**: hemat (Rp 150 rb, noda kurang bersih, lebih sering komplain), standar, premium (Rp 400 rb, bintang lebih baik).
+- **Layanan baru** per cabang dengan alat: cuci sepatu (level 3), boneka (level 4), karpet (level 5, mesin L2), dry clean (level 6, mesin L2).
+- **Kontrak B2B** mulai level 4: hotel, kos, klinik, dan lainnya mengirim cucian tiap pagi dengan tarif per kg dan batas jam. Telat kena denda, tiga kali telat kontrak putus. Tuntas tanpa telat dapat bonus.
+- **Sifat staf**: rajin, cepat, ramah, ceroboh, atau biasa. Pelatihan Rp 750 rb memperbaiki sifat. Staf bisa diberhentikan dengan pesangon satu hari gaji.
+- **Komplain**: ganti rugi penuh (reputasi +1), minta maaf dengan voucher, atau abaikan (bisa viral: reputasi −8 dan pelanggan berkurang 12 jam). Tidak ditanggapi 3 jam dianggap diabaikan.
+- **Pelanggan unik**: Bu Ningsih, Mas Arif, Pak Haji Darto, Mbak Vina, Kakek Slamet, masing-masing dengan cerita dan efek sendiri. Bintang 1–2 membuat mereka tidak kembali.
+- **Cerita 8 bab** dengan hadiah Rp 500 rb sampai Rp 10 juta, dari 10 pesanan pertama sampai 6 cabang.
+- **Waralaba** mulai level 8, 3 cabang, reputasi 70: jual lisensi merek ke kota lain dan terima royalti harian selama 30 hari. Reputasi di bawah 45 tiga hari berturut-turut membuat mitra memutus kontrak.
+- **Statistik per cabang** di Keuangan dan struk laporan harian.
+- **Tutorial** 6 langkah untuk pemain baru, bisa dilewati dan diulang dari Pengaturan.
+- **Simpan ke berkas / kode simpanan** di Pengaturan untuk pindah perangkat. Login akun butuh server sehingga belum tersedia.
+
 ## Keuangan
 
 - Tab Keuangan berisi kas, laba hari ini, grafik laba 7 hari, investor, bank, biaya operasional, dan laporan harian.

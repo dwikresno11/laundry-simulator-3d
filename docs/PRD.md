@@ -81,7 +81,9 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 - **Antrean**: tawaran, antrean dengan satu pilihan mesin, sedang dikerjakan, siap diantar. Target: menerima dan memulai pesanan di bawah 10 detik, tiga ketukan.
 - **Mesin**: tiga sub tab per jenis dengan jumlah/kuota, status, progres, perbaiki, naik level.
-- **Toko**: mesin baru, promosi, ruangan, perlengkapan, bank, staf.
+- **Toko**: mesin baru, promosi, ruangan, perlengkapan, staf dengan sifat, latih, dan berhentikan.
+- **Bisnis**: cerita per bab, kontrak B2B, daftar harga, pemasok deterjen, layanan per cabang, saingan, waralaba.
+- **Keuangan**: kas, laba 7 hari, kinerja per cabang, investor, bank.
 - **Laporan**: ringkasan, laporan harian, biaya operasional, profil, pencapaian, reset, catatan.
 - **Popup tutup hari**: pemasukan hijau, pengeluaran merah, hasil akhir profit hari itu.
 - **Adegan 3D**: diorama isometrik yang hidup: pelanggan berjalan masuk, antre, duduk, dan pulang; staf berjalan ke mesin; keranjang berpindah antar tahap; mesin bergetar dengan air, uap, dan asap; cahaya dan jam dinding mengikuti jam permainan. Klik mesin membuka panel mesin, klik pelanggan atau keranjang membuka panel pesanan, mode layar penuh tersedia.
@@ -103,9 +105,7 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 ## Yang belum diputuskan
 
 - Akun login dan simpanan di server (ditunda).
-- Komplain pelanggan dan tips.
-- Kontrak langganan hotel, kos, atau klinik dengan volume dan denda tetap.
-- Hari raya dan genset untuk listrik padam.
+- Genset untuk listrik padam.
 - Kurir antar-jemput dengan radius dan ongkos bensin.
-- Beberapa slot simpanan atau sinkronisasi antar perangkat.
+- Beberapa slot simpanan atau sinkronisasi otomatis antar perangkat (sekarang manual lewat berkas atau kode simpanan).
 - Apakah laporan harian perlu diekspor ke berkas.

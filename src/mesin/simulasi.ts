@@ -1,5 +1,5 @@
 import { TAHAP } from './tipe';
-import type { Cabang, Cuaca, HasilAksi, Investor, IdAcara, JenisMesin, LaporanHari, Mesin, PaketPromosi, PeranStaf, Pesanan, SimulasiState, TargetHarian } from './tipe';
+import type { Cabang, Cuaca, HasilAksi, Investor, IdAcara, JenisMesin, Komplain, Kontrak, LaporanHari, Mesin, PaketPromosi, Pemasok, PeranStaf, Pesanan, PilihanKomplain, SifatStaf, SimulasiState, StatCabang, TargetHarian, Waralaba } from './tipe';
 
 export const HARGA_MESIN: Record<JenisMesin, number> = { cuci: 1800000, kering: 1500000, setrika: 900000 };
 export const NAMA_MESIN: Record<JenisMesin, string> = {
@@ -51,7 +51,9 @@ export function peluangPelanggan(s: SimulasiState): number {
   const cuaca = s.cuaca === 'hujan' ? FAKTOR_HUJAN : 1;
   const saingan = s.acara?.id === 'saingan' ? FAKTOR_SAINGAN : 1;
   const lokasi = infoLokasi(s.lokasi ?? 'pusat').ramai;
-  return dasar * cuaca * saingan * lokasi;
+  const besar = kalender(hari(s.menit)).besar?.ramai ?? 1;
+  const viral = (s.viral ?? 0) > 0 ? FAKTOR_VIRAL : 1;
+  return dasar * cuaca * saingan * lokasi * besar * viral * faktorHarga(s) * faktorSaingan(s) * faktorKawasan(s);
 }
 
 /* ---------- Fitur lanjutan: cuaca, acara, staf, dekorasi, servis, ulasan, langganan, target ---------- */
@@ -247,6 +249,7 @@ export function infoLokasi(id: string): Lokasi {
 
 const KUNCI_CABANG = [
   'lokasi', 'mesin', 'pesanan', 'ruangan', 'stafLaundry', 'stafAntar', 'stafKasir', 'stafInfo', 'kasirTolakKilat', 'dekorasi', 'kurirBebas',
+  'alat', 'sifat', 'stat',
 ] as const;
 
 /** Data cabang yang sedang aktif, diambil dari kolom utama state. */
@@ -395,9 +398,11 @@ function buatPesanan(s: SimulasiState): Pesanan {
   let minLevel = 1;
   let putaranCuci = 1;
   let kilat = false;
-  const undian = acak(s);
-  if (undian < 0.12) {
-    const k = KHUSUS[Math.floor(acak(s) * KHUSUS.length)];
+  let layanan: string | null = null;
+  const spesial = pilihSpesial(s);
+  if (spesial) {
+    const k = spesial.k;
+    layanan = spesial.layanan;
     khusus = k.nama;
     kain = { nama: k.nama, ikon: k.ikon };
     kg = k.kg[0] + Math.floor(acak(s) * (k.kg[1] - k.kg[0] + 1));
@@ -407,11 +412,18 @@ function buatPesanan(s: SimulasiState): Pesanan {
     minLevel = k.minLevel;
     putaranCuci = k.putaran;
     if (k.nama === 'Seragam sekolah') diantar = true;
-  } else if (undian < 0.26) {
+    if (spesial.kilat && acak(s) < 0.5) {
+      kilat = true;
+      harga = Math.round((harga * 1.7) / 1000) * 1000;
+      jendela = Math.max(60, Math.round(jendela * 0.6));
+    }
+  } else if (acak(s) < 0.16) {
     kilat = true;
     harga = Math.round((harga * 1.7) / 1000) * 1000;
     jendela = Math.max(50, Math.round(jendela * 0.5));
   }
+  // Harga jual mengikuti daftar harga toko.
+  harga = Math.max(5000, Math.round((harga * (s.hargaPersen ?? 100)) / 100 / 1000) * 1000);
 
   // Pelanggan tetap yang tidak sedang punya pesanan aktif bisa datang lagi.
   let nama = NAMA[Math.floor(acak(s) * NAMA.length)];
@@ -426,6 +438,20 @@ function buatPesanan(s: SimulasiState): Pesanan {
     nama = p.nama;
     langganan = true;
     member = p.memberKg >= kg;
+  }
+  // Sesekali pelanggan unik dengan ceritanya sendiri datang.
+  let tokoh: string | null = null;
+  if (!langganan && level(s) >= 2 && acak(s) < PELUANG_TOKOH) {
+    const bebas = TOKOH.filter((t) => !aktif.has(t.nama) && (s.tokohKunjungan?.[t.id] ?? 0) >= 0);
+    if (bebas.length > 0) {
+      const t = bebas[Math.floor(acak(s) * bebas.length)];
+      tokoh = t.id;
+      nama = t.nama;
+      if (t.id === 'slamet') {
+        diantar = false;
+        jendela = Math.round(jendela * 1.6);
+      }
+    }
   }
   if (!diantar) jendela += tambahanSabar(s);
   s.jumlahPesanan += 1;
@@ -450,6 +476,9 @@ function buatPesanan(s: SimulasiState): Pesanan {
     pakaiDeterjen: false,
     langganan,
     member,
+    kontrak: null,
+    tokoh,
+    layanan,
   };
 }
 
@@ -516,6 +545,28 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     kasirStok: true,
     levelBonus: 1,
     lencanaDiambil: [],
+    alat: [],
+    sifat: { laundry: [], antar: [], kasir: [] },
+    stat: statBaru(),
+    saingan: [],
+    sainganKalah: 0,
+    acaraKawasan: null,
+    kontrak: [],
+    tawaranKontrak: [],
+    idKontrak: 0,
+    kontrakSelesai: 0,
+    hargaPersen: 100,
+    pemasok: 'standar',
+    komplain: [],
+    idKomplain: 0,
+    viral: 0,
+    tokohKunjungan: {},
+    piutang: 0,
+    misi: 0,
+    waralaba: [],
+    tawaranWaralaba: [],
+    idWaralaba: 0,
+    waralabaTotal: 0,
   };
   s.mesin = mesinAwal(s);
   for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
@@ -544,7 +595,16 @@ export function normalisasi(s: SimulasiState): SimulasiState {
   for (const c of [s as unknown as Cabang, ...s.cabang]) {
     if (!Array.isArray(c.kurirBebas)) c.kurirBebas = [];
     while (c.kurirBebas.length < c.stafAntar) c.kurirBebas.push(0);
+    if (!Array.isArray(c.alat)) c.alat = [];
+    if (!c.stat) c.stat = statBaru();
+    if (!c.sifat) c.sifat = { laundry: [], antar: [], kasir: [] };
+    for (const peran of ['laundry', 'antar', 'kasir'] as PeranStaf[]) {
+      if (!Array.isArray(c.sifat[peran])) c.sifat[peran] = [];
+      while (c.sifat[peran].length < jumlahStaf(c, peran)) c.sifat[peran].push('biasa');
+    }
   }
+  // Cabang aktif berbagi objek dengan kolom utama state.
+  s.cabang[s.cabangAktif] = ambilCabang(s);
   for (const m of s.mesin) if (typeof m.aus !== 'number') m.aus = 0;
   for (const p of s.pesanan) {
     if (typeof p.diantar !== 'boolean') p.diantar = false;
@@ -582,7 +642,9 @@ function buatTarget(s: SimulasiState): TargetHarian {
 }
 
 function gantiCuaca(s: SimulasiState, lama: Cuaca): void {
-  const r = acak(s);
+  // Musim hujan membuat hujan lebih sering, kemarau lebih jarang.
+  const musim = kalender(hari(s.menit)).musim;
+  const r = Math.min(0.999, acak(s) * (musim === 'hujan' ? 0.65 : 1.3));
   // Cuaca cenderung bertahan atau bergeser bertahap.
   let baru: Cuaca;
   if (lama === 'hujan') baru = r < 0.45 ? 'hujan' : r < 0.85 ? 'mendung' : 'cerah';
@@ -613,6 +675,7 @@ function mulaiHari(s: SimulasiState): void {
     }
   }
   catat(s, `Target hari ini: ${s.target.teks}. Hadiah Rp ${s.target.hadiah.toLocaleString('id-ID')}.`);
+  mulaiHariKota(s);
   s.tawaranInvestor = s.tawaranInvestor.filter((t) => t.berlaku > s.menit);
   if (level(s) >= LEVEL_INVESTOR && s.reputasi >= 60 && s.utang === 0 && s.pinjaman <= plafonBank(s) * 0.5
     && s.tawaranInvestor.length < 2 && s.investor.length < MAKS_INVESTOR && acak(s) < 0.25) {
@@ -707,8 +770,9 @@ function jalankanAcara(s: SimulasiState, id: IdAcara): void {
 
 function pakaiEnergi(s: SimulasiState, peran: PeranStaf, n: number): void {
   const info = s.stafInfo[peran];
-  // Beban dibagi rata ke semua staf dengan peran yang sama.
-  info.energi = Math.max(0, info.energi - n / Math.max(1, jumlahStaf(s, peran)));
+  // Beban dibagi rata ke semua staf dengan peran yang sama. Staf rajin lebih hemat tenaga.
+  const hemat = 1 - 0.3 * porsiSifat(s, peran, 'rajin');
+  info.energi = Math.max(0, info.energi - (n * hemat) / Math.max(1, jumlahStaf(s, peran)));
   info.xp += 1;
 }
 
@@ -720,7 +784,7 @@ function stafSiap(s: SimulasiState, peran: PeranStaf): boolean {
 /** Pengali durasi mesin bila dikerjakan staf laundry: skill mempercepat, lelah memperlambat. */
 export function faktorStaf(s: SimulasiState): number {
   const info = s.stafInfo.laundry;
-  return (1 - 0.05 * (levelStaf(info.xp) - 1)) * (info.energi < BATAS_LELAH ? 1.3 : 1);
+  return (1 - 0.05 * (levelStaf(info.xp) - 1)) * (info.energi < BATAS_LELAH ? 1.3 : 1) * (1 - 0.12 * porsiSifat(s, 'laundry', 'cepat'));
 }
 
 function lepas(m: SimulasiState['mesin'][number]): void {
@@ -738,7 +802,7 @@ function catatKeluar(s: SimulasiState, n: number): void {
 }
 
 /** Bintang 1 sampai 5 dari ketepatan waktu, noda, parfum, kilat, dan kenyamanan ruang tunggu. */
-export function hitungBintang(s: SimulasiState, p: Pesanan): { bintang: number; alasan: string } {
+export function hitungBintang(s: SimulasiState, p: Pesanan, ramah = false): { bintang: number; alasan: string } {
   let b = 3;
   const alasan: Array<[number, string]> = [];
   const jendela = Math.max(1, p.tenggat - p.datang);
@@ -751,8 +815,14 @@ export function hitungBintang(s: SimulasiState, p: Pesanan): { bintang: number; 
     alasan.push([-0.5, 'Hampir telat']);
   }
   if (p.noda >= 2) {
-    b += p.pakaiDeterjen ? 0.5 : -0.5;
-    alasan.push(p.pakaiDeterjen ? [0.5, 'Noda hilang bersih'] : [-0.5, 'Noda masih membekas']);
+    const mutu = PEMASOK[s.pemasok ?? 'standar'];
+    const nilai = p.pakaiDeterjen ? mutu.bintang : -0.5;
+    b += nilai;
+    alasan.push(p.pakaiDeterjen ? [nilai, mutu.alasan] : [-0.5, 'Noda masih membekas']);
+  }
+  if (ramah) {
+    b += 0.5;
+    alasan.push([0.5, 'Stafnya ramah']);
   }
   if (s.parfum > 0) {
     b += s.parfum * 0.25;
@@ -778,16 +848,42 @@ export function hitungBintang(s: SimulasiState, p: Pesanan): { bintang: number; 
   return { bintang, alasan: alasan[0]?.[1] ?? 'Rapi dan bersih' };
 }
 
-function bayarAntar(s: SimulasiState, p: Pesanan): void {
-  const { bintang, alasan } = hitungBintang(s, p);
-  const tetap = s.langganan.find((x) => x.nama === p.nama);
+function bayarAntar(s: SimulasiState, p: Pesanan, oleh: PeranStaf | null = null): void {
+  const ramah = oleh !== null && (s.sifat?.[oleh] ?? []).includes('ramah');
+  const { bintang, alasan } = hitungBintang(s, p, ramah);
+  const tetap = p.tokoh ? undefined : s.langganan.find((x) => x.nama === p.nama);
   let terima = 0;
+  let catatTokoh = '';
   if (p.member && tetap && tetap.memberKg >= p.kg) {
     tetap.memberKg -= p.kg;
   } else {
     terima = Math.round(p.harga * (1 + s.parfum * 0.08));
+    if (p.tokoh === 'arif') {
+      if (s.piutang > 0) {
+        const lunas = Math.round((s.piutang * 1.1) / 1000) * 1000;
+        s.uang += lunas;
+        catatMasuk(s, lunas);
+        catatStat(s, lunas);
+        catatTokoh += ` Mas Arif melunasi cucian sebelumnya plus 10%: Rp ${lunas.toLocaleString('id-ID')}.`;
+        s.piutang = 0;
+      } else if (acak(s) < 0.5) {
+        s.piutang += terima;
+        catatTokoh += ' Mas Arif minta bayar belakangan, uang kirimannya belum masuk.';
+        terima = 0;
+      }
+    }
+    if (p.tokoh === 'darto' && bintang >= 4) {
+      const tip = Math.round((p.harga * 0.3) / 1000) * 1000;
+      terima += tip;
+      catatTokoh += ` Pak Haji Darto memberi tip Rp ${tip.toLocaleString('id-ID')}.`;
+    }
     s.uang += terima;
     catatMasuk(s, terima);
+    catatStat(s, terima);
+  }
+  if (s.stat) {
+    s.stat.selesaiHari += 1;
+    s.stat.selesaiTotal += 1;
   }
   s.selesai += 1;
   s.selesaiHari += 1;
@@ -795,7 +891,9 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
   p.status = 'selesai';
   p.mesinId = null;
   // Empat bintang menaikkan reputasi sebesar NAIK_REPUTASI; lima lebih, dua ke bawah menurunkan.
-  if (s.menit <= p.tenggat) s.reputasi = jepit(s.reputasi + (NAIK_REPUTASI * (bintang - 2)) / 2, 0, 100);
+  // Ulasan Mbak Vina dibaca ribuan pengikut: pengaruhnya ke reputasi tiga kali lipat.
+  const kali = p.tokoh === 'vina' ? 3 : 1;
+  if (s.menit <= p.tenggat) s.reputasi = jepit(s.reputasi + (kali * NAIK_REPUTASI * (bintang - 2)) / 2, 0, 100);
   s.bintangTotal += bintang;
   s.bintangJumlah += 1;
   s.bintangHari += bintang;
@@ -809,8 +907,10 @@ function bayarAntar(s: SimulasiState, p: Pesanan): void {
     s.langganan.push({ nama: p.nama, kunjungan: 1, puas: bintang, memberKg: 0 });
     s.langganan = s.langganan.slice(-12);
   }
-  const bayar = terima > 0 ? `Masuk Rp ${terima.toLocaleString('id-ID')}` : `Dipotong kuota member ${p.kg} kg`;
-  catat(s, `${p.nama} menerima ${p.kain} ${p.kg} kg. ${bayar}. Ulasan ${bintang} bintang: ${alasan}.`);
+  const bayar = terima > 0 ? `Masuk Rp ${terima.toLocaleString('id-ID')}` : p.member ? `Dipotong kuota member ${p.kg} kg` : 'Belum dibayar';
+  catat(s, `${p.nama} menerima ${p.kain} ${p.kg} kg. ${bayar}. Ulasan ${bintang} bintang: ${alasan}.${catatTokoh}`);
+  if (p.tokoh) kunjunganTokoh(s, p.tokoh, bintang);
+  cekKomplain(s, p);
 }
 
 function akumulasiTagihan(s: SimulasiState): void {
@@ -870,6 +970,13 @@ function tutupHari(s: SimulasiState): void {
   }
   const bintangHari = s.bintangHariJumlah > 0 ? Math.round((s.bintangHari / s.bintangHariJumlah) * 10) / 10 : null;
   s.tagihanGaji = GAJI_HARIAN * totalStafSemua(s);
+  const thr = kalender(hari(s.menit)).besar?.id === 'lebaran' ? GAJI_HARIAN * totalStafSemua(s) : 0;
+  if (thr > 0) {
+    s.tagihanGaji += thr;
+    catat(s, `Lebaran: THR untuk ${totalStafSemua(s)} staf Rp ${thr.toLocaleString('id-ID')} ikut dibayar malam ini.`);
+  }
+  const royalti = bayarRoyalti(s);
+  tutupKontrak(s);
   const listrik = s.tagihanListrik;
   const air = s.tagihanAir;
   const sewa = s.tagihanSewa;
@@ -893,7 +1000,11 @@ function tutupHari(s: SimulasiState): void {
     target,
     bagiHasil,
     lanjutBesok: 0,
+    royalti,
+    thr,
+    perCabang: rekapCabang(s),
   };
+  tutupSaingan(s);
   s.laporanTerakhir = laporan;
   s.riwayatLaporan = [laporan, ...s.riwayatLaporan].slice(0, 7);
   s.masukHari = 0;
@@ -959,6 +1070,15 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
       s.acara = null;
     }
   }
+  if ((s.viral ?? 0) > 0) {
+    s.viral -= 1;
+    if (s.viral === 0) catat(s, 'Kabar buruk di media sosial sudah dilupakan orang.');
+  }
+  if (s.acaraKawasan) {
+    s.acaraKawasan.sisa -= 1;
+    if (s.acaraKawasan.sisa <= 0) s.acaraKawasan = null;
+  }
+  for (const k of (s.komplain ?? []).filter((x) => x.berlaku <= s.menit)) selesaikanKomplain(s, k, 'abaikan', true);
   if (s.promosiSisa > 0) {
     s.promosiSisa -= 1;
     if (s.promosiSisa === 0) {
@@ -1033,7 +1153,12 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
     if (latar && tawaran) continue;
     s.telat += 1;
     s.telatHari += 1;
+    if (s.stat) {
+      s.stat.telatHari += 1;
+      s.stat.telatTotal += 1;
+    }
     s.reputasi = jepit(s.reputasi - 2, 0, 100);
+    if (p.kontrak) dendaKontrak(s, p.kontrak);
     if (p.mesinId !== null) {
       const m = s.mesin.find((x) => x.id === p.mesinId);
       if (m) lepas(m);
@@ -1056,7 +1181,7 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
       if ((s.stafKasir ?? 0) <= 0 || !stafSiap(s, 'kasir')) continue;
       pakaiEnergi(s, 'kasir', 1.5);
     }
-    bayarAntar(s, p);
+    bayarAntar(s, p, p.diantar ? 'antar' : 'kasir');
   }
 
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
@@ -1082,7 +1207,8 @@ function mesinCocok(q: Pesanan, m: Mesin): boolean {
 export function perkiraanDurasi(s: SimulasiState, q: Pesanan, mm: Mesin): number {
   const pakaiDeterjen = mm.jenis === 'cuci' && q.noda > 0 && s.deterjen > 0;
   const dasar = q.kg * MENIT_PER_KG[mm.jenis] / mm.level;
-  const tambah = mm.jenis === 'cuci' ? q.noda * (pakaiDeterjen ? MENIT_NODA_DETERJEN : MENIT_NODA) : 0;
+  const menitNoda = pakaiDeterjen ? PEMASOK[s.pemasok ?? 'standar'].noda : MENIT_NODA;
+  const tambah = mm.jenis === 'cuci' ? q.noda * menitNoda : 0;
   const hujan = mm.jenis === 'kering' && s.cuaca === 'hujan' ? FAKTOR_KERING_HUJAN : 1;
   return Math.max(5, Math.ceil((dasar + tambah) * hujan));
 }
@@ -1300,13 +1426,14 @@ export const BATAS_STOK_DETERJEN = 1;
 function kasirPesanDeterjen(s: SimulasiState): void {
   if (!s.kasirStok || s.deterjen > BATAS_STOK_DETERJEN) return;
   if (!daftarCabang(s).some((c) => (c.stafKasir ?? 0) > 0)) return;
-  if (s.uang < HARGA_DETERJEN * 2) return;
-  s.uang -= HARGA_DETERJEN;
-  catatKeluar(s, HARGA_DETERJEN);
-  s.biayaDibayar += HARGA_DETERJEN;
-  s.biayaDeterjen += HARGA_DETERJEN;
+  const harga = hargaDeterjen(s);
+  if (s.uang < harga * 2) return;
+  s.uang -= harga;
+  catatKeluar(s, harga);
+  s.biayaDibayar += harga;
+  s.biayaDeterjen += harga;
   s.deterjen += 5;
-  catat(s, `Stok deterjen tinggal ${s.deterjen - 5}. Kasir memesan 5 takaran, Rp ${HARGA_DETERJEN.toLocaleString('id-ID')}.`);
+  catat(s, `Stok deterjen tinggal ${s.deterjen - 5}. Kasir memesan 5 takaran ${PEMASOK[s.pemasok ?? 'standar'].nama.toLowerCase()}, Rp ${harga.toLocaleString('id-ID')}.`);
 }
 
 export function aksiAturStokKasir(masuk: SimulasiState, nyala: boolean): HasilAksi {
@@ -1316,12 +1443,13 @@ export function aksiAturStokKasir(masuk: SimulasiState, nyala: boolean): HasilAk
 }
 
 export function aksiBeliDeterjen(masuk: SimulasiState): HasilAksi {
-  if (masuk.uang < HARGA_DETERJEN) return gagal(masuk, 'Uang tidak cukup.');
+  const harga = hargaDeterjen(masuk);
+  if (masuk.uang < harga) return gagal(masuk, 'Uang tidak cukup.');
   const s = structuredClone(masuk);
-  s.uang -= HARGA_DETERJEN;
-  catatKeluar(s, HARGA_DETERJEN);
-  s.biayaDibayar += HARGA_DETERJEN;
-  s.biayaDeterjen += HARGA_DETERJEN;
+  s.uang -= harga;
+  catatKeluar(s, harga);
+  s.biayaDibayar += harga;
+  s.biayaDeterjen += harga;
   s.deterjen += 5;
   return { state: s, pesan: 'Lima takaran deterjen masuk stok.' };
 }
@@ -1445,6 +1573,8 @@ export function aksiRekrut(masuk: SimulasiState, jenis: 'laundry' | 'antar' | 'k
   s.uang -= HARGA_REKRUT;
   catatKeluar(s, HARGA_REKRUT);
   s[kunci] = (s[kunci] ?? 0) + 1;
+  const sifat = sifatAcak(s);
+  s.sifat[jenis].push(sifat);
   if (jenis === 'antar') s.kurirBebas.push(s.menit);
   if (jenis === 'kasir') terimaOtomatis(s);
   isiOtomatis(s);
@@ -1454,8 +1584,8 @@ export function aksiRekrut(masuk: SimulasiState, jenis: 'laundry' | 'antar' | 'k
     : jenis === 'antar'
       ? 'mengantar pesanan antar-rumah otomatis'
       : 'menerima tawaran dan menyerahkan pesanan di loket otomatis';
-  catat(s, `${nama} direkrut. Gaji Rp ${GAJI_HARIAN.toLocaleString('id-ID')} per hari, ${tugas}.`);
-  return { state: s, pesan: `${nama} direkrut. Gaji ${rupiahKecil(GAJI_HARIAN)} per hari, ${tugas}.` };
+  catat(s, `${nama} direkrut (${NAMA_SIFAT[sifat].toLowerCase()}). Gaji Rp ${GAJI_HARIAN.toLocaleString('id-ID')} per hari, ${tugas}.`);
+  return { state: s, pesan: `${nama} direkrut, sifatnya ${NAMA_SIFAT[sifat].toLowerCase()}. Gaji ${rupiahKecil(GAJI_HARIAN)} per hari.` };
 }
 
 function rupiahKecil(n: number): string {
@@ -1550,26 +1680,14 @@ export function aksiBeliCabang(masuk: SimulasiState, lokasi: string): HasilAksi 
   if (!l) return gagal(masuk, 'Lokasi tidak ada.');
   if (masuk.cabang.some((c, i) => (i === masuk.cabangAktif ? masuk.lokasi : c.lokasi) === lokasi)) return gagal(masuk, 'Cabang di lokasi itu sudah ada.');
   if (level(masuk) < l.minLevel) return gagal(masuk, `Butuh level ${l.minLevel} untuk membuka cabang ${l.nama}.`);
+  const saingan = (masuk.saingan ?? []).find((x) => x.lokasi === lokasi);
+  if (saingan) return gagal(masuk, `Lahan ini dipakai ${saingan.nama}. Ambil alih tokonya atau tunggu sampai bangkrut.`);
   if (masuk.uang < l.harga) return gagal(masuk, 'Uang tidak cukup untuk membeli bangunan.');
   const s = structuredClone(masuk);
   s.uang -= l.harga;
   s.biayaDibayar += l.harga;
   catatKeluar(s, l.harga);
-  simpanAktif(s);
-  s.cabang.push({
-    lokasi,
-    mesin: mesinAwal(s),
-    pesanan: [],
-    ruangan: 1,
-    stafLaundry: 0,
-    stafAntar: 0,
-    stafKasir: 0,
-    stafInfo: infoStafBaru(),
-    kasirTolakKilat: false,
-    dekorasi: [],
-    kurirBebas: [],
-  });
-  pasangCabang(s, s.cabang.length - 1);
+  bukaCabang(s, lokasi);
   catat(s, `Cabang baru dibuka di ${l.nama}. Bangunan Rp ${l.harga.toLocaleString('id-ID')}.`);
   return { state: s, pesan: `Cabang ${l.nama} dibuka. Rekrut staf supaya cabang tetap jalan saat kamu di cabang lain.` };
 }
@@ -1605,4 +1723,810 @@ export function aksiTolakInvestor(masuk: SimulasiState, id: number): HasilAksi {
   s.tawaranInvestor = s.tawaranInvestor.filter((x) => x.id !== id);
   catat(s, `Tawaran ${t.nama} ditolak.`);
   return { state: s, pesan: `Tawaran ${t.nama} ditolak.` };
+}
+
+/* ================================================================== */
+/* Kota yang hidup: kalender, kawasan, saingan, kontrak, waralaba     */
+/* ================================================================== */
+
+type SpekKhusus = { nama: string; ikon: string; kg: number[]; perKg: number; minLevel: number; putaran: number; tambahWaktu: number };
+
+/* ---------- Kalender: musim dan hari besar ---------- */
+
+export const PANJANG_BULAN = 30;
+export const HARI_BESAR = [
+  { id: 'gajian', nama: 'Hari gajian', tanggal: [1, 15], ramai: 1.2, khusus: null, ket: 'Orang baru gajian, lebih banyak yang mencuci.' },
+  { id: 'ajaran-baru', nama: 'Tahun ajaran baru', tanggal: [11, 12], ramai: 1.25, khusus: 'Seragam sekolah', ket: 'Banyak seragam sekolah masuk.' },
+  { id: 'jelang-lebaran', nama: 'Menjelang Lebaran', tanggal: [24, 25, 26], ramai: 1.6, khusus: 'Gamis dan sarung', ket: 'Cucian menumpuk sebelum hari raya.' },
+  { id: 'lebaran', nama: 'Lebaran', tanggal: [27], ramai: 0.35, khusus: null, ket: 'Hari raya. Toko sepi, staf menerima THR saat tutup.' },
+  { id: 'mudik', nama: 'Musim mudik', tanggal: [28, 29], ramai: 0.55, khusus: null, ket: 'Banyak orang pulang kampung, toko lebih sepi.' },
+] as const;
+
+export type HariBesar = (typeof HARI_BESAR)[number];
+
+/** Satu bulan permainan 30 hari: tanggal 1–14 kemarau, 15–30 musim hujan. */
+export function kalender(h: number): { tanggal: number; musim: 'kemarau' | 'hujan'; besar: HariBesar | null } {
+  const tanggal = ((Math.max(1, h) - 1) % PANJANG_BULAN) + 1;
+  const besar = HARI_BESAR.find((b) => (b.tanggal as readonly number[]).includes(tanggal)) ?? null;
+  return { tanggal, musim: tanggal <= 14 ? 'kemarau' : 'hujan', besar };
+}
+
+/* ---------- Kejadian per kawasan ---------- */
+
+export const ACARA_KAWASAN = [
+  { id: 'festival', lokasi: 'pusat', nama: 'Festival kota', ramai: 1.4, khusus: 'Kostum festival', kilat: false, ket: 'Panggung hiburan di alun-alun.' },
+  { id: 'wisuda', lokasi: 'kampus', nama: 'Wisuda kampus', ramai: 1.7, khusus: 'Toga dan kebaya', kilat: true, ket: 'Mahasiswa butuh toga dan kebaya bersih.' },
+  { id: 'tutup-buku', lokasi: 'kantor', nama: 'Pekan tutup buku', ramai: 1.4, khusus: 'Kemeja kantor', kilat: true, ket: 'Pekerja lembur, kemeja harus cepat bersih.' },
+  { id: 'hajatan', lokasi: 'perumahan', nama: 'Musim hajatan', ramai: 1.5, khusus: 'Taplak dan sarung kursi', kilat: false, ket: 'Warga menggelar pesta, taplak menumpuk.' },
+  { id: 'bersih-gedung', lokasi: 'apartemen', nama: 'Bersih-bersih gedung', ramai: 1.4, khusus: 'Gorden', kilat: false, ket: 'Penghuni mencuci gorden bersamaan.' },
+  { id: 'arus-penumpang', lokasi: 'stasiun', nama: 'Arus penumpang padat', ramai: 1.6, khusus: 'Jaket perjalanan', kilat: true, ket: 'Penumpang titip cuci sebelum berangkat.' },
+  { id: 'hari-pasar', lokasi: 'pasar', nama: 'Hari pasar besar', ramai: 1.8, khusus: 'Celemek dagang', kilat: false, ket: 'Pedagang dan pembeli memenuhi pasar.' },
+  { id: 'konser', lokasi: 'taman', nama: 'Konser di taman', ramai: 1.7, khusus: 'Kostum konser', kilat: true, ket: 'Penonton dan pengisi acara butuh kostum bersih.' },
+] as const;
+
+const KHUSUS_LAIN: SpekKhusus[] = [
+  { nama: 'Kostum festival', ikon: 'gantungan', kg: [2, 4], perKg: 80000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+  { nama: 'Toga dan kebaya', ikon: 'gantungan', kg: [2, 4], perKg: 90000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+  { nama: 'Kemeja kantor', ikon: 'gantungan', kg: [3, 6], perKg: 55000, minLevel: 1, putaran: 1, tambahWaktu: 10 },
+  { nama: 'Taplak dan sarung kursi', ikon: 'handuk', kg: [6, 8], perKg: 42000, minLevel: 1, putaran: 1, tambahWaktu: 40 },
+  { nama: 'Gorden', ikon: 'handuk', kg: [5, 8], perKg: 50000, minLevel: 1, putaran: 1, tambahWaktu: 40 },
+  { nama: 'Jaket perjalanan', ikon: 'kaos', kg: [2, 5], perKg: 60000, minLevel: 1, putaran: 1, tambahWaktu: 10 },
+  { nama: 'Celemek dagang', ikon: 'handuk', kg: [3, 6], perKg: 40000, minLevel: 1, putaran: 1, tambahWaktu: 10 },
+  { nama: 'Kostum konser', ikon: 'gantungan', kg: [2, 4], perKg: 85000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+  { nama: 'Gamis dan sarung', ikon: 'gantungan', kg: [3, 6], perKg: 60000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+];
+
+export function infoAcaraKawasan(id: string) {
+  return ACARA_KAWASAN.find((a) => a.id === id) ?? null;
+}
+
+export function faktorKawasan(s: SimulasiState): number {
+  const a = s.acaraKawasan;
+  if (!a || a.lokasi !== s.lokasi) return 1;
+  return infoAcaraKawasan(a.id)?.ramai ?? 1;
+}
+
+/* ---------- Layanan khusus yang butuh alat ---------- */
+
+export const LAYANAN = [
+  {
+    id: 'sepatu', nama: 'Cuci sepatu', alat: 'Mesin cuci sepatu', harga: 2000000, minLevel: 3,
+    ket: 'Sepatu kotor jadi seperti baru. Laris di kampus.',
+    item: { nama: 'Sepatu', ikon: 'kaos', kg: [1, 3], perKg: 85000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+  },
+  {
+    id: 'boneka', nama: 'Cuci boneka', alat: 'Bak rendam boneka', harga: 1500000, minLevel: 4,
+    ket: 'Boneka direndam dua kali supaya bersih sampai dalam.',
+    item: { nama: 'Boneka', ikon: 'handuk', kg: [1, 4], perKg: 70000, minLevel: 1, putaran: 2, tambahWaktu: 15 },
+  },
+  {
+    id: 'karpet', nama: 'Cuci karpet tebal', alat: 'Mesin sikat karpet', harga: 3000000, minLevel: 5,
+    ket: 'Karpet tebal 8–10 kg, butuh mesin level 2 dan dua putaran cuci.',
+    item: { nama: 'Karpet tebal', ikon: 'handuk', kg: [8, 10], perKg: 60000, minLevel: 2, putaran: 2, tambahWaktu: 60 },
+  },
+  {
+    id: 'dryclean', nama: 'Dry clean', alat: 'Mesin dry clean', harga: 4000000, minLevel: 6,
+    ket: 'Jas dan gaun mahal tanpa air. Harga paling tinggi, butuh mesin level 2.',
+    item: { nama: 'Jas dry clean', ikon: 'gantungan', kg: [1, 3], perKg: 160000, minLevel: 2, putaran: 1, tambahWaktu: 20 },
+  },
+] as const;
+
+export const PELUANG_LAYANAN = 0.1;
+
+function cariKhusus(nama: string): SpekKhusus | null {
+  return KHUSUS_LAIN.find((k) => k.nama === nama) ?? (KHUSUS.find((k) => k.nama === nama) as SpekKhusus | undefined) ?? null;
+}
+
+/** Memilih jenis cucian istimewa untuk pelanggan baru: acara kawasan, hari besar, layanan alat, lalu cucian khusus biasa. */
+function pilihSpesial(s: SimulasiState): { k: SpekKhusus; layanan: string | null; kilat: boolean } | null {
+  const kaw = s.acaraKawasan && s.acaraKawasan.lokasi === s.lokasi ? infoAcaraKawasan(s.acaraKawasan.id) : null;
+  if (kaw && acak(s) < 0.4) {
+    const k = cariKhusus(kaw.khusus);
+    if (k) return { k, layanan: null, kilat: kaw.kilat };
+  }
+  const besar = kalender(hari(s.menit)).besar;
+  if (besar?.khusus && acak(s) < 0.3) {
+    const k = cariKhusus(besar.khusus);
+    if (k) return { k, layanan: null, kilat: false };
+  }
+  for (const id of s.alat ?? []) {
+    const l = LAYANAN.find((x) => x.id === id);
+    if (l && acak(s) < PELUANG_LAYANAN) return { k: l.item as unknown as SpekKhusus, layanan: id, kilat: false };
+  }
+  if (acak(s) < 0.12) return { k: KHUSUS[Math.floor(acak(s) * KHUSUS.length)], layanan: null, kilat: false };
+  return null;
+}
+
+export function aksiBeliAlat(masuk: SimulasiState, id: string): HasilAksi {
+  const l = LAYANAN.find((x) => x.id === id);
+  if (!l) return gagal(masuk, 'Layanan tidak ada.');
+  if (masuk.alat.includes(id)) return gagal(masuk, 'Cabang ini sudah punya alatnya.');
+  if (level(masuk) < l.minLevel) return gagal(masuk, `Layanan ${l.nama} terbuka di level ${l.minLevel}.`);
+  if (masuk.uang < l.harga) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= l.harga;
+  s.biayaDibayar += l.harga;
+  catatKeluar(s, l.harga);
+  s.alat.push(id);
+  catat(s, `${l.alat} dipasang. Cabang ini sekarang menerima ${l.nama.toLowerCase()}.`);
+  return { state: s, pesan: `${l.alat} terpasang. Pelanggan ${l.item.nama.toLowerCase()} mulai berdatangan.` };
+}
+
+/* ---------- Daftar harga ---------- */
+
+export const HARGA_MIN = 70;
+export const HARGA_MAKS = 150;
+
+/** Harga lebih mahal mengurangi pelanggan; reputasi tinggi membuat pelanggan lebih rela membayar. */
+export function faktorHarga(s: SimulasiState): number {
+  const h = (s.hargaPersen ?? 100) / 100;
+  const peka = 1.6 - 0.9 * (s.reputasi / 100);
+  return jepit(1 - (h - 1) * peka, 0.25, 1.6);
+}
+
+export function aksiAturHarga(masuk: SimulasiState, persen: number): HasilAksi {
+  const p = jepit(Math.round(persen / 5) * 5, HARGA_MIN, HARGA_MAKS);
+  if (p === masuk.hargaPersen) return gagal(masuk, 'Harga tidak berubah.');
+  const s = structuredClone(masuk);
+  s.hargaPersen = p;
+  catat(s, `Daftar harga diubah menjadi ${p}% dari harga dasar.`);
+  return { state: s, pesan: `Harga ${p}% dari harga dasar. Pelanggan ${faktorHarga(s) >= 1 ? 'bertambah' : 'berkurang'} sekitar ${Math.abs(Math.round((faktorHarga(s) - 1) * 100))}%.` };
+}
+
+/* ---------- Pemasok deterjen ---------- */
+
+export const PEMASOK: Record<Pemasok, { nama: string; harga: number; bintang: number; noda: number; komplain: number; alasan: string; ket: string }> = {
+  hemat: { nama: 'Sabun curah hemat', harga: 150000, bintang: 0, noda: 4, komplain: 0.05, alasan: 'Noda samar masih terlihat', ket: 'Murah, tapi noda kurang bersih dan baju lebih sering luntur.' },
+  standar: { nama: 'Deterjen standar', harga: HARGA_DETERJEN, bintang: 0.5, noda: MENIT_NODA_DETERJEN, komplain: 0, alasan: 'Noda hilang bersih', ket: 'Seimbang antara harga dan hasil.' },
+  premium: { nama: 'Deterjen premium', harga: 400000, bintang: 1, noda: 1, komplain: -0.01, alasan: 'Noda hilang dan wangi premium', ket: 'Mahal, noda paling cepat hilang, ulasan lebih bagus.' },
+};
+
+export function hargaDeterjen(s: SimulasiState): number {
+  return PEMASOK[s.pemasok ?? 'standar'].harga;
+}
+
+export function aksiAturPemasok(masuk: SimulasiState, id: Pemasok): HasilAksi {
+  if (!PEMASOK[id]) return gagal(masuk, 'Pemasok tidak ada.');
+  if (masuk.pemasok === id) return gagal(masuk, 'Sudah memakai pemasok ini.');
+  const s = structuredClone(masuk);
+  s.pemasok = id;
+  catat(s, `Pemasok deterjen diganti: ${PEMASOK[id].nama}, Rp ${PEMASOK[id].harga.toLocaleString('id-ID')} per 5 takaran.`);
+  return { state: s, pesan: `Sekarang memakai ${PEMASOK[id].nama.toLowerCase()}.` };
+}
+
+/* ---------- Sifat staf ---------- */
+
+export const NAMA_SIFAT: Record<SifatStaf, string> = { biasa: 'Biasa', rajin: 'Rajin', ceroboh: 'Ceroboh', ramah: 'Ramah', cepat: 'Cepat' };
+export const KET_SIFAT: Record<SifatStaf, string> = {
+  biasa: 'Bekerja sewajarnya.',
+  rajin: 'Tenaga lebih awet, energi terpakai 30% lebih sedikit.',
+  ceroboh: 'Kadang membuat pakaian luntur atau tertukar, memicu komplain.',
+  ramah: 'Pelanggan yang dilayaninya memberi bintang lebih baik.',
+  cepat: 'Mesin yang diurusnya selesai lebih cepat.',
+};
+export const BIAYA_LATIH = 750000;
+
+function sifatAcak(s: SimulasiState): SifatStaf {
+  const r = acak(s);
+  return r < 0.22 ? 'rajin' : r < 0.4 ? 'ceroboh' : r < 0.6 ? 'ramah' : r < 0.75 ? 'cepat' : 'biasa';
+}
+
+function porsiSifat(s: SimulasiState, peran: PeranStaf, sifat: SifatStaf): number {
+  const daftar = s.sifat?.[peran] ?? [];
+  if (daftar.length === 0) return 0;
+  return daftar.filter((x) => x === sifat).length / daftar.length;
+}
+
+export function aksiLatihStaf(masuk: SimulasiState, peran: PeranStaf, i: number): HasilAksi {
+  const sifat = masuk.sifat[peran]?.[i];
+  if (!sifat) return gagal(masuk, 'Staf tidak ada.');
+  if (sifat !== 'ceroboh' && sifat !== 'biasa') return gagal(masuk, `Staf ini sudah ${NAMA_SIFAT[sifat].toLowerCase()}.`);
+  if (masuk.uang < BIAYA_LATIH) return gagal(masuk, 'Uang tidak cukup untuk pelatihan.');
+  const s = structuredClone(masuk);
+  s.uang -= BIAYA_LATIH;
+  s.biayaDibayar += BIAYA_LATIH;
+  catatKeluar(s, BIAYA_LATIH);
+  const baru: SifatStaf = sifat === 'ceroboh' ? 'biasa' : 'rajin';
+  s.sifat[peran][i] = baru;
+  s.stafInfo[peran].xp += 10;
+  catat(s, `${NAMA_PERAN[peran]} ikut pelatihan: dari ${NAMA_SIFAT[sifat].toLowerCase()} jadi ${NAMA_SIFAT[baru].toLowerCase()}.`);
+  return { state: s, pesan: `Pelatihan selesai. Staf sekarang ${NAMA_SIFAT[baru].toLowerCase()}.` };
+}
+
+export function aksiBerhentikan(masuk: SimulasiState, peran: PeranStaf, i: number): HasilAksi {
+  if (!masuk.sifat[peran]?.[i]) return gagal(masuk, 'Staf tidak ada.');
+  if (masuk.uang < GAJI_HARIAN) return gagal(masuk, 'Uang tidak cukup untuk pesangon.');
+  const s = structuredClone(masuk);
+  s.sifat[peran].splice(i, 1);
+  if (peran === 'laundry') s.stafLaundry -= 1;
+  else if (peran === 'antar') {
+    s.stafAntar -= 1;
+    // Kurir yang paling cepat kembali yang diberhentikan.
+    const k = s.kurirBebas.indexOf(Math.min(...s.kurirBebas));
+    s.kurirBebas.splice(k, 1);
+  } else s.stafKasir -= 1;
+  s.uang -= GAJI_HARIAN;
+  s.biayaDibayar += GAJI_HARIAN;
+  catatKeluar(s, GAJI_HARIAN);
+  catat(s, `${NAMA_PERAN[peran]} diberhentikan dengan pesangon Rp ${GAJI_HARIAN.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `${NAMA_PERAN[peran]} diberhentikan. Pesangon ${rupiahKecil(GAJI_HARIAN)}.` };
+}
+
+/* ---------- Komplain dan ganti rugi ---------- */
+
+export const MASALAH_KOMPLAIN = ['Baju luntur', 'Pakaian tertukar', 'Kancing copot', 'Ada noda baru', 'Kaos menyusut'];
+export const PELUANG_VIRAL = 0.5;
+export const MENIT_VIRAL = 720;
+export const FAKTOR_VIRAL = 0.7;
+
+export function peluangKomplain(s: SimulasiState, p: Pesanan): number {
+  const ceroboh = (s.sifat?.laundry ?? []).filter((x) => x === 'ceroboh').length
+    + (p.diantar ? (s.sifat?.antar ?? []).filter((x) => x === 'ceroboh').length : 0);
+  const sabun = p.pakaiDeterjen ? PEMASOK[s.pemasok ?? 'standar'].komplain : 0;
+  return Math.max(0, 0.02 + 0.05 * ceroboh + sabun);
+}
+
+function cekKomplain(s: SimulasiState, p: Pesanan): void {
+  if (acak(s) >= peluangKomplain(s, p)) return;
+  s.idKomplain += 1;
+  const masalah = MASALAH_KOMPLAIN[Math.floor(acak(s) * MASALAH_KOMPLAIN.length)];
+  const k: Komplain = {
+    id: s.idKomplain,
+    nama: p.nama,
+    masalah,
+    harga: p.harga,
+    nilai: Math.max(30000, Math.round((p.harga * 0.6) / 1000) * 1000),
+    berlaku: s.menit + 180,
+    lokasi: s.lokasi,
+  };
+  s.komplain.push(k);
+  catat(s, `${p.nama} komplain: ${masalah.toLowerCase()}. Tanggapi dalam 3 jam.`);
+}
+
+export function biayaKomplain(k: Komplain, pilihan: PilihanKomplain): number {
+  return pilihan === 'ganti' ? k.nilai : pilihan === 'maaf' ? Math.round((k.nilai * 0.3) / 1000) * 1000 : 0;
+}
+
+function selesaikanKomplain(s: SimulasiState, k: Komplain, pilihan: PilihanKomplain, kedaluwarsa = false): string {
+  s.komplain = s.komplain.filter((x) => x.id !== k.id);
+  const biaya = biayaKomplain(k, pilihan);
+  if (biaya > 0) {
+    s.uang -= biaya;
+    s.biayaDibayar += biaya;
+    catatKeluar(s, biaya);
+  }
+  if (pilihan === 'ganti') {
+    s.reputasi = jepit(s.reputasi + 1, 0, 100);
+    catat(s, `Ganti rugi Rp ${biaya.toLocaleString('id-ID')} untuk ${k.nama}. Ia terkesan, reputasi +1.`);
+    return `${k.nama} menerima ganti rugi dan malah memuji tokomu. Reputasi +1.`;
+  }
+  if (pilihan === 'maaf') {
+    const kecewa = acak(s) < 0.3;
+    if (kecewa) s.reputasi = jepit(s.reputasi - 1, 0, 100);
+    catat(s, `Minta maaf ke ${k.nama} dan memberi voucher Rp ${biaya.toLocaleString('id-ID')}.${kecewa ? ' Ia masih agak kecewa, reputasi -1.' : ' Ia memaafkan.'}`);
+    return kecewa ? `${k.nama} menerima voucher tapi masih kecewa. Reputasi -1.` : `${k.nama} memaafkan dan menerima voucher.`;
+  }
+  const viral = acak(s) < PELUANG_VIRAL;
+  if (viral) {
+    s.reputasi = jepit(s.reputasi - 8, 0, 100);
+    s.viral = MENIT_VIRAL;
+    catat(s, `${k.nama} ${kedaluwarsa ? 'tidak ditanggapi' : 'diabaikan'} dan mengunggah keluhannya. Viral di media sosial! Reputasi -8, pelanggan berkurang 12 jam.`);
+    return 'Keluhannya viral di media sosial. Reputasi -8 dan pelanggan berkurang selama 12 jam.';
+  }
+  s.reputasi = jepit(s.reputasi - 2, 0, 100);
+  catat(s, `Komplain ${k.nama} ${kedaluwarsa ? 'tidak ditanggapi' : 'diabaikan'}. Ia bercerita ke teman-temannya, reputasi -2.`);
+  return 'Komplain diabaikan. Reputasi -2.';
+}
+
+export function aksiKomplain(masuk: SimulasiState, id: number, pilihan: PilihanKomplain): HasilAksi {
+  const k = masuk.komplain.find((x) => x.id === id);
+  if (!k) return gagal(masuk, 'Komplain sudah tidak ada.');
+  if (masuk.uang < biayaKomplain(k, pilihan)) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  const pesan = selesaikanKomplain(s, s.komplain.find((x) => x.id === id)!, pilihan);
+  return { state: s, pesan };
+}
+
+/* ---------- Pelanggan unik ---------- */
+
+export const PELUANG_TOKOH = 0.05;
+export const TOKOH = [
+  {
+    id: 'ningsih', nama: 'Bu Ningsih', ket: 'Ibu-ibu ramah yang suka bercerita. Kalau puas, ia mempromosikan tokomu ke tetangga.',
+    cerita: [
+      'Bu Ningsih mampir pertama kali, katanya disarankan tetangga.',
+      'Bu Ningsih membawa cucian cucunya yang baru pulang berkemah.',
+      'Bu Ningsih bercerita tentang laundry-mu di arisan RT.',
+      'Bu Ningsih sekarang jadi juru bicara tak resmi laundry-mu.',
+    ],
+  },
+  {
+    id: 'arif', nama: 'Mas Arif', ket: 'Mahasiswa tingkat akhir. Kadang bayar belakangan, tapi saat melunasi selalu ditambah 10%.',
+    cerita: [
+      'Mas Arif datang dengan setumpuk kaos, katanya sedang mengejar skripsi.',
+      'Mas Arif membawa kemeja untuk bimbingan dengan dosen.',
+      'Mas Arif mencucikan kemeja untuk sidang skripsi. Doakan lulus!',
+      'Mas Arif lulus! Ia mampir membawa cerita wisudanya.',
+    ],
+  },
+  {
+    id: 'darto', nama: 'Pak Haji Darto', ket: 'Juragan batik yang dermawan. Memberi tip 30% kalau puas.',
+    cerita: [
+      'Pak Haji Darto mencoba laundry-mu untuk kain batik dagangannya.',
+      'Pak Haji Darto memuji lipatan batiknya rapi.',
+      'Pak Haji Darto bilang akan menitipkan kain untuk pameran batik.',
+      'Pak Haji Darto memanggilmu "juragan laundry" di depan teman-temannya.',
+    ],
+  },
+  {
+    id: 'vina', nama: 'Mbak Vina', ket: 'Selebgram lokal. Ulasannya dibaca ribuan pengikut, pengaruhnya ke reputasi tiga kali lipat.',
+    cerita: [
+      'Mbak Vina datang sambil merekam video untuk pengikutnya.',
+      'Mbak Vina mengulas laundry-mu di story-nya.',
+      'Mbak Vina mengajak teman sesama selebgram mencoba laundry-mu.',
+      'Mbak Vina menyebut laundry-mu "langganan wajib" di videonya.',
+    ],
+  },
+  {
+    id: 'slamet', nama: 'Kakek Slamet', ket: 'Pensiunan guru yang pelupa. Sering lama mengambil cucian, tapi suka membawakan kue untuk staf.',
+    cerita: [
+      'Kakek Slamet datang membawa sarung dan kemeja batik.',
+      'Kakek Slamet lupa jadwal mengambil, lalu datang membawa kue untuk staf.',
+      'Kakek Slamet bercerita masa mudanya jadi guru di kampung.',
+      'Kakek Slamet bilang laundry-mu seperti rumah kedua baginya.',
+    ],
+  },
+] as const;
+
+function kunjunganTokoh(s: SimulasiState, id: string, bintang: number): void {
+  const t = TOKOH.find((x) => x.id === id);
+  if (!t) return;
+  const k = s.tokohKunjungan[id] ?? 0;
+  if (k < 0) return;
+  catat(s, t.cerita[Math.min(k, t.cerita.length - 1)]);
+  s.tokohKunjungan[id] = k + 1;
+  if (id === 'ningsih' && bintang >= 4) {
+    s.promosiSisa = Math.max(s.promosiSisa, 240);
+    s.promosiTingkat = Math.max(s.promosiTingkat, 0.015);
+    catat(s, 'Bu Ningsih bercerita ke tetangga: pelanggan bertambah 4 jam seperti promosi gratis.');
+  }
+  if (id === 'slamet') {
+    for (const info of Object.values(s.stafInfo)) info.energi = Math.min(100, info.energi + 15);
+    catat(s, 'Kue dari Kakek Slamet membuat staf bersemangat lagi, energi +15.');
+  }
+  if (bintang <= 2) {
+    s.tokohKunjungan[id] = -1;
+    catat(s, `${t.nama} kecewa dan tidak akan datang lagi.`);
+  }
+}
+
+/* ---------- Saingan di peta ---------- */
+
+const NAMA_SAINGAN = ['CleanKu', 'Laundry Kilat 24', 'WashMart', 'Cucian Mama', 'BersihPol', 'Laundry Wangi Jaya'];
+export const MAKS_SAINGAN = 2;
+export const KALI_AMBIL_ALIH = 1.3;
+
+function jarakBlok(a: string, b: string): number {
+  const x = infoLokasi(a);
+  const y = infoLokasi(b);
+  return Math.abs(x.blok[0] - y.blok[0]) + Math.abs(x.blok[1] - y.blok[1]);
+}
+
+/** Saingan merebut pelanggan cabang dalam jarak 2 blok (penuh) sampai 4 blok (separuh). Promosi yang aktif mengurangi pengaruhnya separuh. */
+export function faktorSaingan(s: SimulasiState): number {
+  let f = 1;
+  for (const r of s.saingan ?? []) {
+    const d = jarakBlok(r.lokasi, s.lokasi ?? 'pusat');
+    let e = d <= 2 ? r.kuat : d <= 4 ? (1 + r.kuat) / 2 : 1;
+    if (s.promosiSisa > 0) e = 1 - (1 - e) * 0.5;
+    f *= e;
+  }
+  return f;
+}
+
+export function hargaAmbilAlih(lokasi: string): number {
+  return Math.round((infoLokasi(lokasi).harga * KALI_AMBIL_ALIH) / 500000) * 500000;
+}
+
+function munculSaingan(s: SimulasiState): void {
+  const bebas = LOKASI.filter((l) => l.id !== 'pusat' && cabangDi(s, l.id) < 0 && !s.saingan.some((r) => r.lokasi === l.id));
+  if (bebas.length === 0) return;
+  const l = bebas[Math.floor(acak(s) * bebas.length)];
+  const nama = NAMA_SAINGAN[Math.floor(acak(s) * NAMA_SAINGAN.length)];
+  const r = { lokasi: l.id, nama, tahan: 12 + Math.floor(acak(s) * 10), kuat: Math.round((0.75 + acak(s) * 0.1) * 100) / 100 };
+  s.saingan.push(r);
+  catat(s, `${nama} membuka laundry di ${l.nama}. Cabang di dekatnya kehilangan pelanggan.`);
+}
+
+/** Saingan melemah tiap hari, lebih cepat bila reputasimu tinggi, ada promosi, atau hargamu murah. */
+function tutupSaingan(s: SimulasiState): void {
+  const kurang = 1 + (s.reputasi >= 70 ? 1 : 0) + (s.promosiHari > 0 ? 1 : 0) + ((s.hargaPersen ?? 100) <= 90 ? 1 : 0);
+  for (const r of s.saingan) r.tahan -= kurang;
+  for (const r of s.saingan.filter((x) => x.tahan <= 0)) {
+    s.sainganKalah += 1;
+    catat(s, `${r.nama} di ${infoLokasi(r.lokasi).nama} bangkrut dan tutup. Lahannya dijual lagi.`);
+  }
+  s.saingan = s.saingan.filter((x) => x.tahan > 0);
+}
+
+export function aksiAmbilAlih(masuk: SimulasiState, lokasi: string): HasilAksi {
+  const r = masuk.saingan.find((x) => x.lokasi === lokasi);
+  if (!r) return gagal(masuk, 'Tidak ada saingan di sana.');
+  const l = infoLokasi(lokasi);
+  if (level(masuk) < l.minLevel) return gagal(masuk, `Butuh level ${l.minLevel} untuk membuka cabang ${l.nama}.`);
+  const biaya = hargaAmbilAlih(lokasi);
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup untuk mengambil alih.');
+  const s = structuredClone(masuk);
+  s.uang -= biaya;
+  s.biayaDibayar += biaya;
+  catatKeluar(s, biaya);
+  s.saingan = s.saingan.filter((x) => x.lokasi !== lokasi);
+  s.sainganKalah += 1;
+  bukaCabang(s, lokasi);
+  s.reputasi = jepit(s.reputasi + 2, 0, 100);
+  catat(s, `${r.nama} diambil alih seharga Rp ${biaya.toLocaleString('id-ID')} dan jadi cabang ${l.nama}. Pelanggannya ikut pindah, reputasi +2.`);
+  return { state: s, pesan: `${r.nama} kini cabangmu di ${l.nama}.` };
+}
+
+/* ---------- Cabang: buka, statistik, jalankan di cabang lain ---------- */
+
+function statBaru(): StatCabang {
+  return { masukHari: 0, masukTotal: 0, selesaiHari: 0, selesaiTotal: 0, telatHari: 0, telatTotal: 0 };
+}
+
+function catatStat(s: SimulasiState, n: number): void {
+  if (!s.stat || n <= 0) return;
+  s.stat.masukHari += n;
+  s.stat.masukTotal += n;
+}
+
+function bukaCabang(s: SimulasiState, lokasi: string): void {
+  simpanAktif(s);
+  s.cabang.push({
+    lokasi,
+    mesin: mesinAwal(s),
+    pesanan: [],
+    ruangan: 1,
+    stafLaundry: 0,
+    stafAntar: 0,
+    stafKasir: 0,
+    stafInfo: infoStafBaru(),
+    kasirTolakKilat: false,
+    dekorasi: [],
+    kurirBebas: [],
+    alat: [],
+    sifat: { laundry: [], antar: [], kasir: [] },
+    stat: statBaru(),
+  });
+  pasangCabang(s, s.cabang.length - 1);
+}
+
+function rekapCabang(s: SimulasiState): NonNullable<LaporanHari['perCabang']> {
+  const hasil = daftarCabang(s).map((c) => ({
+    lokasi: c.lokasi,
+    masuk: Math.round(c.stat?.masukHari ?? 0),
+    selesai: c.stat?.selesaiHari ?? 0,
+    telat: c.stat?.telatHari ?? 0,
+    staf: c.stafLaundry + c.stafAntar + (c.stafKasir ?? 0),
+  }));
+  for (const c of daftarCabang(s)) {
+    if (!c.stat) continue;
+    c.stat.masukHari = 0;
+    c.stat.selesaiHari = 0;
+    c.stat.telatHari = 0;
+  }
+  return hasil;
+}
+
+/** Menjalankan fn dengan cabang di lokasi itu sebagai cabang aktif sementara. */
+function diCabang(s: SimulasiState, lokasi: string, fn: () => void): boolean {
+  const i = cabangDi(s, lokasi);
+  if (i < 0) return false;
+  if (i === s.cabangAktif) {
+    fn();
+    return true;
+  }
+  const aktif = s.cabangAktif;
+  simpanAktif(s);
+  pasangCabang(s, i);
+  awalanCatat = `[${infoLokasi(lokasi).nama}] `;
+  try {
+    fn();
+  } finally {
+    awalanCatat = '';
+    simpanAktif(s);
+    pasangCabang(s, aktif);
+  }
+  return true;
+}
+
+/* ---------- Kontrak B2B ---------- */
+
+const KLIEN = [
+  { nama: 'Hotel Melati', kain: 'Sprei dan handuk hotel', ikon: 'handuk' },
+  { nama: 'RS Sehat Sentosa', kain: 'Linen rumah sakit', ikon: 'handuk' },
+  { nama: 'Restoran Padang Sederhana', kain: 'Taplak dan serbet', ikon: 'handuk' },
+  { nama: 'Salon Cantik Ayu', kain: 'Handuk salon', ikon: 'handuk' },
+  { nama: 'Kos Putri Mawar', kain: 'Sprei kos', ikon: 'handuk' },
+  { nama: 'Bengkel Jaya Motor', kain: 'Wearpack bengkel', ikon: 'kaos' },
+  { nama: 'Sanggar Tari Kencana', kain: 'Kostum tari', ikon: 'gantungan' },
+];
+export const LEVEL_KONTRAK = 4;
+export const MAKS_PERINGATAN = 3;
+
+export function maksKontrak(s: SimulasiState): number {
+  return Math.min(4, 1 + Math.floor((s.cabang?.length ?? 1) / 2));
+}
+
+function awalHari(menit: number): number {
+  return Math.floor(menit / 1440) * 1440;
+}
+
+function buatTawaranKontrak(s: SimulasiState): Kontrak {
+  const klien = KLIEN[Math.floor(acak(s) * KLIEN.length)];
+  const cabang = daftarCabang(s);
+  const c = cabang[Math.floor(acak(s) * cabang.length)];
+  const kg = 5 + Math.floor(acak(s) * 4);
+  const perKg = 26000 + Math.floor(acak(s) * 5) * 2000;
+  const hariKontrak = [5, 7, 10][Math.floor(acak(s) * 3)];
+  s.idKontrak += 1;
+  return {
+    id: s.idKontrak,
+    nama: klien.nama,
+    kain: klien.kain,
+    ikon: klien.ikon,
+    lokasi: c.lokasi,
+    kg,
+    perKg,
+    jam: 360 + Math.floor(acak(s) * 5) * 60,
+    hari: hariKontrak,
+    sisaHari: hariKontrak,
+    denda: Math.round((kg * perKg * 0.6) / 1000) * 1000,
+    peringatan: 0,
+    berlaku: s.menit + 1440 * 2,
+  };
+}
+
+export function bonusKontrak(k: Kontrak): number {
+  return k.kg * k.perKg * 2;
+}
+
+/** Kiriman harian klien masuk antrean cabang yang ditunjuk. */
+function kirimKontrak(s: SimulasiState, k: Kontrak): void {
+  const tenggat = awalHari(s.menit) + k.jam;
+  if (tenggat - s.menit < 120) return;
+  diCabang(s, k.lokasi, () => {
+    s.jumlahPesanan += 1;
+    s.pesanan.push({
+      id: s.jumlahPesanan,
+      nama: k.nama,
+      kain: k.kain,
+      ikon: k.ikon,
+      kg: k.kg,
+      noda: 1,
+      harga: k.kg * k.perKg,
+      tenggat,
+      fase: 0,
+      status: 'antrian',
+      mesinId: null,
+      diantar: true,
+      kilat: false,
+      khusus: 'Kontrak',
+      minLevel: 1,
+      putaranCuci: 1,
+      datang: s.menit,
+      pakaiDeterjen: false,
+      langganan: false,
+      member: false,
+      kontrak: k.id,
+      tokoh: null,
+      layanan: null,
+    });
+    catat(s, `Kiriman ${k.nama} masuk: ${k.kain} ${k.kg} kg, selesai sebelum ${waktu(tenggat)}.`);
+  });
+}
+
+function dendaKontrak(s: SimulasiState, id: number): void {
+  const k = s.kontrak.find((x) => x.id === id);
+  if (!k) return;
+  s.uang -= k.denda;
+  s.biayaDibayar += k.denda;
+  catatKeluar(s, k.denda);
+  k.peringatan += 1;
+  if (k.peringatan >= MAKS_PERINGATAN) {
+    s.kontrak = s.kontrak.filter((x) => x.id !== id);
+    s.reputasi = jepit(s.reputasi - 5, 0, 100);
+    catat(s, `${k.nama} memutus kontrak setelah ${MAKS_PERINGATAN} kali telat. Denda Rp ${k.denda.toLocaleString('id-ID')}, reputasi -5.`);
+  } else {
+    catat(s, `Kiriman ${k.nama} telat. Denda Rp ${k.denda.toLocaleString('id-ID')}, peringatan ${k.peringatan}/${MAKS_PERINGATAN}.`);
+  }
+}
+
+/** Saat tutup: masa kontrak berkurang sehari. Kontrak yang tuntas tanpa telat memberi bonus. */
+function tutupKontrak(s: SimulasiState): void {
+  for (const k of s.kontrak) k.sisaHari -= 1;
+  for (const k of s.kontrak.filter((x) => x.sisaHari <= 0)) {
+    s.kontrakSelesai += 1;
+    if (k.peringatan === 0) {
+      const bonus = bonusKontrak(k);
+      s.uang += bonus;
+      catatMasuk(s, bonus);
+      catat(s, `Kontrak ${k.nama} tuntas tanpa telat. Bonus kepercayaan Rp ${bonus.toLocaleString('id-ID')}.`);
+    } else {
+      catat(s, `Kontrak ${k.nama} selesai.`);
+    }
+  }
+  s.kontrak = s.kontrak.filter((x) => x.sisaHari > 0);
+}
+
+export function aksiTerimaKontrak(masuk: SimulasiState, id: number): HasilAksi {
+  const t = masuk.tawaranKontrak.find((x) => x.id === id);
+  if (!t || t.berlaku <= masuk.menit) return gagal(masuk, 'Tawaran sudah tidak berlaku.');
+  if (masuk.kontrak.length >= maksKontrak(masuk)) return gagal(masuk, `Maksimal ${maksKontrak(masuk)} kontrak sekaligus. Buka cabang untuk menambah.`);
+  if (cabangDi(masuk, t.lokasi) < 0) return gagal(masuk, 'Cabang tujuan tidak ada.');
+  const s = structuredClone(masuk);
+  const k = s.tawaranKontrak.find((x) => x.id === id)!;
+  s.tawaranKontrak = s.tawaranKontrak.filter((x) => x.id !== id);
+  s.kontrak.push(k);
+  catat(s, `Kontrak dengan ${k.nama} ditandatangani: ${k.kg} kg per hari selama ${k.hari} hari di cabang ${infoLokasi(k.lokasi).nama}.`);
+  kirimKontrak(s, k);
+  return { state: s, pesan: `Kontrak ${k.nama} mulai. Kiriman ${k.kg} kg tiap pagi, selesai sebelum ${waktu(k.jam)}.` };
+}
+
+export function aksiTolakKontrak(masuk: SimulasiState, id: number): HasilAksi {
+  if (!masuk.tawaranKontrak.some((x) => x.id === id)) return gagal(masuk, 'Tawaran tidak ada.');
+  const s = structuredClone(masuk);
+  const t = s.tawaranKontrak.find((x) => x.id === id)!;
+  s.tawaranKontrak = s.tawaranKontrak.filter((x) => x.id !== id);
+  catat(s, `Tawaran kontrak ${t.nama} ditolak.`);
+  return { state: s, pesan: `Tawaran ${t.nama} ditolak.` };
+}
+
+/* ---------- Waralaba ---------- */
+
+export const LEVEL_WARALABA = 8;
+export const MAKS_WARALABA = 3;
+const MITRA = ['Pak Yusuf', 'Bu Lestari', 'Mas Bayu', 'Ibu Wulan', 'Koh Hendra', 'Kak Nita'];
+const KOTA_MITRA = ['Bekasi', 'Depok', 'Bogor', 'Malang', 'Solo', 'Semarang', 'Medan', 'Makassar'];
+
+export function syaratWaralaba(s: SimulasiState): boolean {
+  return level(s) >= LEVEL_WARALABA && (s.cabang?.length ?? 1) >= 3 && s.reputasi >= 70;
+}
+
+function buatTawaranWaralaba(s: SimulasiState): Waralaba {
+  s.idWaralaba += 1;
+  const hariKontrak = 30;
+  return {
+    id: s.idWaralaba,
+    nama: MITRA[Math.floor(acak(s) * MITRA.length)],
+    kota: KOTA_MITRA[Math.floor(acak(s) * KOTA_MITRA.length)],
+    biaya: (5 + Math.floor(acak(s) * 11)) * 1000000,
+    royalti: (200 + Math.floor(acak(s) * 9) * 50) * 1000,
+    hari: hariKontrak,
+    sisaHari: hariKontrak,
+    dibayar: 0,
+    kecewa: 0,
+    berlaku: s.menit + 1440 * 2,
+  };
+}
+
+/** Royalti harian dari mitra waralaba mengikuti reputasi merekmu. */
+export function royaltiHariIni(s: SimulasiState, w: Waralaba): number {
+  return Math.round((w.royalti * jepit(s.reputasi / 80, 0.3, 1.3)) / 1000) * 1000;
+}
+
+function bayarRoyalti(s: SimulasiState): number {
+  let total = 0;
+  for (const w of s.waralaba) {
+    const r = royaltiHariIni(s, w);
+    s.uang += r;
+    w.dibayar += r;
+    total += r;
+    w.sisaHari -= 1;
+    w.kecewa = s.reputasi < 45 ? w.kecewa + 1 : 0;
+    if (w.kecewa >= 3) {
+      w.sisaHari = 0;
+      catat(s, `${w.nama} di ${w.kota} memutus waralaba karena reputasi merekmu turun.`);
+    } else if (w.sisaHari <= 0) {
+      catat(s, `Kontrak waralaba ${w.nama} di ${w.kota} selesai. Total royalti Rp ${w.dibayar.toLocaleString('id-ID')}.`);
+    }
+  }
+  if (total > 0) {
+    catatMasuk(s, total);
+    catat(s, `Royalti waralaba masuk Rp ${total.toLocaleString('id-ID')}.`);
+  }
+  s.waralaba = s.waralaba.filter((w) => w.sisaHari > 0);
+  return total;
+}
+
+export function aksiTerimaWaralaba(masuk: SimulasiState, id: number): HasilAksi {
+  const t = masuk.tawaranWaralaba.find((x) => x.id === id);
+  if (!t || t.berlaku <= masuk.menit) return gagal(masuk, 'Tawaran sudah tidak berlaku.');
+  if (masuk.waralaba.length >= MAKS_WARALABA) return gagal(masuk, `Maksimal ${MAKS_WARALABA} mitra waralaba sekaligus.`);
+  const s = structuredClone(masuk);
+  const w = s.tawaranWaralaba.find((x) => x.id === id)!;
+  s.tawaranWaralaba = s.tawaranWaralaba.filter((x) => x.id !== id);
+  s.waralaba.push(w);
+  s.waralabaTotal += 1;
+  s.uang += w.biaya;
+  catatMasuk(s, w.biaya);
+  catat(s, `Lisensi ${s.profil.laundry} dijual ke ${w.nama} di ${w.kota}. Biaya lisensi Rp ${w.biaya.toLocaleString('id-ID')}, royalti sekitar Rp ${w.royalti.toLocaleString('id-ID')} per hari.`);
+  return { state: s, pesan: `${s.profil.laundry} buka di ${w.kota}! Biaya lisensi ${rupiahKecil(w.biaya)} masuk.` };
+}
+
+export function aksiTolakWaralaba(masuk: SimulasiState, id: number): HasilAksi {
+  if (!masuk.tawaranWaralaba.some((x) => x.id === id)) return gagal(masuk, 'Tawaran tidak ada.');
+  const s = structuredClone(masuk);
+  s.tawaranWaralaba = s.tawaranWaralaba.filter((x) => x.id !== id);
+  return { state: s, pesan: 'Tawaran waralaba ditolak.' };
+}
+
+/* ---------- Cerita bab demi bab ---------- */
+
+export const MISI: Array<{ judul: string; teks: string; hadiah: number; cek: (s: SimulasiState) => boolean }> = [
+  { judul: 'Bab 1 · Buka pintu', teks: 'Selesaikan 10 pesanan pertamamu.', hadiah: 500000, cek: (s) => s.selesai >= 10 },
+  {
+    judul: 'Bab 2 · Punya tim', teks: 'Rekrut staf laundry dan staf kasir.', hadiah: 800000,
+    cek: (s) => daftarCabang(s).some((c) => c.stafLaundry > 0) && daftarCabang(s).some((c) => (c.stafKasir ?? 0) > 0),
+  },
+  { judul: 'Bab 3 · Klien besar', teks: 'Tuntaskan satu kontrak B2B sampai masa kontraknya habis.', hadiah: 1500000, cek: (s) => s.kontrakSelesai >= 1 },
+  { judul: 'Bab 4 · Ekspansi', teks: 'Buka cabang kedua di peta kota.', hadiah: 2000000, cek: (s) => s.cabang.length >= 2 },
+  { judul: 'Bab 5 · Kalahkan saingan', teks: 'Bangkrutkan atau ambil alih satu laundry saingan.', hadiah: 3000000, cek: (s) => s.sainganKalah >= 1 },
+  {
+    judul: 'Bab 6 · Merek terpercaya', teks: 'Capai reputasi 85 dan rata-rata ulasan 4,3 bintang.', hadiah: 3000000,
+    cek: (s) => s.reputasi >= 85 && (rataBintang(s) ?? 0) >= 4.3,
+  },
+  { judul: 'Bab 7 · Waralaba', teks: 'Jual satu lisensi waralaba ke kota lain.', hadiah: 5000000, cek: (s) => s.waralabaTotal >= 1 },
+  { judul: 'Bab 8 · Raja laundry kota', teks: 'Miliki 6 cabang.', hadiah: 10000000, cek: (s) => s.cabang.length >= 6 },
+];
+
+export function misiAktif(s: SimulasiState): (typeof MISI)[number] | null {
+  return MISI[s.misi ?? 0] ?? null;
+}
+
+export function aksiKlaimMisi(masuk: SimulasiState): HasilAksi {
+  const m = misiAktif(masuk);
+  if (!m) return gagal(masuk, 'Semua bab sudah tamat.');
+  if (!m.cek(masuk)) return gagal(masuk, 'Tujuan bab ini belum tercapai.');
+  const s = structuredClone(masuk);
+  s.misi += 1;
+  s.uang += m.hadiah;
+  catatMasuk(s, m.hadiah);
+  catat(s, `${m.judul} tamat. Hadiah Rp ${m.hadiah.toLocaleString('id-ID')}.`);
+  const lanjut = misiAktif(s);
+  return { state: s, pesan: lanjut ? `${m.judul} tamat! Lanjut ${lanjut.judul}.` : 'Selamat, seluruh cerita tamat. Kamu raja laundry kota!' };
+}
+
+/* ---------- Pagi hari di kota ---------- */
+
+function mulaiHariKota(s: SimulasiState): void {
+  const kal = kalender(hari(s.menit));
+  if (kal.tanggal === 1 || kal.tanggal === 15) catat(s, kal.musim === 'hujan' ? 'Musim hujan dimulai. Hujan lebih sering, pengering bekerja keras.' : 'Musim kemarau dimulai. Cuaca lebih sering cerah.');
+  if (kal.besar) catat(s, `${kal.besar.nama}: ${kal.besar.ket}`);
+
+  s.acaraKawasan = null;
+  if (acak(s) < 0.35) {
+    const a = ACARA_KAWASAN[Math.floor(acak(s) * ACARA_KAWASAN.length)];
+    s.acaraKawasan = { id: a.id, lokasi: a.lokasi, sisa: MENIT_BUKA };
+    catat(s, `${a.nama} di ${infoLokasi(a.lokasi).nama}: ${a.ket}`);
+  }
+
+  // Bab 5 butuh saingan: bila belum ada, satu laundry saingan pasti muncul.
+  const butuhSaingan = (s.misi ?? 0) === 4 && s.saingan.length === 0;
+  if (level(s) >= 3 && s.saingan.length < MAKS_SAINGAN && (butuhSaingan || acak(s) < 0.12)) munculSaingan(s);
+
+  for (const k of s.kontrak) kirimKontrak(s, k);
+  s.tawaranKontrak = s.tawaranKontrak.filter((t) => t.berlaku > s.menit);
+  if (level(s) >= LEVEL_KONTRAK && s.tawaranKontrak.length < 2 && s.kontrak.length < maksKontrak(s) && acak(s) < 0.3) {
+    const t = buatTawaranKontrak(s);
+    s.tawaranKontrak.push(t);
+    catat(s, `${t.nama} menawarkan kontrak ${t.kg} kg per hari selama ${t.hari} hari, Rp ${t.perKg.toLocaleString('id-ID')} per kg.`);
+  }
+
+  s.tawaranWaralaba = s.tawaranWaralaba.filter((t) => t.berlaku > s.menit);
+  if (syaratWaralaba(s) && s.waralaba.length < MAKS_WARALABA && s.tawaranWaralaba.length === 0 && acak(s) < ((s.misi ?? 0) === 6 ? 0.5 : 0.2)) {
+    const t = buatTawaranWaralaba(s);
+    s.tawaranWaralaba.push(t);
+    catat(s, `${t.nama} dari ${t.kota} ingin membeli lisensi waralaba ${s.profil.laundry}.`);
+  }
 }
