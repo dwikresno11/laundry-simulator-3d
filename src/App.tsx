@@ -321,6 +321,23 @@ function Intro({ ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, onBatal 
   const data: DataKomik = { gaya: k.gaya, nama: nama.trim() || k.nama, asal: k.asal, lama: k.lama, laundry };
   const akhir = JUMLAH_HALAMAN_KOMIK + 1;
 
+  // Musik intro: sedih sampai halaman 2, penuh harapan sejak muncul ide. Mode ganti karakter tetap memakai musik toko.
+  useEffect(() => {
+    if (ganti) return;
+    suara.aturLagu('intro', langkah <= 2 ? 'sedih' : 'harap');
+    suara.aturHujan(langkah === 1);
+    // Efek suara mengikuti munculnya tulisan efek di panel.
+    const efek = langkah === 1 ? () => suara.deg() : langkah === 3 ? () => suara.ide() : langkah === akhir ? () => suara.buka() : null;
+    const jeda = langkah === 1 ? 650 : langkah === 3 ? 1350 : 1000;
+    const id = efek ? window.setTimeout(efek, jeda) : 0;
+    return () => window.clearTimeout(id);
+  }, [langkah, ganti, akhir]);
+
+  useEffect(() => () => {
+    suara.aturLagu('toko');
+    suara.aturHujan(false);
+  }, []);
+
   return (
     <div className={`intro${langkah === 0 ? ' mode-pilih' : ''}`} role="dialog" aria-modal="true" aria-label="Cerita pembuka">
       {langkah === 0 && (

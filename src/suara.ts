@@ -30,6 +30,29 @@ const AKOR_MALAM: Nada[] = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60]
 // Pentatonik C mayor untuk melodi.
 const SKALA = [72, 74, 76, 79, 81, 84, 86, 88];
 
+/* Musik intro komik: bagian sedih (A minor, pelan) dan bagian penuh harapan (C mayor). */
+export type SuasanaIntro = 'sedih' | 'harap';
+const INTRO_AKOR: Record<SuasanaIntro, Nada[]> = {
+  sedih: [[57, 60, 64, 69], [53, 57, 60, 65], [48, 55, 60, 64], [55, 59, 62, 67]],
+  harap: [[60, 64, 67, 72], [59, 62, 67, 71], [57, 60, 64, 69], [53, 57, 60, 65]],
+};
+const INTRO_TEMPO: Record<SuasanaIntro, number> = { sedih: 66, harap: 104 };
+/** Melodi 4 birama: [langkah, midi, panjang dalam langkah]. */
+const INTRO_MELODI: Record<SuasanaIntro, Array<Array<[number, number, number]>>> = {
+  sedih: [
+    [[0, 76, 6], [8, 74, 4], [12, 72, 4]],
+    [[0, 72, 10], [12, 69, 4]],
+    [[0, 67, 6], [8, 72, 4], [12, 71, 4]],
+    [[0, 71, 14]],
+  ],
+  harap: [
+    [[0, 79, 2], [2, 76, 2], [4, 79, 2], [6, 84, 4], [12, 83, 2], [14, 81, 2]],
+    [[0, 79, 6], [8, 74, 2], [10, 76, 2], [12, 79, 4]],
+    [[0, 81, 2], [2, 79, 2], [4, 76, 2], [6, 72, 4], [12, 74, 2], [14, 76, 2]],
+    [[0, 77, 6], [8, 76, 2], [10, 74, 2], [12, 72, 4]],
+  ],
+};
+
 function hz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
 }
@@ -101,6 +124,11 @@ export class Suara {
   musik: boolean;
   volume: number;
   suasana = { malam: false, hujan: false, padam: false, tutup: false };
+  /** Lagu yang sedang diputar: musik toko atau musik intro komik. */
+  private lagu: 'toko' | 'intro' = 'toko';
+  private suasanaIntro: SuasanaIntro = 'sedih';
+  /** Suasana intro yang sedang dimainkan; berganti di ketukan berikutnya. */
+  private introMain: SuasanaIntro = 'sedih';
 
   constructor() {
     this.efek = baca(KUNCI_EFEK, '0') !== '1';
@@ -182,6 +210,17 @@ export class Suara {
   /** Suasana menentukan gaya musik: malam, hujan, listrik padam, atau toko tutup. */
   aturSuasana(s: Partial<Suara['suasana']>): void {
     Object.assign(this.suasana, s);
+    this.terapkanLatar();
+  }
+
+  /** Mengganti lagu latar. Lagu baru dimulai dari awal frasa. */
+  aturLagu(lagu: 'toko' | 'intro', suasana?: SuasanaIntro): void {
+    if (suasana) this.suasanaIntro = suasana;
+    if (lagu === this.lagu) return;
+    this.lagu = lagu;
+    this.introMain = this.suasanaIntro;
+    this.langkah = 0;
+    if (this.ctx) this.waktuLangkah = this.ctx.currentTime + 0.15;
     this.terapkanLatar();
   }
 
@@ -465,7 +504,7 @@ export class Suara {
     this.dengung.gain.setTargetAtTime(this.targetDengung, t, 0.6);
     this.hujan.gain.setTargetAtTime(this.targetHujan, t, 1.2);
     const { padam, tutup, hujan } = this.suasana;
-    const musik = !this.musik || padam ? 0 : tutup ? 0.13 : 0.22;
+    const musik = !this.musik ? 0 : this.lagu === 'intro' ? 0.3 : padam ? 0 : tutup ? 0.13 : 0.22;
     this.busMusik.gain.setTargetAtTime(musik, t, padam ? 0.25 : 0.8);
     this.saringMusik.frequency.setTargetAtTime(hujan ? 1300 : 5200, t, 1.5);
   }
@@ -516,6 +555,7 @@ export class Suara {
   // ---------- musik ----------
 
   private durasiLangkah(): number {
+    if (this.lagu === 'intro') return 60 / INTRO_TEMPO[this.introMain] / 4;
     return 60 / (this.malamBirama ? 74 : 92) / 4;
   }
 
@@ -528,12 +568,23 @@ export class Suara {
       this.terakhirGuntur = sekarang;
       this.guntur();
     }
-    if (!this.musik || this.suasana.padam) {
+    if (!this.musik || (this.suasana.padam && this.lagu === 'toko')) {
       this.waktuLangkah = sekarang + 0.1;
       return;
     }
     if (this.waktuLangkah < sekarang - 0.2) this.waktuLangkah = sekarang + 0.05;
     while (this.waktuLangkah < sekarang + 0.3) {
+      if (this.lagu === 'intro') {
+        // Suasana intro berganti di ketukan berikutnya, lalu mulai dari awal frasa.
+        if (this.langkah % 4 === 0 && this.introMain !== this.suasanaIntro) {
+          this.introMain = this.suasanaIntro;
+          this.langkah = 0;
+        }
+        this.mainkanIntro(this.langkah, this.waktuLangkah);
+        this.waktuLangkah += this.durasiLangkah();
+        this.langkah += 1;
+        continue;
+      }
       if (this.langkah % 16 === 0) this.malamBirama = this.suasana.malam || this.suasana.tutup;
       this.mainkanLangkah(this.langkah, this.waktuLangkah);
       this.waktuLangkah += this.durasiLangkah();
@@ -595,6 +646,91 @@ export class Suara {
     const vol = malam ? 0.06 : 0.07;
     this.nadaPada(bus, tt, hz(midi), lama, 'triangle', vol, undefined, 0.01);
     this.nadaPada(this.gema, tt, hz(midi), lama, 'triangle', vol, undefined, 0.01);
+  }
+
+  /** Satu langkah 1/16 musik intro komik. */
+  private mainkanIntro(n: number, t: number): void {
+    if (!this.busMusik || !this.gema) return;
+    const bus = this.busMusik;
+    const m = this.introMain;
+    const birama = Math.floor(n / 16);
+    const st = n % 16;
+    const akor = INTRO_AKOR[m][birama % 4];
+    const d = this.durasiLangkah();
+    let akar = akor[0];
+    while (akar > 47) akar -= 12;
+
+    if (m === 'sedih') {
+      // Pad lembut dan bas panjang di awal birama.
+      if (st === 0) {
+        for (const x of akor) this.nadaPada(bus, t, hz(x), d * 16, 'sine', 0.05, undefined, 0.6);
+        this.nadaPada(bus, t, hz(akar), d * 15, 'triangle', 0.26, undefined, 0.05);
+      }
+      // Arpeggio piano naik-turun tiap 1/8.
+      if (st % 2 === 0) {
+        const pola = [0, 1, 2, 3, 2, 1, 2, 1];
+        const midi = akor[pola[st / 2]] + 12;
+        this.nadaPada(bus, t, hz(midi), d * 6, 'sine', 0.11, undefined, 0.004);
+        this.nadaPada(bus, t, hz(midi) * 2, d * 2, 'sine', 0.022, undefined, 0.003);
+        this.nadaPada(this.gema, t, hz(midi), d * 6, 'sine', 0.05, undefined, 0.004);
+      }
+      // Melodi muncul di frasa kedua tiap 8 birama.
+      if (Math.floor(birama / 4) % 2 === 1) {
+        for (const [langkah, midi, panjang] of INTRO_MELODI.sedih[birama % 4]) {
+          if (langkah !== st) continue;
+          this.nadaPada(bus, t, hz(midi), d * panjang, 'triangle', 0.1, undefined, 0.03);
+          this.nadaPada(this.gema, t, hz(midi), d * panjang, 'triangle', 0.08, undefined, 0.03);
+        }
+      }
+      return;
+    }
+
+    // Harapan: bas bergerak, ketukan ringan, akor piano, dan melodi lonceng.
+    if (st === 0 || st === 8) this.nadaPada(bus, t, hz(akar), d * 5, 'triangle', 0.24);
+    if (st === 6 || st === 14) this.nadaPada(bus, t, hz(akar + 7), d * 2, 'triangle', 0.16);
+    if (birama >= 1) {
+      if (st === 0 || st === 8) this.nadaPada(bus, t, 120, 0.22, 'sine', 0.3, 45, 0.003);
+      if (st === 4 || st === 12) this.derauPada(bus, t, 0.09, 0.08, 'bandpass', 1600, 1.5);
+      if (st % 2 === 0) this.derauPada(bus, t, 0.04, st % 4 === 2 ? 0.05 : 0.025, 'highpass', 7500);
+    }
+    const pukul = st === 0 ? d * 5 : st === 6 ? d * 2.5 : st === 10 ? d * 3 : 0;
+    if (pukul > 0) {
+      for (const x of akor) this.nadaPada(bus, t, hz(x), pukul, 'sine', 0.045, undefined, 0.005);
+    }
+    if (birama >= 2) {
+      for (const [langkah, midi, panjang] of INTRO_MELODI.harap[birama % 4]) {
+        if (langkah !== st) continue;
+        const f = hz(midi);
+        this.nadaPada(bus, t, f, d * panjang * 1.3, 'sine', 0.07, undefined, 0.004);
+        this.nadaPada(bus, t, f * 3, d * 1.2, 'sine', 0.012, undefined, 0.002);
+        this.nadaPada(this.gema, t, f, d * panjang, 'sine', 0.04, undefined, 0.004);
+      }
+    }
+  }
+
+  // ---------- efek komik ----------
+
+  /** "DEG!": dentuman rendah dan nada sumbang saat surat PHK terlihat. */
+  deg(): void {
+    const ctx = this.siap();
+    if (!ctx || !this.busEfek) return;
+    const t = ctx.currentTime;
+    this.nadaPada(this.busEfek, t, 90, 0.7, 'sine', 0.34, 38, 0.003);
+    this.derauPada(this.busEfek, t, 0.25, 0.12, 'lowpass', 400, 1, 120);
+    this.nadaPada(this.busEfek, t + 0.02, hz(46), 1.4, 'sawtooth', 0.035, undefined, 0.01);
+    this.nadaPada(this.busEfek, t + 0.02, hz(47), 1.4, 'sawtooth', 0.03, undefined, 0.01);
+  }
+
+  /** "TING!": lonceng ide berkilau naik. */
+  ide(): void {
+    [1046.5, 1318.5, 1568, 2093].forEach((f, i) => this.bel(f, i * 0.07, 0.9, 0.11));
+    for (let i = 0; i < 6; i += 1) this.nada(2400 + i * 350, 0.3 + i * 0.04, 0.18, 'sine', 0.02);
+  }
+
+  /** "BUKA!": sorak kecil saat toko dibuka. */
+  buka(): void {
+    this.naikLevel();
+    this.desis(0.05, 0.5, 0.05, 'bandpass', 2500, 0.6);
   }
 
   /** Mendiamkan suara latar mesin dan hujan, misalnya saat adegan dibongkar. */
