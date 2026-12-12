@@ -65,6 +65,9 @@ def kunci_google(token):
         audience=cid,
         issuer=["https://accounts.google.com", "accounts.google.com"],
         options={"require": ["exp", "aud", "iss", "sub"]},
+        # Jam VPS bisa meleset beberapa detik dari jam Google; tanpa toleransi
+        # token baru bisa ditolak "belum berlaku" (iat) atau kedaluwarsa terlalu cepat.
+        leeway=60,
     )
     return "g-" + hashlib.sha256(isi["sub"].encode("utf-8")).hexdigest()[:24]
 

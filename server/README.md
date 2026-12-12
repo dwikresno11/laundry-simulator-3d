@@ -30,6 +30,13 @@ Nginx meneruskan `https://gamekusuka.my.id/laundry3d/api/` ke `http://127.0.0.1:
 3. `sudo systemctl daemon-reload && sudo systemctl restart laundry-progres.service`.
 4. Cek `curl -s https://gamekusuka.my.id/laundry3d/api/konfigurasi` mengembalikan Client ID itu. Frontend sudah siap tanpa build ulang; tombol "Masuk dengan Google" muncul di Pengaturan.
 
+Perilaku di frontend:
+
+- ID token Google hanya di memori. Perangkat cuma mengingat bahwa pemain memilih login Google (`laundry:google`), lalu saat halaman dibuka meminta token baru diam-diam lewat auto select Google Identity Services. Tidak perlu masuk ulang tiap muat halaman.
+- Token berlaku sekitar satu jam; lima menit sebelum habis, token diperbarui diam-diam. Bila server membalas 401, klien mencoba memperbarui dulu dan baru meminta pemain masuk lagi bila gagal.
+- Saat masuk, bila progres akun dan perangkat berbeda dan akun sudah dimajukan perangkat lain, pemain memilih progres mana yang dipakai. Tidak ada yang ditimpa diam-diam.
+- Server memberi toleransi jam 60 detik (`leeway`) saat memeriksa `exp`/`iat`, supaya jam VPS yang sedikit meleset tidak membuat token sah ditolak.
+
 Perintah pemeriksaan:
 
 ```bash

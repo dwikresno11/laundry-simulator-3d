@@ -9,6 +9,16 @@ let tokenGoogle: string | null = null;
 let keadaan: 'siap' | 'konflik' | 'sesi' | 'gagal' = 'siap';
 let stempel = 0;
 let janjiGis: Promise<void> | null = null;
+/** Stempel terakhir progres akun yang dikenal perangkat ini, untuk tahu apakah perangkat lain memajukannya. */
+const KUNCI_STEMPEL_AKUN = 'laundry:google-stempel';
+
+export function stempelAkunLokal(): number {
+  return Number(localStorage.getItem(KUNCI_STEMPEL_AKUN) ?? 0) || 0;
+}
+
+function catatStempelAkun(): void {
+  if (tokenBerlaku() && stempel > 0) localStorage.setItem(KUNCI_STEMPEL_AKUN, String(stempel));
+}
 
 /** Kode acak untuk satu progres, disimpan di perangkat. Bukan akun dan bukan kata sandi. */
 export function kodeProgres(): string {
@@ -31,13 +41,8 @@ export function gantiKode(k: string): boolean {
   return true;
 }
 
-export function pakaiToken(t: string | null): void {
-  tokenGoogle = t;
-  keadaan = 'siap';
-}
-
 export function masukGoogle(): boolean {
-  return tokenGoogle !== null;
+  return tokenBerlaku();
 }
 
 export function keadaanSinkron(): 'siap' | 'konflik' | 'sesi' | 'gagal' {
@@ -64,34 +69,123 @@ function muatGis(): Promise<void> {
   if (janjiGis) return janjiGis;
   janjiGis = new Promise((selesai, tolak) => {
     const ada = document.querySelector('script[data-laundry-gis]');
-    if (ada) { selesai(); return; }
+    if (ada && apiGoogle()) { selesai(); return; }
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
     s.defer = true;
     s.dataset.laundryGis = '1';
     s.onload = () => selesai();
-    s.onerror = () => tolak(new Error('Gagal memuat Google Identity Services.'));
+    s.onerror = () => { janjiGis = null; tolak(new Error('Gagal memuat Google Identity Services.')); };
     document.head.appendChild(s);
   });
   return janjiGis;
 }
 
-/** Pasang tombol resmi Google. ID token hanya disimpan di memori, tidak di localStorage. */
-export async function pasangTombolGoogle(wadah: HTMLElement, cid: string, padaToken: (t: string) => void): Promise<void> {
+interface ApiGoogle {
+  initialize: (o: unknown) => void;
+  renderButton: (el: HTMLElement, o: unknown) => void;
+  prompt: (cb?: (n: unknown) => void) => void;
+  disableAutoSelect: () => void;
+  cancel: () => void;
+}
+
+function apiGoogle(): ApiGoogle | undefined {
+  return (window as unknown as { google?: { accounts?: { id?: ApiGoogle } } }).google?.accounts?.id;
+}
+
+/*
+ * Sesi Google.
+ * ID token Google hanya berlaku sekitar satu jam dan sengaja tidak disimpan di localStorage.
+ * Supaya pemain tidak perlu masuk ulang tiap muat halaman atau tiap jam, perangkat hanya
+ * mengingat bahwa pemain memilih login Google, lalu meminta token baru secara diam-diam
+ * lewat auto select Google Identity Services.
+ */
+const KUNCI_GOOGLE = 'laundry:google';
+let penerima: ((t: string) => void) | null = null;
+let terpasang = '';
+let pewaktuSegar = 0;
+
+/** Isi token JWT tanpa verifikasi, hanya untuk membaca waktu kedaluwarsa. */
+function kedaluwarsa(t: string): number {
+  try {
+    const isi = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
+    return (isi.exp ?? 0) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+/** Penerima token dari Google. Dipasang sekali oleh aplikasi. */
+export function aturPenerimaToken(fn: (t: string) => void): void {
+  penerima = fn;
+}
+
+export function ingatGoogle(): boolean {
+  return localStorage.getItem(KUNCI_GOOGLE) === '1';
+}
+
+async function siapkan(cid: string): Promise<ApiGoogle> {
   await muatGis();
-  const g = (window as unknown as { google?: { accounts?: { id?: {
-    initialize: (o: unknown) => void; renderButton: (el: HTMLElement, o: unknown) => void;
-  } } } }).google?.accounts?.id;
+  const g = apiGoogle();
   if (!g) throw new Error('Google Identity Services tidak tersedia.');
+  if (terpasang !== cid) {
+    g.initialize({
+      client_id: cid,
+      callback: (r: { credential?: string }) => { if (r.credential) penerima?.(r.credential); },
+      auto_select: true,
+      cancel_on_tap_outside: true,
+      itp_support: true,
+      use_fedcm_for_prompt: true,
+    });
+    terpasang = cid;
+  }
+  return g;
+}
+
+/** Simpan token di memori, ingat pilihan login, dan jadwalkan penyegaran sebelum kedaluwarsa. */
+export function pakaiToken(t: string | null, cid = terpasang): void {
+  tokenGoogle = t;
+  keadaan = 'siap';
+  window.clearTimeout(pewaktuSegar);
+  if (!t) return;
+  localStorage.setItem(KUNCI_GOOGLE, '1');
+  const sisa = kedaluwarsa(t) - Date.now();
+  if (sisa > 0 && cid) pewaktuSegar = window.setTimeout(() => { void masukDiam(cid); }, Math.max(30000, sisa - 5 * 60000));
+}
+
+/** Token habis atau hampir habis: anggap belum login supaya permintaan tidak ditolak server. */
+function tokenBerlaku(): boolean {
+  if (!tokenGoogle) return false;
+  const exp = kedaluwarsa(tokenGoogle);
+  return exp === 0 || exp - Date.now() > 30000;
+}
+
+/** Minta token baru tanpa tombol. Bila Google perlu konfirmasi, muncul kotak kecil One Tap. */
+export async function masukDiam(cid: string): Promise<boolean> {
+  if (!cid || !ingatGoogle()) return false;
+  try {
+    const g = await siapkan(cid);
+    g.prompt();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Pasang tombol resmi Google. ID token hanya disimpan di memori, tidak di localStorage. */
+export async function pasangTombolGoogle(wadah: HTMLElement, cid: string): Promise<void> {
+  const g = await siapkan(cid);
   wadah.replaceChildren();
-  g.initialize({
-    client_id: cid,
-    callback: (r: { credential?: string }) => { if (r.credential) padaToken(r.credential); },
-    auto_select: false,
-    cancel_on_tap_outside: true,
-  });
   g.renderButton(wadah, { theme: 'outline', size: 'large', type: 'standard', shape: 'rectangular', text: 'signin_with', width: 240 });
+}
+
+/** Keluar: lupakan token dan pilihan login, dan matikan auto select supaya tidak masuk lagi sendiri. */
+export function keluarGoogle(): void {
+  pakaiToken(null);
+  localStorage.removeItem(KUNCI_GOOGLE);
+  localStorage.removeItem(KUNCI_STEMPEL_AKUN);
+  apiGoogle()?.disableAutoSelect();
 }
 
 export interface ProgresJarak {
@@ -103,9 +197,10 @@ async function minta(opsi?: RequestInit, jalur?: string): Promise<Response> {
   const pengendali = new AbortController();
   const waktu = window.setTimeout(() => pengendali.abort(), 6000);
   const header: Record<string, string> = {};
-  if (tokenGoogle) header.Authorization = `Bearer ${tokenGoogle}`;
+  const akun = tokenBerlaku();
+  if (akun) header.Authorization = `Bearer ${tokenGoogle}`;
   try {
-    return await fetch(DASAR + (jalur ?? (tokenGoogle ? 'aku' : kodeProgres())), {
+    return await fetch(DASAR + (jalur ?? (akun ? 'aku' : kodeProgres())), {
       ...opsi,
       headers: { ...header, ...((opsi?.headers as Record<string, string>) ?? {}) },
       signal: pengendali.signal,
@@ -116,11 +211,16 @@ async function minta(opsi?: RequestInit, jalur?: string): Promise<Response> {
   }
 }
 
+/** Tandai progres akun yang baru dimuat sebagai titik sinkron perangkat ini. */
+export function tandaiSinkronAkun(): void {
+  catatStempelAkun();
+}
+
 /** Ambil progres dari database. Gagal jaringan dianggap tidak ada, bukan error. */
 export async function ambilJarak(): Promise<ProgresJarak | null> {
   try {
     const r = await minta();
-    if (r.status === 401) { pakaiToken(null); keadaan = 'sesi'; return null; }
+    if (r.status === 401) { tokenGoogle = null; keadaan = 'sesi'; return null; }
     if (!r.ok) return null;
     const d = (await r.json()) as { data?: { sim?: SimulasiState }; diperbarui?: number };
     if (!d.data?.sim || typeof d.diperbarui !== 'number') return null;
@@ -135,17 +235,18 @@ export async function ambilJarak(): Promise<ProgresJarak | null> {
 export async function kirimJarak(sim: SimulasiState, sejak?: number): Promise<boolean> {
   try {
     const isi: Record<string, unknown> = { sim };
-    if (tokenGoogle && typeof sejak === 'number') isi.sejak = sejak;
+    if (tokenBerlaku() && typeof sejak === 'number') isi.sejak = sejak;
     const r = await minta({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(isi),
     });
-    if (r.status === 401) { pakaiToken(null); keadaan = 'sesi'; return false; }
+    if (r.status === 401) { tokenGoogle = null; keadaan = 'sesi'; return false; }
     if (r.status === 409) { keadaan = 'konflik'; return false; }
     if (r.ok) {
       const d = (await r.json()) as { diperbarui?: number };
       if (typeof d.diperbarui === 'number') stempel = d.diperbarui;
+      catatStempelAkun();
     }
     keadaan = r.ok ? 'siap' : 'gagal';
     return r.ok;

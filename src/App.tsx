@@ -5,7 +5,7 @@ import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
 import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { ambilJarak, gantiKode, keadaanSinkron, kirimJarak, kodeProgres, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelJarak } from './progres';
+import { ambilJarak, aturPenerimaToken, gantiKode, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, kodeProgres, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -464,7 +464,15 @@ export default function App() {
   const simTerkini = useRef(sim);
   simTerkini.current = sim;
 
-  useEffect(() => { void konfigurasiGoogle().then(setCidGoogle); }, []);
+  const cidRef = useRef('');
+  // Satu keputusan sinkron per sesi halaman; token penyegaran berikutnya tidak bertanya lagi.
+  const akunTersinkron = useRef(false);
+  const [pilihSinkron, setPilihSinkron] = useState<ProgresJarak | null>(null);
+
+  const kabar = (teks: string, lama = 6000) => {
+    setPesan(teks);
+    window.setTimeout(() => setPesan(null), lama);
+  };
 
   const terapkanJarak = (j: { sim: SimulasiState; diperbarui: number }) => {
     let x = normalisasi(j.sim);
@@ -472,26 +480,60 @@ export default function App() {
     const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
     for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
     setSim(x);
+    setNamaProfil(x.profil.nama);
+    setLaundryProfil(x.profil.laundry);
+    setKunciAdegan((k) => k + 1);
     setStatusSinkron('tersinkron');
   };
 
+  /** Setelah masuk: gabungkan progres akun dan perangkat tanpa diam-diam menimpa salah satunya. */
+  const sinkronAkun = async () => {
+    const j = await ambilJarak();
+    const lokal = simTerkini.current;
+    if (!masukGoogle()) return;
+    if (!j || j.sim.versi !== 7) {
+      if (await kirimJarak(lokal)) kabar('Progres perangkat ini disimpan ke akun Google.');
+      return;
+    }
+    const sama = j.sim.menit === lokal.menit && j.sim.uang === lokal.uang && j.sim.selesai === lokal.selesai;
+    const lokalBaru = lokal.selesai === 0 && lokal.menit < 120;
+    if (sama || lokalBaru) {
+      tandaiSinkronAkun();
+      terapkanJarak(j);
+      kabar('Progres akun Google dimuat.');
+    } else if (j.diperbarui <= stempelAkunLokal()) {
+      // Akun belum dimajukan perangkat lain sejak sinkron terakhir di sini: lanjutkan progres perangkat.
+      await kirimJarak(lokal);
+    } else {
+      setJendela(null);
+      setPilihSinkron(j);
+    }
+  };
+
+  const terimaToken = useRef<(t: string) => void>(() => undefined);
+  terimaToken.current = (t: string) => {
+    pakaiToken(t, cidRef.current);
+    setAkunGoogle(true);
+    if (!akunTersinkron.current) {
+      akunTersinkron.current = true;
+      void sinkronAkun();
+    }
+  };
+
+  useEffect(() => {
+    aturPenerimaToken((t) => terimaToken.current(t));
+    void konfigurasiGoogle().then((cid) => {
+      cidRef.current = cid;
+      setCidGoogle(cid);
+      // Pemain yang pernah masuk dimasukkan lagi diam-diam, tanpa harus membuka Pengaturan.
+      if (cid && ingatGoogle()) void masukDiam(cid);
+    });
+  }, []);
+
   useEffect(() => {
     if (jendela !== 'pengaturan' || !cidGoogle || akunGoogle || !wadahGoogle.current) return;
-    void pasangTombolGoogle(wadahGoogle.current, cidGoogle, (t) => {
-      pakaiToken(t);
-      setAkunGoogle(true);
-      void (async () => {
-        const j = await ambilJarak();
-        if (j && j.sim.versi === 7) terapkanJarak(j);
-        else await kirimJarak(simTerkini.current);
-        if (masukGoogle()) {
-          setPesan('Progres tersinkron lewat akun Google.');
-          window.setTimeout(() => setPesan(null), 6000);
-        }
-      })();
-    }).catch(() => {
-      setPesan('Tombol Google gagal dimuat.');
-      window.setTimeout(() => setPesan(null), 6000);
+    void pasangTombolGoogle(wadahGoogle.current, cidGoogle).catch(() => {
+      kabar('Tombol Google gagal dimuat. Periksa koneksi atau pemblokir iklan.');
     });
   }, [jendela, cidGoogle, akunGoogle]);
 
@@ -528,9 +570,14 @@ export default function App() {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
         const keadaan = keadaanSinkron();
         if (keadaan === 'sesi') {
-          setAkunGoogle(false);
-          setPesan('Sesi Google habis. Masuk lagi untuk menyinkron.');
-          window.setTimeout(() => setPesan(null), 6000);
+          // Token habis: coba perbarui diam-diam dulu, baru beri tahu pemain bila gagal.
+          void masukDiam(cidRef.current);
+          window.setTimeout(() => {
+            if (masukGoogle()) return;
+            setAkunGoogle(false);
+            setPesan('Sesi Google habis. Masuk lagi di Pengaturan untuk menyinkron.');
+            window.setTimeout(() => setPesan(null), 6000);
+          }, 15000);
         } else if (keadaan === 'konflik') {
           void ambilJarak().then((j) => { if (j && j.sim.versi === 7) terapkanJarak(j); });
         }
@@ -750,7 +797,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null;
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null;
 
   useEffect(() => {
     if (jeda) return;
@@ -2177,7 +2224,7 @@ export default function App() {
               <div className="baris-setelan">
                 <span className="kecil">{akunGoogle ? 'Akun Google aktif' : 'Masuk dengan Google'}</span>
                 {akunGoogle ? (
-                  <button className="tombol kecil" onClick={() => { pakaiToken(null); setAkunGoogle(false); setPesan('Keluar dari akun Google. Progres memakai kode perangkat lagi.'); window.setTimeout(() => setPesan(null), 6000); }}>Keluar</button>
+                  <button className="tombol kecil" onClick={() => { keluarGoogle(); akunTersinkron.current = false; setAkunGoogle(false); kabar('Keluar dari akun Google. Progres memakai kode perangkat lagi.'); }}>Keluar</button>
                 ) : <div className="tombol-google" ref={wadahGoogle} />}
               </div>
             ) : <p className="kecil">Login Google belum dikonfigurasi di server. Mode kode progres tetap jalan.</p>}
@@ -2212,6 +2259,29 @@ export default function App() {
           </section>
         </>
       )}
+
+      {pilihSinkron && (() => {
+        const ringkas = (x: SimulasiState) => `${x.profil.laundry} · hari ${hari(x.menit)} · level ${level(x)} · ${rupiah(x.uang)} · ${x.cabang.length} cabang`;
+        return (
+          <>
+            <div className="tirai" />
+            <section className="panel-mesin" aria-label="Pilih progres">
+              <div className="panel-kepala"><h2>Progres mana yang dipakai?</h2></div>
+              <p className="ket">Akun Google dan perangkat ini punya progres berbeda. Yang tidak dipilih akan ditimpa.</p>
+              <div className="pilihan-sinkron">
+                <button className="tombol lebar" onClick={() => { tandaiSinkronAkun(); terapkanJarak(pilihSinkron); setPilihSinkron(null); kabar('Progres akun Google dimuat.'); }}>
+                  <strong>Akun Google</strong>
+                  <span className="kecil">{ringkas(normalisasi(structuredClone(pilihSinkron.sim)))}</span>
+                </button>
+                <button className="tombol lebar" onClick={() => { setPilihSinkron(null); void kirimJarak(simTerkini.current).then((ok) => kabar(ok ? 'Progres perangkat ini disimpan ke akun Google.' : 'Gagal menyimpan ke akun, coba lagi nanti.')); }}>
+                  <strong>Perangkat ini</strong>
+                  <span className="kecil">{ringkas(sim)}</span>
+                </button>
+              </div>
+            </section>
+          </>
+        );
+      })()}
 
       {konfirmasiReset && (
         <>
