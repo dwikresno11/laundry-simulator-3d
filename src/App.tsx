@@ -517,6 +517,9 @@ export default function App() {
   // Selama pemain memilih progres, kiriman berkala ditahan agar tidak menimpa akun.
   const tahanKirim = useRef(false);
   const stateSesiGagal = useRef('');
+  // Kiriman cepat dipakai efek perubahan state; interval jadi denyut cadangan.
+  const kirimSekarang = useRef<() => void>(() => undefined);
+  const terakhirKirim = useRef(0);
   const akunBaruRef = useRef<string>('');
 
   const kabar = (teks: string, lama = 6000) => {
@@ -678,11 +681,23 @@ export default function App() {
         }
       });
     };
-    const id = window.setInterval(kirim, 10000);
+    kirimSekarang.current = kirim;
+    const id = window.setInterval(kirim, 3000);
     const sembunyi = () => { if (document.visibilityState === 'hidden') kirim(); };
     document.addEventListener('visibilitychange', sembunyi);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', sembunyi); };
   }, []);
+
+  // Tiap perubahan state (aksi pemain maupun waktu berjalan), kirim paling cepat
+  // sekali per 2 detik supaya progres di server nyaris realtime tanpa membanjiri.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (Date.now() - terakhirKirim.current < 2000) return;
+      terakhirKirim.current = Date.now();
+      kirimSekarang.current();
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [sim]);
 
   const [kunciAdegan, setKunciAdegan] = useState(0);
   const [tutorial, setTutorial] = useState<number>(() => {
