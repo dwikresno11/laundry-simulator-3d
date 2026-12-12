@@ -1,4 +1,4 @@
-# Laundry Simulator 3D
+# Juragan Laundry
 
 Simulasi laundry tanpa akhir dengan adegan tiga dimensi. Mesin dan aturannya sama dengan versi 2D.
 

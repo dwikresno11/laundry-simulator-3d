@@ -1,4 +1,4 @@
-# PRD Laundry Simulator 3D
+# PRD Juragan Laundry
 
 Versi 1.0 · 11 Desember 2026 · Status: terbit di https://gamekusuka.my.id/laundry3d/
 
