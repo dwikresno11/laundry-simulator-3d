@@ -6,10 +6,13 @@ Layanan kecil (Python stdlib, plus PyJWT/cryptography yang sudah ada di sistem) 
 
 - `GET /sehat` → `{"ok":true,"progres":N,"google":false}`, jumlah baris dan status konfigurasi Google.
 - `GET /konfigurasi` → `{"clientId":""}`, Client ID Google untuk frontend. Kosong berarti login nonaktif.
+- `GET /progres/sesi` → `{"aktif":true|false}`, apakah cookie sesi perangkat masih berlaku.
+- `POST /progres/sesi` dengan `Authorization: Bearer <ID token Google>` → `{"ok":true}` dan `Set-Cookie: laundry_sesi=<token>; HttpOnly; Secure; SameSite=Lax; Max-Age=15552000`. Token disimpan di tabel `sesi`, berlaku 180 hari.
+- `DELETE /progres/sesi` → hapus sesi dan cookie.
 - `GET /progres/aku` → `{"data":{"sim":...,"waktuNyata":...},"diperbarui":<ms>,"versi":7}` atau 404.
 - `PUT /progres/aku` dengan `{"sim":{...},"sejak":<ms>}` → `{"ok":true,"diperbarui":<ms>}`; 400 bila bentuknya salah, 413 bila lebih dari 512 KB, 409 bila ada progres lebih baru.
 
-Isi `sim.versi` wajib ada dan berupa angka positif. Tidak ada CORS. Setiap permintaan progres wajib `Authorization: Bearer`; verifikasi ID token lewat sertifikat publik Google (`https://www.googleapis.com/oauth2/v3/certs`), memeriksa `aud`, `iss`, `exp`, dan `sub`; kunci progresnya `g-` ditambah 24 karakter pertama SHA-256 dari `sub`, jadi email dan identitas asli tidak disimpan. Tidak ada client secret di server.
+Isi `sim.versi` wajib ada dan berupa angka positif. Tidak ada CORS. Setiap permintaan progres wajib `Authorization: Bearer` atau cookie `laundry_sesi`; verifikasi ID token lewat sertifikat publik Google (`https://www.googleapis.com/oauth2/v3/certs`), memeriksa `aud`, `iss`, `exp`, dan `sub`; kunci progresnya `g-` ditambah 24 karakter pertama SHA-256 dari `sub`, jadi email dan identitas asli tidak disimpan. Tidak ada client secret di server.
 
 ## Menjalankan
 

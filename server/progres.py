@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +27,8 @@ DB = os.environ.get("LAUNDRY_DB", "/var/lib/laundry-progres/progres.db")
 PORT = int(os.environ.get("LAUNDRY_PORT", "4180"))
 BATAS_ISI = 512 * 1024
 MINGGU = re.compile(r"^\d{4}-W\d{2}$")
+NAMA_SESI = "laundry_sesi"
+UMUR_SESI = 180 * 86400
 MAKS_SKOR = 100_000_000_000
 JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 _jwks = None
@@ -58,6 +61,16 @@ def koneksi():
              PRIMARY KEY (minggu, kunci)
            )"""
     )
+    # Sesi perangkat: token acak yang disimpan sebagai cookie HttpOnly, supaya
+    # sinkron tetap jalan setelah halaman dimuat ulang tanpa popup Google lagi.
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS sesi (
+             token TEXT PRIMARY KEY,
+             kode TEXT NOT NULL,
+             dibuat INTEGER NOT NULL,
+             kedaluwarsa INTEGER NOT NULL
+           )"""
+    )
     return con
 
 
@@ -84,17 +97,47 @@ def kunci_google(token):
     return "g-" + hashlib.sha256(isi["sub"].encode("utf-8")).hexdigest()[:24]
 
 
+def buat_sesi(kode):
+    """Terbitkan token sesi perangkat, kembalikan (token, kedaluwarsa)."""
+    token = secrets.token_urlsafe(32)
+    sekarang = int(time.time() * 1000)
+    kedaluwarsa = sekarang + UMUR_SESI * 1000
+    with koneksi() as con:
+        con.execute("DELETE FROM sesi WHERE kedaluwarsa < ?", (sekarang,))
+        con.execute(
+            "INSERT INTO sesi (token, kode, dibuat, kedaluwarsa) VALUES (?, ?, ?, ?)",
+            (token, kode, sekarang, kedaluwarsa),
+        )
+    return token, kedaluwarsa
+
+
+def kode_sesi(handler):
+    """Kunci progres dari cookie sesi, atau None bila tidak ada/kedaluwarsa."""
+    for bagian in handler.headers.get("Cookie", "").split(";"):
+        nama, _, nilai = bagian.strip().partition("=")
+        if nama == NAMA_SESI and nilai:
+            with koneksi() as con:
+                baris = con.execute(
+                    "SELECT kode, kedaluwarsa FROM sesi WHERE token = ?", (nilai,)
+                ).fetchone()
+            if baris and baris[1] > int(time.time() * 1000):
+                return baris[0]
+    return None
+
+
 def baca_akun(handler):
-    """Ambil kunci progres dari bearer token, atau kirim 401 dan kembalikan None."""
+    """Kunci progres dari bearer token Google atau cookie sesi; 401 bila tidak ada."""
     kepala = handler.headers.get("Authorization", "")
-    if not kepala.startswith("Bearer "):
-        handler._kirim(401, {"error": "Perlu login Google."})
-        return None
-    try:
-        return kunci_google(kepala[7:].strip())
-    except Exception:
-        handler._kirim(401, {"error": "Token Google tidak valid atau kedaluwarsa."})
-        return None
+    if kepala.startswith("Bearer "):
+        try:
+            return kunci_google(kepala[7:].strip())
+        except Exception:
+            pass
+    kode = kode_sesi(handler)
+    if kode:
+        return kode
+    handler._kirim(401, {"error": "Perlu login Google."})
+    return None
 
 
 def baca_progres(kode):
@@ -168,12 +211,14 @@ def teks_aman(nilai, batas, cadangan):
 class Handler(BaseHTTPRequestHandler):
     server_version = "LaundryProgres/1.0"
 
-    def _kirim(self, status, isi):
+    def _kirim(self, status, isi, kepala=None):
         badan = json.dumps(isi, separators=(",", ":")).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(badan)))
         self.send_header("Cache-Control", "no-store")
+        for nama, nilai in (kepala or {}).items():
+            self.send_header(nama, nilai)
         self.end_headers()
         self.wfile.write(badan)
 
@@ -206,14 +251,17 @@ class Handler(BaseHTTPRequestHandler):
             if not MINGGU.match(minggu):
                 self._kirim(400, {"error": "Minggu tidak dikenal."})
                 return
-            kunci = None
+            kunci = kode_sesi(self)
             kepala = self.headers.get("Authorization", "")
             if kepala.startswith("Bearer "):
                 try:
                     kunci = kunci_google(kepala[7:].strip())
                 except Exception:
-                    kunci = None
+                    pass
             self._kirim(200, baca_papan(minggu, kunci))
+            return
+        if self.path == "/progres/sesi":
+            self._kirim(200, {"aktif": kode_sesi(self) is not None})
             return
         if self.path == "/progres/aku":
             kode = baca_akun(self)
@@ -228,6 +276,23 @@ class Handler(BaseHTTPRequestHandler):
         self._kirim(404, {"error": "Jalur tidak ada."})
 
     def do_POST(self):
+        if self.path == "/progres/sesi":
+            kepala = self.headers.get("Authorization", "")
+            if not kepala.startswith("Bearer "):
+                self._kirim(401, {"error": "Perlu token Google untuk membuat sesi."})
+                return
+            try:
+                kode = kunci_google(kepala[7:].strip())
+            except Exception:
+                self._kirim(401, {"error": "Token Google tidak valid atau kedaluwarsa."})
+                return
+            token, kedaluwarsa = buat_sesi(kode)
+            cookie = (
+                f"{NAMA_SESI}={token}; Path=/; HttpOnly; Secure; SameSite=Lax; "
+                f"Max-Age={UMUR_SESI}"
+            )
+            self._kirim(200, {"ok": True, "kedaluwarsa": kedaluwarsa}, {"Set-Cookie": cookie})
+            return
         if not self.path.startswith("/papan/"):
             self._kirim(404, {"error": "Jalur tidak ada."})
             return
@@ -252,6 +317,18 @@ class Handler(BaseHTTPRequestHandler):
         laundry = teks_aman(muatan.get("laundry"), 30, "Laundry")
         terbaik = simpan_skor(minggu, kunci, nama, laundry, skor)
         self._kirim(200, {"ok": True, "terbaik": terbaik, **baca_papan(minggu, kunci)})
+
+    def do_DELETE(self):
+        if self.path != "/progres/sesi":
+            self._kirim(404, {"error": "Jalur tidak ada."})
+            return
+        for bagian in self.headers.get("Cookie", "").split(";"):
+            nama, _, nilai = bagian.strip().partition("=")
+            if nama == NAMA_SESI and nilai:
+                with koneksi() as con:
+                    con.execute("DELETE FROM sesi WHERE token = ?", (nilai,))
+        cookie = f"{NAMA_SESI}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
+        self._kirim(200, {"ok": True}, {"Set-Cookie": cookie})
 
     def do_PUT(self):
         if self.path != "/progres/aku":

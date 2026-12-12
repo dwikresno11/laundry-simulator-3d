@@ -6,6 +6,7 @@ const KONFIGURASI = `${import.meta.env.BASE_URL}api/konfigurasi`;
 let tokenGoogle: string | null = null;
 let keadaan: 'siap' | 'konflik' | 'sesi' | 'gagal' = 'siap';
 let stempel = 0;
+let sesiPersisten = false;
 let janjiGis: Promise<void> | null = null;
 /** Stempel terakhir progres akun yang dikenal perangkat ini, untuk tahu apakah perangkat lain memajukannya. */
 const KUNCI_STEMPEL_AKUN = 'laundry:google-stempel';
@@ -15,11 +16,13 @@ export function stempelAkunLokal(): number {
 }
 
 function catatStempelAkun(): void {
-  if (tokenBerlaku() && stempel > 0) localStorage.setItem(KUNCI_STEMPEL_AKUN, String(stempel));
+  if (stempel > 0 && (tokenBerlaku() || sesiPersisten)) {
+    localStorage.setItem(KUNCI_STEMPEL_AKUN, String(stempel));
+  }
 }
 
 export function masukGoogle(): boolean {
-  return tokenBerlaku();
+  return tokenBerlaku() || sesiPersisten;
 }
 
 export function keadaanSinkron(): 'siap' | 'konflik' | 'sesi' | 'gagal' {
@@ -143,6 +146,7 @@ export async function pasangTombolGoogle(wadah: HTMLElement, cid: string): Promi
 
 /** Keluar: lupakan token dan pilihan login, dan matikan auto select supaya tidak masuk lagi sendiri. */
 export function keluarGoogle(): void {
+  sesiPersisten = false;
   pakaiToken(null);
   localStorage.removeItem(KUNCI_GOOGLE);
   localStorage.removeItem(KUNCI_STEMPEL_AKUN);
@@ -180,6 +184,7 @@ async function minta(opsi?: RequestInit): Promise<Response> {
       ...opsi,
       headers: { ...header, ...((opsi?.headers as Record<string, string>) ?? {}) },
       signal: pengendali.signal,
+      credentials: 'include',
       cache: 'no-store',
     });
   } finally {
@@ -192,18 +197,68 @@ export function tandaiSinkronAkun(): void {
   catatStempelAkun();
 }
 
-/** Ambil progres dari database. Gagal jaringan dianggap tidak ada, bukan error. */
-export async function ambilJarak(): Promise<ProgresJarak | null> {
+/**
+ * Ambil progres dari database.
+ * null = belum ada progres, undefined = gagal menghubungi server.
+ */
+export async function ambilJarak(): Promise<ProgresJarak | null | undefined> {
   try {
     const r = await minta();
-    if (r.status === 401) { tokenGoogle = null; keadaan = 'sesi'; return null; }
-    if (!r.ok) return null;
+    if (r.status === 401) { tokenGoogle = null; keadaan = 'sesi'; return undefined; }
+    if (r.status === 404) return null;
+    if (!r.ok) { keadaan = 'gagal'; return undefined; }
     const d = (await r.json()) as { data?: { sim?: SimulasiState }; diperbarui?: number };
     if (!d.data?.sim || typeof d.diperbarui !== 'number') return null;
     stempel = d.diperbarui;
+    sesiPersisten = true;
     return { sim: d.data.sim, diperbarui: d.diperbarui };
   } catch {
-    return null;
+    keadaan = 'gagal';
+    return undefined;
+  }
+}
+
+/**
+ * Tukar ID token Google dengan sesi perangkat (cookie HttpOnly).
+ * Setelah ini sinkron tetap jalan walau halaman dimuat ulang, tanpa popup Google.
+ */
+export async function buatSesi(): Promise<boolean> {
+  if (!tokenBerlaku()) return false;
+  try {
+    const r = await fetch(DASAR + 'sesi', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenGoogle}` },
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!r.ok) return false;
+    sesiPersisten = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Apakah perangkat ini punya sesi tersimpan (cookie) yang masih berlaku. */
+export async function cekSesi(): Promise<boolean> {
+  try {
+    const r = await fetch(DASAR + 'sesi', { credentials: 'include', cache: 'no-store' });
+    if (!r.ok) return false;
+    const d = (await r.json()) as { aktif?: boolean };
+    sesiPersisten = d.aktif === true;
+    return sesiPersisten;
+  } catch {
+    return false;
+  }
+}
+
+/** Hapus sesi perangkat di server dan lupakan cookie-nya. */
+export async function hapusSesi(): Promise<void> {
+  sesiPersisten = false;
+  try {
+    await fetch(DASAR + 'sesi', { method: 'DELETE', credentials: 'include', cache: 'no-store' });
+  } catch {
+    /* abaikan, cookie tetap dihapus lewat keluarGoogle */
   }
 }
 
