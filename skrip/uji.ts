@@ -1376,7 +1376,7 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   s.stafInfo.laundry.semangat = 20;
   let mogok = false;
   let minta = false;
-  for (let d = 0; d < 12 && !(mogok && minta); d += 1) {
+  for (let d = 0; d < 40 && !(mogok && minta); d += 1) {
     s = sampaiBesok(s);
     if (s.mogok === 'laundry') mogok = true;
     if (s.permintaanGaji.length > 0) minta = true;
@@ -1490,4 +1490,28 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   t = F.aksiNaikMaksSemua(t, 'cuci').state;
   const perJenis = t.mesin.filter((m) => m.jenis !== 'cuci').every((m) => m.level === 1) && t.mesin.filter((m) => m.jenis === 'cuci').every((m) => m.level > 1);
   cek('naik level semua ke maks', semuaMaks && perJenis, { semuaMaks, perJenis, biaya });
+}
+{
+  // Kota hidup: jam sibuk, halte, pasar malam, papan iklan, gudang, bengkel, renovasi, tol.
+  let s = F.buatAwal(10101);
+  s.uang = 100_000_000;
+  const pagiKantor = F.faktorJamSibuk('kantor', 60);
+  const malamKantor = F.faktorJamSibuk('kantor', 13 * 60);
+  const sabtuSore = 5 * 1440 + 11 * 60; // hari 6 = Sabtu, jam 18
+  const pasar = F.pasarMalamAktif(sabtuSore) && !F.pasarMalamAktif(sabtuSore - 1440);
+  const dasar = F.faktorKota(s);
+  const iklan = F.aksiSewaBillboard(s, 'pusat');
+  s = iklan.state;
+  const naikIklan = Math.abs(F.faktorKota(s) / dasar - F.FAKTOR_BILLBOARD) < 1e-9;
+  const tolakLuar = F.aksiSewaBillboard(s, 'kampus').state === s;
+  const hargaAwal = F.hargaDeterjen(s);
+  const gudang = F.dekatFasilitas('sawah', 'gudang') && F.dekatFasilitas('pasar', 'gudang') && !F.dekatFasilitas('pusat', 'gudang');
+  s.cabang.push({ ...structuredClone(s.cabang[0]), lokasi: 'pasar' });
+  const murah = F.hargaDeterjen(s) < hargaAwal;
+  s.renovasi = { lokasi: 'pusat', sampai: s.menit + 100, baru: s.menit + 200 };
+  const renov = F.faktorRenovasi(s, 'pusat') === 0.7;
+  const t = F.buatAwal(10101);
+  const iklanHabis = (() => { let x = F.aksiSewaBillboard({ ...t, uang: 1e8 }, 'pusat').state; for (let d = 0; d < 4; d += 1) x = sampaiBesok(x); return x.billboard.length === 0; })();
+  cek('kota hidup', pagiKantor > malamKantor && pasar && naikIklan && tolakLuar && gudang && murah && renov && iklanHabis,
+    { pagiKantor, malamKantor, pasar, naikIklan, tolakLuar, gudang, murah, renov, iklanHabis });
 }

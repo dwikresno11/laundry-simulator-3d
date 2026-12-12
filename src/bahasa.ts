@@ -116,6 +116,8 @@ const KAMUS: Record<string, string> = {
   'Kode itu tidak ditemukan. Pastikan temanmu sudah masuk dengan Google dan menyimpan progres.': 'That code was not found. Make sure your friend has signed in with Google and saved their progress.',
   'Tantangan mingguan selalu memakai tingkat Normal.': 'The weekly challenge always uses Normal difficulty.',
   'Seimbang.': 'Balanced.',
+  'Kota': 'City', 'Bangunan kota': 'City buildings', 'Selamat Natal': 'Merry Christmas', 'Hiasan dan musik Natal': 'Christmas decorations and music',
+  'Pasar malam': 'Night market', 'Kawasan ditata': 'Area renovation', 'Iklan tayang': 'Ad running',
   'Tagihan lebih murah, pelanggan lebih sabar, kejadian buruk jarang.': 'Cheaper bills, more patient customers, fewer bad events.',
   'Tagihan mahal, pelanggan kurang sabar, kejadian buruk lebih sering.': 'Expensive bills, less patient customers, more bad events.',
 };
@@ -128,6 +130,7 @@ const POLA: Array<[RegExp, string]> = [
   [/^Perbaiki (.+)$/, 'Repair $1'],
   [/^Naik level (.+)$/, 'Level up $1'],
   [/^Pasang (.+)$/, 'Install $1'],
+  [/^Papan iklan (.+)$/, 'Billboard $1'],
   [/^Level (\d+)$/, 'Level $1'],
   [/^Hari (\d+)$/, 'Day $1'],
   [/^Uang (.+)$/, 'Money $1'],

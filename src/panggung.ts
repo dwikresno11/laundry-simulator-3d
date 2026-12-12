@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import { BATAS_LELAH, hari, kalender, kondisiMesin, stafLengkap } from './mesin/simulasi';
 import { suara } from './suara';
+import { natalAktif } from './musim';
 import type { GayaTokoh } from './karakter';
 
 /*
@@ -582,6 +583,7 @@ export class Panggung {
   private dekorasi = new Map<string, THREE.Group>();
   /** Hiasan musiman: lebaran (Ramadan sampai mudik) dan agustusan. */
   private musiman = new Map<string, THREE.Group>();
+  private natal: THREE.Group | null = null;
   private layarTv: THREE.MeshStandardMaterial | null = null;
   private timerAc = 0;
   private pintuTerbuka = false;
@@ -1059,11 +1061,64 @@ export class Panggung {
       const papan = spriteTeks(512, 96, 0.5);
       this.gambarLabelSederhana(papan.c, teks, warna);
       papan.tekstur.needsUpdate = true;
-      (papan.sprite.material as THREE.SpriteMaterial).depthTest = true;
-      papan.sprite.position.set(3.2, 2.95, -4.85);
+      papan.sprite.position.set(6.2, 2.95, -4.85);
       g.add(papan.sprite);
     }
-    for (const [id, g] of [['lebaran', lebaran], ['agustus', agustus]] as const) {
+    // Natal: pohon cemara berhias, kado, lampu warna-warni, dan ucapan.
+    const natal = new THREE.Group();
+    const warnaLampu = [0xff4d4d, 0x4dd2ff, 0xffd24d, 0x6dff7a, 0xff7ad9];
+    titik.forEach(([x, y, z], i) => {
+      const w = warnaLampu[i % warnaLampu.length];
+      const l = bola(0.06, bahan(w, { emissive: w, emissiveIntensity: 1.2 }), 8);
+      l.castShadow = false;
+      l.position.set(x + (x === -6.9 ? 0.08 : 0), y - 0.06, z + (z === -5.0 ? 0.08 : 0));
+      l.userData.kedip = i;
+      natal.add(l);
+    });
+    natal.add(tali.clone(), tali2.clone());
+    const pohon = new THREE.Group();
+    const daun = bahan(0x2f6b3a, { roughness: 0.85 });
+    for (const [r, h, y] of [[0.75, 0.9, 0.75], [0.6, 0.8, 1.25], [0.42, 0.7, 1.7]] as const) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), daun);
+      c.position.y = y;
+      c.castShadow = true;
+      pohon.add(c);
+    }
+    const batang = silinder(0.08, 0.1, 0.35, 0x6b4a2e, 8);
+    batang.position.y = 0.18;
+    const pot = silinder(0.28, 0.22, 0.3, 0xb0302a, 12);
+    pot.position.y = 0.15;
+    const bintang = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), bahan(0xffd24d, { emissive: 0xffb300, emissiveIntensity: 1 }));
+    bintang.position.y = 2.12;
+    bintang.userData.putar = true;
+    pohon.add(batang, pot, bintang);
+    for (let i = 0; i < 16; i += 1) {
+      const a = i * 2.4;
+      const yy = 0.45 + (i / 16) * 1.3;
+      const r = 0.72 - (i / 16) * 0.55;
+      const w = warnaLampu[i % warnaLampu.length];
+      const hiasan = bola(0.06, bahan(w, { emissive: w, emissiveIntensity: 0.8, roughness: 0.3 }), 8);
+      hiasan.castShadow = false;
+      hiasan.position.set(Math.cos(a) * r, yy, Math.sin(a) * r);
+      hiasan.userData.kedip = i;
+      pohon.add(hiasan);
+    }
+    for (const [x, z, w, s] of [[0.55, 0.3, 0xd23b3b, 0.28], [-0.45, 0.45, 0x3b6fd2, 0.22], [0.15, 0.6, 0xe8c25a, 0.2]] as const) {
+      const kado = kotak(s, s, s, w);
+      kado.position.set(x, s / 2, z);
+      const pita = kotak(s + 0.01, s + 0.01, 0.04, 0xfdf6e3);
+      pita.position.copy(kado.position);
+      pohon.add(kado, pita);
+    }
+    pohon.position.set(3.2, 0, -4.25);
+    natal.add(pohon);
+    const ucapan = spriteTeks(512, 96, 0.5);
+    this.gambarLabelSederhana(ucapan.c, 'Selamat Natal', '#a3242b');
+    ucapan.tekstur.needsUpdate = true;
+    ucapan.sprite.position.set(3.2, 2.95, -4.85);
+    natal.add(ucapan.sprite);
+    this.natal = natal;
+    for (const [id, g] of [['lebaran', lebaran], ['agustus', agustus], ['natal', natal]] as const) {
       g.visible = false;
       this.musiman.set(id, g);
       this.scene.add(g);
@@ -2197,7 +2252,7 @@ export class Panggung {
     for (const [id, g] of this.dekorasi) g.visible = (sim.dekorasi ?? []).includes(id);
     const besar = kalender(hari(sim.menit)).besar?.id;
     const musim = besar === 'ramadan' || besar === 'jelang-lebaran' || besar === 'lebaran' || besar === 'mudik' ? 'lebaran' : besar === 'agustusan' ? 'agustus' : null;
-    for (const [id, g] of this.musiman) g.visible = id === musim;
+    for (const [id, g] of this.musiman) g.visible = id === musim || (id === 'natal' && natalAktif());
     this.suara.aturHujan(this.cuaca === 'hujan');
     this.suara.aturDengung(this.padam ? 0 : sim.mesin.filter((m) => m.pesananId !== null && !m.rusak).length);
     this.menitSim = sim.menit;
@@ -2348,6 +2403,16 @@ export class Panggung {
     const menitHalus = this.menitSim + Math.min(1, (performance.now() - this.waktuUpdate) / 1000);
     this.aturCahaya(menitHalus);
     this.gerakKucing(dt, t);
+    if (this.natal?.visible) {
+      // Lampu Natal berkedip bergantian dan bintang di puncak pohon berputar.
+      const fase = Math.floor(t * 2);
+      this.natal.traverse((o) => {
+        if (typeof o.userData.kedip === 'number') {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          m.emissiveIntensity = (o.userData.kedip + fase) % 3 === 0 ? 0.2 : 1.3;
+        } else if (o.userData.putar) o.rotation.y = t * 1.5;
+      });
+    }
 
     if (this.perluHover) {
       this.perluHover = false;

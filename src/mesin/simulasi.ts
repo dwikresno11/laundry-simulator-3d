@@ -55,7 +55,7 @@ export function peluangPelanggan(s: SimulasiState): number {
   const viral = (s.viral ?? 0) > 0 ? FAKTOR_VIRAL : 1;
   const banjir = s.banjir && s.banjir.lokasi === s.lokasi ? 0 : 1;
   return dasar * cuaca * saingan * lokasi * besar * viral * faktorHarga(s) * faktorSaingan(s) * faktorKawasan(s)
-    * faktorMedsos(s) * faktorOnline(s) * banjir;
+    * faktorMedsos(s) * faktorOnline(s) * banjir * faktorKota(s);
 }
 
 /* ---------- Fitur lanjutan: cuaca, acara, staf, dekorasi, servis, ulasan, langganan, target ---------- */
@@ -492,7 +492,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
   let member = false;
   const aktif = new Set(s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).map((p) => p.nama));
   const tetap = s.langganan.filter((p) => !aktif.has(p.nama) && p.puas >= 3.5);
-  if (tetap.length > 0 && acak(s) < 0.35) {
+  if (tetap.length > 0 && acak(s) < (dekatFasilitas(s.lokasi, 'kos') ? 0.5 : 0.35)) {
     const pilihMember = tetap.filter((p) => p.memberKg > 0);
     const daftar = pilihMember.length > 0 && acak(s) < 0.6 ? pilihMember : tetap;
     const p = daftar[Math.floor(acak(s) * daftar.length)];
@@ -652,6 +652,8 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     permintaanGaji: [],
     idPermintaan: 0,
     tawaranBeli: null,
+    billboard: [],
+    renovasi: null,
     kesulitan: 'normal',
   };
   s.mesin = mesinAwal(s);
@@ -1238,7 +1240,7 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
       m.selesaiMenit += 1;
       m.mulaiMenit += 1;
     } else {
-      m.aus = (m.aus ?? 0) + 1;
+      m.aus = (m.aus ?? 0) + (dekatFasilitas(s.lokasi, 'bengkel') ? AUS_DEKAT_BENGKEL : 1);
     }
   }
   for (const info of Object.values(s.stafInfo)) info.energi = Math.min(100, info.energi + 0.04);
@@ -2172,7 +2174,8 @@ export const PEMASOK: Record<Pemasok, { nama: string; harga: number; bintang: nu
 };
 
 export function hargaDeterjen(s: SimulasiState): number {
-  return Math.round((PEMASOK[s.pemasok ?? 'standar'].harga * (s.indeks ?? 1)) / 1000) * 1000;
+  const gudang = daftarCabang(s).some((c) => dekatFasilitas(c.lokasi, 'gudang')) ? DISKON_GUDANG : 1;
+  return Math.round((PEMASOK[s.pemasok ?? 'standar'].harga * (s.indeks ?? 1) * gudang) / 1000) * 1000;
 }
 
 export function aksiAturPemasok(masuk: SimulasiState, id: Pemasok): HasilAksi {
@@ -4243,6 +4246,7 @@ function pagiOperasional(s: SimulasiState): void {
   }
   if ((s.saingan ?? []).some((r) => r.tahan >= 15) && s.saingan.length < MAKS_SAINGAN + 1 && acak(s) < 0.08) munculSaingan(s);
   if (s.tawaranBeli && s.tawaranBeli.berlaku < h) s.tawaranBeli = null;
+  pagiKotaHidup(s);
   if (!s.tawaranBeli && s.cabang.length >= 4 && acak(s) < 0.04) {
     const pilihan = daftarCabang(s).filter((c) => c.lokasi !== 'pusat');
     const c = pilihan[Math.floor(acak(s) * pilihan.length)];
@@ -4280,4 +4284,163 @@ export function aksiTerimaHadiah(masuk: SimulasiState, daftar: Array<{ dari: str
   s.uang += total;
   catat(s, `Hadiah teman Rp ${total.toLocaleString('id-ID')} masuk kas.`);
   return { state: s, pesan: `Hadiah dari teman: ${rupiahKecil(total)}.` };
+}
+
+
+/* ================================================================== */
+/* Kota hidup: fasilitas, jam sibuk, halte, pasar malam, renovasi,    */
+/* papan iklan, dan tol bandara                                       */
+/* ================================================================== */
+
+export type IdFasilitas = 'bank' | 'pajak' | 'pasar-malam' | 'rumah-sakit' | 'kos' | 'hotel' | 'gudang' | 'bengkel';
+
+/** Bangunan kota di blok yang tidak berlahan. Efeknya berlaku untuk cabang dalam jarak satu blok. */
+export const FASILITAS: Array<{ id: IdFasilitas; nama: string; blok: readonly [number, number]; petak: number; ket: string; klien?: string }> = [
+  { id: 'bank', nama: 'Bank Kota', blok: [0, -1], petak: 0, ket: 'Ketuk untuk membuka menu keuangan: pinjaman, deposito, dan investor.' },
+  { id: 'pajak', nama: 'Kantor pajak', blok: [0, -1], petak: 1, ket: 'Ketuk untuk melihat pajak dan tagihan.' },
+  { id: 'pasar-malam', nama: 'Lapangan pasar malam', blok: [0, -1], petak: 2, ket: 'Sabtu dan Minggu mulai 17.00 ada pasar malam: cabang di dekatnya lebih ramai 25%.' },
+  { id: 'rumah-sakit', nama: 'RS Sehat Sentosa', blok: [-2, 0], petak: 0, ket: 'Sumber kontrak linen rumah sakit.', klien: 'RS Sehat Sentosa' },
+  { id: 'kos', nama: 'Kos Putri Mawar', blok: [-2, 0], petak: 1, ket: 'Anak kos rajin langganan: cabang di dekatnya lebih sering didatangi pelanggan tetap.', klien: 'Kos Putri Mawar' },
+  { id: 'hotel', nama: 'Hotel Melati', blok: [2, 2], petak: 0, ket: 'Sumber kontrak sprei dan handuk hotel.', klien: 'Hotel Melati' },
+  { id: 'gudang', nama: 'Gudang deterjen', blok: [2, -2], petak: 0, ket: 'Punya cabang di dekat gudang membuat harga deterjen 15% lebih murah.' },
+  { id: 'bengkel', nama: 'Bengkel mesin', blok: [2, -2], petak: 1, ket: 'Teknisi bengkel merawat mesin cabang di dekatnya: mesin aus 20% lebih lambat.', klien: 'Bengkel Jaya Motor' },
+];
+
+/** Petak kosong yang dibangun bertahap seiring level pemain. */
+export const PROYEK_KOTA: Array<{ blok: readonly [number, number]; petak: number; minLevel: number; nama: string }> = [
+  { blok: [2, 2], petak: 1, minLevel: 5, nama: 'Ruko baru' },
+  { blok: [-2, 0], petak: 2, minLevel: 6, nama: 'Perpustakaan kota' },
+  { blok: [2, -2], petak: 2, minLevel: 7, nama: 'Pusat jajan' },
+  { blok: [2, 2], petak: 2, minLevel: 8, nama: 'Gedung serbaguna' },
+  { blok: [2, -2], petak: 3, minLevel: 10, nama: 'Menara kantor' },
+  { blok: [2, 2], petak: 3, minLevel: 11, nama: 'Mal kecil' },
+  { blok: [-2, 0], petak: 3, minLevel: 13, nama: 'Apartemen hijau' },
+];
+
+/** Kawasan yang dilewati angkot dan bus kota. */
+export const HALTE = ['pusat', 'jalan-raya', 'kampus', 'stasiun', 'pasar', 'sekolah', 'alun', 'bandara'] as const;
+export const FAKTOR_HALTE = 1.05;
+export const FAKTOR_PASAR_MALAM = 1.25;
+export const FAKTOR_BILLBOARD = 1.2;
+export const HARGA_BILLBOARD = 1500000;
+export const HARI_BILLBOARD = 3;
+export const DISKON_GUDANG = 0.85;
+export const AUS_DEKAT_BENGKEL = 0.8;
+export const LEVEL_TOL = 12;
+export const FAKTOR_TOL = 1.1;
+const LOKASI_TOL = ['bandara', 'perumahan-baru'];
+
+export function infoFasilitas(id: IdFasilitas) {
+  return FASILITAS.find((f) => f.id === id)!;
+}
+
+export function dekatFasilitas(lokasi: string, id: IdFasilitas): boolean {
+  const f = infoFasilitas(id);
+  const l = infoLokasi(lokasi);
+  return Math.abs(l.blok[0] - f.blok[0]) + Math.abs(l.blok[1] - f.blok[1]) <= 1;
+}
+
+export const NAMA_HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+export function hariPekan(menit: number): number {
+  return (hari(menit) - 1) % 7;
+}
+
+export function akhirPekan(menit: number): boolean {
+  return hariPekan(menit) >= 5;
+}
+
+/** Jam permainan sebagai angka 7..31 (lewat tengah malam tetap bertambah). */
+function jamDari(menit: number): number {
+  return 7 + (menit % 1440) / 60;
+}
+
+type Waktu = 'pagi' | 'siang' | 'sore' | 'malam';
+export function waktuHari(menit: number): Waktu {
+  const j = jamDari(menit);
+  return j < 11 ? 'pagi' : j < 15 ? 'siang' : j < 19 ? 'sore' : 'malam';
+}
+
+/** Ramai tiap kawasan mengikuti jam: kantor sibuk pagi dan sore, kampus siang, pasar pagi, taman akhir pekan. */
+const JAM_SIBUK: Record<Lokasi['distrik'], Record<Waktu, number> & { pekan: number }> = {
+  ruko: { pagi: 0.9, siang: 1.1, sore: 1.15, malam: 0.85, pekan: 1 },
+  rumah: { pagi: 1.2, siang: 0.85, sore: 1.1, malam: 0.9, pekan: 1.15 },
+  kampus: { pagi: 0.8, siang: 1.25, sore: 1.1, malam: 1.05, pekan: 0.8 },
+  gedung: { pagi: 1.25, siang: 0.95, sore: 1.2, malam: 0.7, pekan: 0.65 },
+  apartemen: { pagi: 1.1, siang: 0.85, sore: 1.1, malam: 1.15, pekan: 1.05 },
+  stasiun: { pagi: 1.3, siang: 0.85, sore: 1.3, malam: 0.9, pekan: 0.95 },
+  pasar: { pagi: 1.35, siang: 1.0, sore: 0.85, malam: 0.7, pekan: 1.15 },
+  taman: { pagi: 1.0, siang: 0.9, sore: 1.2, malam: 0.9, pekan: 1.3 },
+};
+
+export function faktorJamSibuk(lokasi: string, menit: number): number {
+  const j = JAM_SIBUK[infoLokasi(lokasi).distrik];
+  return j[waktuHari(menit)] * (akhirPekan(menit) ? j.pekan : 1);
+}
+
+export function pasarMalamAktif(menit: number): boolean {
+  return akhirPekan(menit) && jamDari(menit) >= 17;
+}
+
+export function tolDibuka(s: SimulasiState): boolean {
+  return level(s) >= LEVEL_TOL;
+}
+
+export function faktorRenovasi(s: SimulasiState, lokasi: string): number {
+  const r = s.renovasi;
+  if (!r || r.lokasi !== lokasi) return 1;
+  if (s.menit < r.sampai) return 0.7;
+  if (s.menit < r.baru) return 1.15;
+  return 1;
+}
+
+export function billboardAktif(s: SimulasiState, lokasi: string): boolean {
+  return (s.billboard ?? []).some((b) => b.lokasi === lokasi && b.sampai > s.menit);
+}
+
+/** Semua pengaruh kota untuk cabang aktif. */
+export function faktorKota(s: SimulasiState): number {
+  const l = s.lokasi ?? 'pusat';
+  let f = faktorJamSibuk(l, s.menit);
+  if ((HALTE as readonly string[]).includes(l)) f *= FAKTOR_HALTE;
+  if (pasarMalamAktif(s.menit) && dekatFasilitas(l, 'pasar-malam')) f *= FAKTOR_PASAR_MALAM;
+  f *= faktorRenovasi(s, l);
+  if (billboardAktif(s, l)) f *= FAKTOR_BILLBOARD;
+  if (tolDibuka(s) && LOKASI_TOL.includes(l)) f *= FAKTOR_TOL;
+  return f;
+}
+
+export function hargaBillboard(s: SimulasiState): number {
+  return Math.round((HARGA_BILLBOARD * (s.indeks ?? 1)) / 1000) * 1000;
+}
+
+export function aksiSewaBillboard(masuk: SimulasiState, lokasi: string): HasilAksi {
+  if (cabangDi(masuk, lokasi) < 0) return gagal(masuk, 'Papan iklan hanya bisa disewa di kawasan cabangmu.');
+  if (billboardAktif(masuk, lokasi)) return gagal(masuk, 'Papan iklan di kawasan ini masih tayang.');
+  const biaya = hargaBillboard(masuk);
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= biaya;
+  s.biayaDibayar += biaya;
+  catatKeluar(s, biaya);
+  s.billboard = [...(s.billboard ?? []).filter((b) => b.sampai > s.menit), { lokasi, sampai: s.menit + HARI_BILLBOARD * 1440 }];
+  catat(s, `Papan iklan disewa di ${infoLokasi(lokasi).nama} selama ${HARI_BILLBOARD} hari.`);
+  return { state: s, pesan: `Papan iklan tayang di ${infoLokasi(lokasi).nama}. Pelanggan +${Math.round((FAKTOR_BILLBOARD - 1) * 100)}% selama ${HARI_BILLBOARD} hari.` };
+}
+
+/** Pagi hari: papan iklan kedaluwarsa dan sesekali satu kawasan direnovasi. */
+function pagiKotaHidup(s: SimulasiState): void {
+  s.billboard = (s.billboard ?? []).filter((b) => b.sampai > s.menit);
+  if (s.renovasi && s.menit >= s.renovasi.baru) s.renovasi = null;
+  if (!s.renovasi && acak(s) < 0.03) {
+    const l = LOKASI[Math.floor(acak(s) * LOKASI.length)];
+    const awal = Math.floor(s.menit / 1440) * 1440;
+    s.renovasi = { lokasi: l.id, sampai: awal + 2 * 1440, baru: awal + 7 * 1440 };
+    catat(s, `Kawasan ${l.nama} ditata ulang dua hari: jalan dan trotoar diperbaiki, pelanggan sepi sementara lalu lebih ramai sesudahnya.`);
+  }
+}
+
+/** Fasilitas yang sedang punya kontrak aktif denganmu. */
+export function fasilitasBerkontrak(s: SimulasiState): IdFasilitas[] {
+  return FASILITAS.filter((f) => f.klien && (s.kontrak ?? []).some((k) => k.nama === f.klien)).map((f) => f.id);
 }

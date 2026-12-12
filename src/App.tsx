@@ -6,8 +6,10 @@ import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from '.
 import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiOperasional, SeksiSemangat } from './operasional';
+import { SeksiKota } from './kota';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { aturBahasa, bahasaAktif } from './bahasa';
+import { aturHiasanNatal, masaNatal, natalAktif } from './musim';
 import { SKALA_TEKS, bacaAksesibilitas, simpanAksesibilitas, type UkuranTeks } from './aksesibilitas';
 import { notifikasiDidukung, notifikasiNyala, nyalakanNotifikasi, periksaNotifikasi } from './notifikasi';
 import { PetaKota } from './peta';
@@ -80,6 +82,9 @@ import {
   aksiMulai,
   aksiNaikLevel,
   aksiNaikMaksSemua,
+  infoFasilitas,
+  pasarMalamAktif,
+  dekatFasilitas,
   menitTutup,
   jamTutup,
   aksiBeliAirTangki,
@@ -500,6 +505,8 @@ export default function App() {
   const [pilihPesanan, setPilihPesanan] = useState<number | null>(null);
   const [efekNyala, setEfekNyala] = useState(suara.efek);
   const [musikNyala, setMusikNyala] = useState(suara.musik);
+  const [natal, setNatal] = useState(natalAktif);
+  useEffect(() => { suara.setNatal(natal); }, [natal]);
   const [volume, setVolume] = useState(suara.volume);
   const simLama = useRef<SimulasiState | null>(null);
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
@@ -841,6 +848,17 @@ export default function App() {
     if (modeKota) {
       const k = new PetaKota(wadah.current, simTerkini.current, {
         onPilihLahan: (id) => { suara.aksi('klik'); setPilihLahan(id); },
+        onFasilitas: (id) => {
+          suara.aksi('klik');
+          const f = infoFasilitas(id);
+          if (id === 'bank' || id === 'pajak') {
+            bukaKota(false);
+            keMenuSisi('keuangan');
+            return;
+          }
+          kabar(`${f.nama}. ${f.ket}`, 7000);
+        },
+        onInfo: (teks) => { suara.aksi('klik'); kabar(teks, 5000); },
       });
       peta.current = k;
       return () => {
@@ -1777,6 +1795,7 @@ export default function App() {
               ))}
             </section>
             <SeksiBisnis sim={sim} beri={beri} />
+            <SeksiKota sim={sim} beri={beri} bukaPeta={() => bukaKota(true)} />
           </>
           );
         })()}
@@ -2069,6 +2088,9 @@ export default function App() {
             );
           })()}
           {sim.banjir && <span className="chip acara" title={`Banjir di ${infoLokasi(sim.banjir.lokasi).nama} hari ini.`}>Banjir · {infoLokasi(sim.banjir.lokasi).nama}</span>}
+          {pasarMalamAktif(sim.menit) && dekatFasilitas(sim.lokasi, 'pasar-malam') && <span className="chip acara" title="Pasar malam di dekat cabang ini: pelanggan lebih ramai.">Pasar malam</span>}
+          {sim.renovasi && sim.renovasi.lokasi === sim.lokasi && sim.menit < sim.renovasi.sampai && <span className="chip acara" title="Kawasan ini sedang ditata ulang: pelanggan sepi sementara.">Kawasan ditata</span>}
+          {natal && <span className="chip natal" title="Hiasan Natal bisa dimatikan di Pengaturan.">Selamat Natal</span>}
           {sim.airMati && <span className="chip acara" title="Air PDAM mati. Beli air tangki di notifikasi.">Air mati</span>}
           {sim.mogok && <span className="chip acara">Mogok · {NAMA_PERAN[sim.mogok].toLowerCase()}</span>}
           {sim.shiftMalam && <span className="chip acara">Buka s.d. 24.00</span>}
@@ -2447,6 +2469,12 @@ export default function App() {
               <span>Notifikasi perangkat<span className="kecil blok">Mesin selesai, komplain, pesan pelanggan, banjir, dan toko tutup saat game di latar.</span></span>
               <button className={`sakelar${notifPerangkat ? ' nyala' : ''}`} role="switch" aria-checked={notifPerangkat} aria-label="Notifikasi perangkat" disabled={!notifikasiDidukung()} onClick={() => { void nyalakanNotifikasi(!notifPerangkat).then((ok) => { setNotifPerangkat(ok); if (!ok && !notifPerangkat) kabar('Izin notifikasi ditolak browser.'); }); }}><span /></button>
             </div>
+            {masaNatal() && (
+              <div className="baris-setelan">
+                <span>Hiasan dan musik Natal<span className="kecil blok">Pohon Natal, lampu, dan lonceng sampai 6 Januari.</span></span>
+                <button className={`sakelar${natal ? ' nyala' : ''}`} role="switch" aria-checked={natal} aria-label="Hiasan dan musik Natal" onClick={() => { const b = !natal; aturHiasanNatal(b); setNatal(b); }}><span /></button>
+              </div>
+            )}
             <h3 className="sub-judul">Tingkat kesulitan</h3>
             <div className="pilih-mesin">
               {(Object.keys(KESULITAN) as Array<keyof typeof KESULITAN>).map((k) => (
@@ -2707,6 +2735,11 @@ export default function App() {
           onClick={tutupSplash}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') tutupSplash(); }}
         >
+          {natal && (
+            <div className="salju" aria-hidden="true">
+              {Array.from({ length: 36 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.53) % 6}s`, animationDuration: `${6 + (i % 5)}s` }} />)}
+            </div>
+          )}
           <img className="splash-logo" src={`${import.meta.env.BASE_URL}aset/logo.webp`} alt="Juragan Laundry" />
           <div className="splash-bawah">
             {splash === 'muat' ? (

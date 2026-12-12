@@ -326,6 +326,10 @@ export interface SimulasiState {
   idPermintaan: number;
   /** Tawaran saingan membeli salah satu cabang. */
   tawaranBeli: { lokasi: string; harga: number; nama: string; berlaku: number } | null;
+  /** Papan iklan yang disewa di kawasan cabang, berlaku sampai menit tertentu. */
+  billboard: Array<{ lokasi: string; sampai: number }>;
+  /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */
+  renovasi: { lokasi: string; sampai: number; baru: number } | null;
   kesulitan: Kesulitan;
   /** Terisi bila state ini permainan tantangan mingguan, bukan usaha utama. */
   tantangan: { minggu: string } | null;

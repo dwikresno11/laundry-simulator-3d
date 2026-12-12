@@ -27,6 +27,18 @@ type Nada = [number, number, number, number];
 // Akor sebagai nomor MIDI. Siang: Cmaj7 Am7 Dm7 G7. Malam: Fmaj7 Em7 Dm7 Cmaj7.
 const AKOR_SIANG: Nada[] = [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65]];
 const AKOR_MALAM: Nada[] = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
+// Natal: C C F C | F C D7 G, dengan melodi lagu rakyat "Jingle Bells" (1857, domain publik).
+const AKOR_NATAL: Nada[] = [[60, 64, 67, 72], [60, 64, 67, 72], [53, 57, 60, 65], [60, 64, 67, 72], [53, 57, 60, 65], [60, 64, 67, 72], [50, 54, 57, 60], [55, 59, 62, 65]];
+const MELODI_NATAL: Array<Array<[number, number, number]>> = [
+  [[0, 76, 3], [4, 76, 3], [8, 76, 7]],
+  [[0, 76, 3], [4, 76, 3], [8, 76, 7]],
+  [[0, 76, 3], [4, 79, 3], [8, 72, 5], [14, 74, 2]],
+  [[0, 76, 14]],
+  [[0, 77, 3], [4, 77, 3], [8, 77, 5], [14, 77, 2]],
+  [[0, 77, 3], [4, 76, 3], [8, 76, 3], [12, 76, 2], [14, 76, 2]],
+  [[0, 76, 3], [4, 74, 3], [8, 74, 3], [12, 76, 3]],
+  [[0, 74, 6], [8, 79, 6]],
+];
 // Pentatonik C mayor untuk melodi.
 const SKALA = [72, 74, 76, 79, 81, 84, 86, 88];
 
@@ -126,6 +138,12 @@ export class Suara {
   suasana = { malam: false, hujan: false, padam: false, tutup: false };
   /** Lagu yang sedang diputar: musik toko atau musik intro komik. */
   private lagu: 'toko' | 'intro' = 'toko';
+  /** Nuansa Natal: lonceng kereta salju dan melodi Natal di lagu toko siang hari. */
+  private natal = false;
+
+  setNatal(nyala: boolean): void {
+    this.natal = nyala;
+  }
   private suasanaIntro: SuasanaIntro = 'sedih';
   /** Suasana intro yang sedang dimainkan; berganti di ketukan berikutnya. */
   private introMain: SuasanaIntro = 'sedih';
@@ -598,9 +616,12 @@ export class Suara {
     const malam = this.malamBirama;
     const birama = Math.floor(n / 16);
     const st = n % 16;
-    const akor = (malam ? AKOR_MALAM : AKOR_SIANG)[birama % 4];
+    const natal = this.natal && !malam;
+    const akor = natal ? AKOR_NATAL[birama % 8] : (malam ? AKOR_MALAM : AKOR_SIANG)[birama % 4];
     const d = this.durasiLangkah();
-    const tt = t + (st % 2 === 1 ? d * 0.12 : 0);
+    const tt = t + (st % 2 === 1 && !natal ? d * 0.12 : 0);
+    // Lonceng kereta salju tiap 1/8, lebih keras di ketukan.
+    if (this.natal && st % 2 === 0) this.derauPada(bus, tt, 0.06, st % 4 === 0 ? 0.05 : 0.03, 'highpass', 8500, 2);
 
     // Bas: akar dan kuin ala bossa.
     let akar = akor[0];
@@ -629,6 +650,17 @@ export class Suara {
       }
     }
 
+    // Natal: melodi lonceng bergantian dengan motif biasa.
+    if (natal && Math.floor(birama / 8) % 2 === 0) {
+      for (const [langkah, midi, panjang] of MELODI_NATAL[birama % 8]) {
+        if (langkah !== st) continue;
+        const f = hz(midi);
+        this.nadaPada(bus, tt, f, d * panjang, 'sine', 0.08, undefined, 0.004);
+        this.nadaPada(bus, tt, f * 3, d * 1.5, 'sine', 0.015, undefined, 0.002);
+        this.nadaPada(this.gema, tt, f, d * panjang, 'sine', 0.04, undefined, 0.004);
+      }
+      return;
+    }
     // Melodi: frasa 8 birama bergantian diam, motif A, motif B, motif A varian.
     const frasa = Math.floor(birama / 8) % 4;
     if (frasa === 0 || (malam && frasa === 2)) return;

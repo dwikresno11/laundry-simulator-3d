@@ -206,6 +206,21 @@ langganan Nous belum login.
 - **Aksesibilitas**: ukuran teks, warna ramah buta warna (biru/oranye), dan kurangi animasi.
 - **Dekorasi musiman**: ketupat dan lampion saat Ramadan sampai mudik, bendera merah putih saat pekan 17-an.
 
+## Kota hidup
+
+- **Jam sibuk per kawasan**: kantor ramai pagi dan sore, kampus siang, pasar pagi, taman dan perumahan ramai akhir pekan. Hari dalam pekan tampil di menu Bisnis › Kota.
+- **Halte dan angkot**: kawasan berhalte mendapat pelanggan 5% lebih banyak; angkot biru berhenti di halte.
+- **Pasar malam** Sabtu dan Minggu mulai 17.00 di lapangan dekat pusat kota (bianglala, tenda, lampu), cabang di dekatnya +25%.
+- **Bangunan kota**: Bank Kota dan kantor pajak (ketuk untuk membuka Keuangan), RS, kos, hotel (sumber kontrak, berlabel "Kontrak aktif" saat berlangganan), gudang deterjen (deterjen 15% lebih murah bila punya cabang di dekatnya), bengkel mesin (mesin cabang di dekatnya aus 20% lebih lambat), kos (pelanggan tetap lebih sering datang).
+- **Kota tumbuh**: tujuh proyek konstruksi berubah menjadi gedung baru saat level naik; **tol bandara** dibuka di level 12 dan menambah 10% untuk cabang bandara dan perumahan baru.
+- **Renovasi kawasan** acak: dua hari sepi (−30%), lalu lima hari lebih ramai (+15%).
+- **Papan iklan** disewa per cabang (Rp 1,5 juta, 3 hari, +20%) dan tampil di peta dengan nama laundry-mu.
+- **Peta**: lingkar hijau untuk cabangmu dan merah untuk saingan, kurir saingan berkeliling, pedagang gerobak, kucing liar, merpati di alun-alun, bebek di danau, hujan dan layangan sesuai cuaca, warung tenda malam, serta hiasan Lebaran, 17-an, dan Natal. Ketuk warga untuk melihat siapa dia.
+
+## Natal
+
+Dari 1 Desember sampai 6 Januari (tanggal perangkat): pohon Natal berhias, kado, dan lampu warna-warni di toko dan alun-alun, salju di layar pembuka, lonceng dan melodi "Jingle Bells" (lagu domain publik) di musik toko siang hari. Bisa dimatikan di Pengaturan.
+
 ## Perintah
 
 ```
