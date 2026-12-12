@@ -577,12 +577,19 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   const unik = petak.size === F.LOKASI.length;
   const dalamKota = F.LOKASI.every((l) => Math.abs(l.blok[0]) <= 2 && Math.abs(l.blok[1]) <= 2 && l.petak >= 0 && l.petak <= 3);
   let s = F.buatAwal(1919);
-  s.uang = 200_000_000;
-  s.selesai = 528;
+  s.uang = 600_000_000;
+  s.selesai = 1000;
   const kosong = F.cabangDi(s, 'kantor') === -1 && F.cabangDi(s, 'pusat') === 0;
   for (const l of F.LOKASI) if (l.id !== 'pusat') s = F.aksiBeliCabang(s, l.id).state;
-  const semua = s.cabang.length === F.LOKASI.length && F.cabangDi(s, 'taman') === s.cabangAktif;
+  const terakhir = F.LOKASI[F.LOKASI.length - 1].id;
+  const semua = s.cabang.length === F.LOKASI.length && F.cabangDi(s, terakhir) === s.cabangAktif;
   cek('peta kota dan lahan', unik && dalamKota && kosong && semua, { unik, dalamKota, kosong, semua, cabang: s.cabang.length });
+  // Tiap lahan baru dikunci level, bukan hanya uang.
+  const kaya = F.buatAwal(1920); kaya.uang = 600_000_000;
+  const terkunciLevel = F.LOKASI.filter((l) => l.minLevel > 1).every((l) => F.aksiBeliCabang(kaya, l.id).state === kaya);
+  const urut = F.LOKASI.every((l, i) => i === 0 || l.minLevel >= F.LOKASI[i - 1].minLevel);
+  const bukanTetap = !F.LOKASI.some((l) => ['0,1', '-1,-1', '1,1', '0,-2'].includes(`${l.blok[0]},${l.blok[1]}`));
+  cek('lahan dikunci level', F.LOKASI.length >= 16 && terkunciLevel && urut && bukanTetap, { jumlah: F.LOKASI.length, terkunciLevel, urut, bukanTetap });
 }
 
 // Kasir memesan deterjen sendiri saat stok hampir habis, dan investor menerima bagi hasil dari laba.

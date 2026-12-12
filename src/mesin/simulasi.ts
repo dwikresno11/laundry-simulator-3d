@@ -266,13 +266,22 @@ export function urutanLencana(s: SimulasiState): typeof LENCANA {
 /** Lokasi bangunan yang bisa dibeli. Tiap lokasi punya keramaian dan kebiasaan pelanggan sendiri. */
 export const LOKASI = [
   { id: 'pusat', nama: 'Pusat kota', harga: 0, minLevel: 1, ramai: 1, antar: 0.45, distrik: 'ruko', blok: [0, 0], petak: 0, ket: 'Toko pertama.' },
+  { id: 'pinggiran', nama: 'Pinggiran kota', harga: 5000000, minLevel: 2, ramai: 0.8, antar: 0.6, distrik: 'rumah', blok: [-2, -2], petak: 0, ket: 'Sepi tapi murah. Cocok untuk cabang pertama.' },
+  { id: 'jalan-raya', nama: 'Ruko jalan raya', harga: 8000000, minLevel: 3, ramai: 1, antar: 0.45, distrik: 'ruko', blok: [1, 0], petak: 3, ket: 'Ruko di jalan utama, banyak yang lewat.' },
   { id: 'kampus', nama: 'Dekat kampus', harga: 12000000, minLevel: 4, ramai: 1.2, antar: 0.25, distrik: 'kampus', blok: [-2, -1], petak: 1, ket: 'Ramai mahasiswa, jarang minta diantar.' },
   { id: 'kantor', nama: 'Kawasan kantor', harga: 16000000, minLevel: 5, ramai: 1.1, antar: 0.6, distrik: 'gedung', blok: [1, -1], petak: 2, ket: 'Pekerja kantor sibuk, banyak yang minta diantar.' },
+  { id: 'sawah', nama: 'Dekat sawah', harga: 14000000, minLevel: 6, ramai: 0.85, antar: 0.7, distrik: 'rumah', blok: [1, -2], petak: 1, ket: 'Warga desa di tepi sawah. Banyak cucian kerja, kebanyakan minta diantar.' },
+  { id: 'gor', nama: 'Dekat GOR', harga: 18000000, minLevel: 7, ramai: 1.15, antar: 0.35, distrik: 'ruko', blok: [-1, -2], petak: 3, ket: 'Seragam olahraga dan handuk dari kompleks olahraga.' },
   { id: 'perumahan', nama: 'Perumahan', harga: 20000000, minLevel: 7, ramai: 0.9, antar: 0.75, distrik: 'rumah', blok: [1, 2], petak: 2, ket: 'Kebanyakan minta diantar.' },
   { id: 'apartemen', nama: 'Apartemen', harga: 24000000, minLevel: 8, ramai: 1.15, antar: 0.55, distrik: 'apartemen', blok: [-1, 2], petak: 1, ket: 'Penghuni padat, separuh minta diantar.' },
+  { id: 'sekolah', nama: 'Dekat sekolah', harga: 22000000, minLevel: 9, ramai: 1.1, antar: 0.5, distrik: 'rumah', blok: [-1, 0], petak: 1, ket: 'Orang tua murid mencucikan seragam sekolah.' },
   { id: 'stasiun', nama: 'Dekat stasiun', harga: 28000000, minLevel: 9, ramai: 1.3, antar: 0.3, distrik: 'stasiun', blok: [-2, 1], petak: 3, ket: 'Arus orang tidak pernah putus.' },
   { id: 'pasar', nama: 'Dekat pasar', harga: 32000000, minLevel: 10, ramai: 1.4, antar: 0.35, distrik: 'pasar', blok: [2, -1], petak: 0, ket: 'Paling ramai.' },
+  { id: 'danau', nama: 'Tepi danau', harga: 36000000, minLevel: 11, ramai: 1.35, antar: 0.4, distrik: 'taman', blok: [2, 0], petak: 3, ket: 'Wisatawan dan pelari di tepi danau.' },
   { id: 'taman', nama: 'Taman kota', harga: 40000000, minLevel: 12, ramai: 1.5, antar: 0.2, distrik: 'taman', blok: [2, 1], petak: 1, ket: 'Kawasan wisata, ramai pengunjung.' },
+  { id: 'bandara', nama: 'Dekat bandara', harga: 45000000, minLevel: 13, ramai: 1.45, antar: 0.25, distrik: 'gedung', blok: [0, 2], petak: 2, ket: 'Pelancong butuh cucian kilat sebelum terbang.' },
+  { id: 'perumahan-baru', nama: 'Perumahan baru', harga: 50000000, minLevel: 14, ramai: 1.2, antar: 0.8, distrik: 'rumah', blok: [-2, 2], petak: 2, ket: 'Kompleks elite, hampir semua minta diantar.' },
+  { id: 'alun', nama: 'Sisi alun-alun', harga: 60000000, minLevel: 15, ramai: 1.6, antar: 0.3, distrik: 'ruko', blok: [-1, 1], petak: 1, ket: 'Lokasi paling bergengsi di jantung kota.' },
 ] as const;
 
 export type Lokasi = (typeof LOKASI)[number];

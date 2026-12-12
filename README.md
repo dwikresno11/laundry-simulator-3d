@@ -76,7 +76,7 @@ Biaya promosi masuk laporan keuangan hari itu.
 
 ## Cabang
 
-- Beli lahan di peta kota untuk membuka cabang: Dekat kampus (Rp 12 juta, level 4, ramai ×1,2, diantar 25%), Kawasan kantor (Rp 16 juta, level 5, ×1,1, 60%), Perumahan (Rp 20 juta, level 7, ×0,9, 75%), Apartemen (Rp 24 juta, level 8, ×1,15, 55%), Dekat stasiun (Rp 28 juta, level 9, ×1,3, 30%), Dekat pasar (Rp 32 juta, level 10, ×1,4, 35%), Taman kota (Rp 40 juta, level 12, ×1,5, 20%). Pencapaian baru: Raja laundry kota (punya cabang di semua lahan).
+- 16 lahan bisa dibeli untuk membuka cabang, masing-masing dikunci level dan harga: Pinggiran kota (level 2, Rp 5 juta), Ruko jalan raya (3, Rp 8 juta), Dekat kampus (4, Rp 12 juta), Kawasan kantor (5, Rp 16 juta), Dekat sawah (6, Rp 14 juta), Dekat GOR (7, Rp 18 juta), Perumahan (7, Rp 20 juta), Apartemen (8, Rp 24 juta), Dekat sekolah (9, Rp 22 juta), Dekat stasiun (9, Rp 28 juta), Dekat pasar (10, Rp 32 juta), Tepi danau (11, Rp 36 juta), Taman kota (12, Rp 40 juta), Dekat bandara (13, Rp 45 juta), Perumahan baru (14, Rp 50 juta), Sisi alun-alun (15, Rp 60 juta). Tiap lahan punya keramaian dan kebiasaan antar sendiri. Lahan yang belum terbuka berlabel "Terkunci · butuh level N" di peta. Pencapaian Raja laundry kota butuh cabang di semua lahan.
 - Tiap cabang punya mesin, ruangan, staf, dekorasi, dan pesanan sendiri. Uang, reputasi, level, deterjen, dan profil dipakai bersama. Sewa dan listrik dihitung per cabang, gaji untuk semua staf di semua cabang.
 - Cabang yang tidak sedang dibuka tetap berjalan tiap menit. Tanpa staf, pesanannya tertunda; tawaran yang tidak dijawab di cabang itu hilang tanpa denda. Pindah cabang lewat tombol di bawah nama laundry atau di tab Toko. Tiap cabang punya warna dinding sendiri.
 
@@ -100,6 +100,12 @@ Biaya promosi masuk laporan keuangan hari itu.
 - **Deposito**: tenor 3, 6, atau 12 bulan (4,25–5,5% per tahun), bunga dipotong pajak 20%, cair otomatis saat jatuh tempo. Cair lebih awal: bunga hangus dan denda 0,5%.
 - **Berita pasar** tiap pagi; sesekali satu saham atau koin melompat tajam karena kabar baik atau buruk.
 - Aplikasi menampilkan total investasi, untung/rugi belum dan sudah dicairkan, grafik harga, dan perkiraan isi pembelian (lot, unit, atau pecahan koin). Uang investasi tidak dihitung sebagai pemasukan atau pengeluaran toko.
+
+## Peta kota
+
+- Kota kecil yang hijau: alun-alun dengan air mancur dan beringin, SD dan SMP berpagar dengan tiang bendera, kompleks olahraga dengan lapangan sepak bola, lintasan lari, dan tribun, serta banyak ruang terbuka hijau, taman bermain, gazebo, dan lapangan basket atau bulu tangkis. Gedung lebih rendah dan mobil lebih sedikit.
+- Di luar kota: danau dengan pulau, dermaga, perahu bebek, dan jalur lari di timur; rel ganda dengan peron dan kereta yang berhenti sebentar di barat; sawah berpetak di utara; bandara kecil dengan menara, terminal, dan pesawat lepas landas di selatan, plus pesawat yang melintas tinggi.
+- Lebih dari seratus pejalan kaki di trotoar, alun-alun, dan halaman sekolah, serta pelari di lintasan dan tepi danau. Peta bisa digeser sampai ke tepi kota.
 
 ## Kota hidup dan bisnis
 
