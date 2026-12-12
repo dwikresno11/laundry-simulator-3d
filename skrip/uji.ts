@@ -456,6 +456,26 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   cek('energi dan skill staf', turun && lambat && kopi && cepat, { turun, lambat, kopi, cepat });
 }
 
+// Kopi hanya dibayar untuk staf yang energinya belum penuh.
+{
+  let s = F.buatAwal(7878);
+  s.uang = 5_000_000;
+  s.ruangan = 2;
+  s = F.aksiRekrut(s, 'laundry').state;
+  s = F.aksiRekrut(s, 'laundry').state;
+  s = F.aksiRekrut(s, 'antar').state;
+  s = F.aksiRekrut(s, 'kasir').state;
+  for (const info of Object.values(s.stafInfo)) info.energi = 100;
+  const segar = F.aksiKopi(s).state === s && F.stafPerluKopi(s).jumlah === 0;
+  s.stafInfo.laundry.energi = 40;
+  s.stafInfo.kasir.energi = 90;
+  const perlu = F.stafPerluKopi(s);
+  const sesudah = F.aksiKopi(s).state;
+  const bayarTiga = perlu.jumlah === 3 && sesudah.uang === s.uang - 3 * F.HARGA_KOPI;
+  const energiOk = sesudah.stafInfo.laundry.energi === 40 + F.TAMBAH_KOPI && sesudah.stafInfo.kasir.energi === 100 && sesudah.stafInfo.antar.energi === 100;
+  cek('kopi sesuai staf lelah', segar && bayarTiga && energiOk, { segar, perlu, bayarTiga, energiOk });
+}
+
 // Dekorasi menambah kesabaran pelanggan yang menunggu; AC menambah listrik.
 {
   let s = F.buatAwal(8888);

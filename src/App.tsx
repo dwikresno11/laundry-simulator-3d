@@ -43,6 +43,7 @@ import {
   normalisasi,
   aksiServis,
   aksiKopi,
+  stafPerluKopi,
   aksiBeliDekorasi,
   aksiTawarMember,
   aksiAturKasir,
@@ -1353,7 +1354,7 @@ export default function App() {
             </section>
             {(sim.stafLaundry > 0 || sim.stafAntar > 0 || sim.stafKasir > 0) && (
               <section className="kartu">
-                <Judul info={`Energi turun saat bekerja dan penuh lagi tiap pagi. Di bawah ${BATAS_LELAH}, staf istirahat dan staf laundry lebih lambat. Kopi menambah energi. Skill naik dari pengalaman dan mempercepat kerja. Tiap staf punya sifat: rajin hemat tenaga, cepat mempercepat mesin, ramah menaikkan bintang, ceroboh memicu komplain. Pelatihan ${rupiah(BIAYA_LATIH)} mengubah ceroboh jadi biasa, biasa jadi rajin.`}>Tim</Judul>
+                <Judul info={`Energi turun saat bekerja dan penuh lagi tiap pagi. Di bawah ${BATAS_LELAH}, staf istirahat dan staf laundry lebih lambat. Kopi menambah energi dan hanya dibayar untuk staf yang energinya belum penuh. Skill naik dari pengalaman dan mempercepat kerja. Tiap staf punya sifat: rajin hemat tenaga, cepat mempercepat mesin, ramah menaikkan bintang, ceroboh memicu komplain. Pelatihan ${rupiah(BIAYA_LATIH)} mengubah ceroboh jadi biasa, biasa jadi rajin.`}>Tim</Judul>
                 {(['laundry', 'antar', 'kasir'] as PeranStaf[])
                   .filter((r) => (r === 'laundry' ? sim.stafLaundry : r === 'antar' ? sim.stafAntar : sim.stafKasir) > 0)
                   .map((r) => {
@@ -1380,8 +1381,8 @@ export default function App() {
                     );
                   })}
                 <div className="dua-tombol">
-                  <button className="tombol-utama kecil" onClick={() => beri('kopi', aksiKopi(sim))}>
-                    Kopi untuk tim {singkat(HARGA_KOPI * (sim.stafLaundry + sim.stafAntar + sim.stafKasir))}
+                  <button className="tombol-utama kecil" disabled={stafPerluKopi(sim).jumlah === 0} onClick={() => beri('kopi', aksiKopi(sim))}>
+                    {stafPerluKopi(sim).jumlah === 0 ? 'Semua staf segar' : `Kopi untuk ${stafPerluKopi(sim).jumlah} staf ${singkat(HARGA_KOPI * stafPerluKopi(sim).jumlah)}`}
                   </button>
                   {sim.stafKasir > 0 && (
                     <button className="tombol kecil" onClick={() => beri('klik', aksiAturKasir(sim, !sim.kasirTolakKilat))} aria-pressed={sim.kasirTolakKilat}>

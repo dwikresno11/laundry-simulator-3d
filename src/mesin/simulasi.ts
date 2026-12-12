@@ -1731,18 +1731,26 @@ export function aksiServis(masuk: SimulasiState, id: number): HasilAksi {
   return { state: s, pesan: 'Mesin diservis. Peluang rusak kembali rendah.' };
 }
 
+/** Staf yang energinya belum penuh, per peran. Kopi hanya dibelikan untuk mereka. */
+export function stafPerluKopi(s: SimulasiState): { jumlah: number; peran: PeranStaf[] } {
+  const peran = (['laundry', 'antar', 'kasir'] as PeranStaf[]).filter((r) => jumlahStaf(s, r) > 0 && (s.stafInfo[r]?.energi ?? 100) < 100);
+  return { jumlah: peran.reduce((t, r) => t + jumlahStaf(s, r), 0), peran };
+}
+
 export function aksiKopi(masuk: SimulasiState): HasilAksi {
-  const jumlah = masuk.stafLaundry + masuk.stafAntar + (masuk.stafKasir ?? 0);
-  if (jumlah === 0) return gagal(masuk, 'Belum ada staf.');
-  if (masuk.uang < HARGA_KOPI * jumlah) return gagal(masuk, 'Uang tidak cukup.');
-  const s = structuredClone(masuk);
+  const semua = masuk.stafLaundry + masuk.stafAntar + (masuk.stafKasir ?? 0);
+  if (semua === 0) return gagal(masuk, 'Belum ada staf.');
+  const { jumlah, peran } = stafPerluKopi(masuk);
+  if (jumlah === 0) return gagal(masuk, 'Semua staf masih segar, energinya penuh.');
   const biaya = HARGA_KOPI * jumlah;
+  if (masuk.uang < biaya) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
   s.uang -= biaya;
   s.biayaDibayar += biaya;
   catatKeluar(s, biaya);
-  for (const info of Object.values(s.stafInfo)) info.energi = Math.min(100, info.energi + TAMBAH_KOPI);
-  catat(s, `Kopi untuk ${jumlah} staf. Energi naik ${TAMBAH_KOPI}.`);
-  return { state: s, pesan: `Staf minum kopi, energi +${TAMBAH_KOPI}.` };
+  for (const r of peran) s.stafInfo[r].energi = Math.min(100, s.stafInfo[r].energi + TAMBAH_KOPI);
+  catat(s, `Kopi untuk ${jumlah} staf yang lelah seharga Rp ${biaya.toLocaleString('id-ID')}. Energi naik ${TAMBAH_KOPI}.`);
+  return { state: s, pesan: `Kopi untuk ${jumlah} staf, energi +${TAMBAH_KOPI}.` };
 }
 
 export function aksiBeliDekorasi(masuk: SimulasiState, id: string): HasilAksi {
