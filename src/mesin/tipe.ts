@@ -62,7 +62,7 @@ export interface Pesanan {
 
 export type SifatStaf = 'biasa' | 'rajin' | 'ceroboh' | 'ramah' | 'cepat';
 export type Pemasok = 'hemat' | 'standar' | 'premium';
-export type PilihanKomplain = 'maaf' | 'ganti' | 'abaikan';
+export type PilihanKomplain = 'maaf' | 'ganti' | 'abaikan' | 'periksa';
 
 /** Laundry saingan yang buka di lahan kosong peta kota. */
 export interface Saingan {
@@ -101,6 +101,10 @@ export interface Kontrak {
 
 export interface Komplain {
   id: number;
+  /** Klaim palsu: pemeriksaan CCTV membuktikan toko tidak salah. */
+  palsu?: boolean;
+  /** Sudah diperiksa dan terbukti benar. */
+  diperiksa?: boolean;
   nama: string;
   masalah: string;
   harga: number;
@@ -155,6 +159,10 @@ export interface PelangganTetap {
 export interface InfoStaf {
   energi: number;
   xp: number;
+  /** Semangat 0–100: turun karena lembur dan kelelahan, naik karena bonus dan acara tim. */
+  semangat?: number;
+  /** Energi terendah hari ini, dipakai menilai kelelahan saat pagi. */
+  minEnergi?: number;
 }
 
 export type JenisTarget = 'selesai' | 'tanpa-telat' | 'bintang' | 'pemasukan';
@@ -251,6 +259,18 @@ export interface SimulasiState {
   kendaraan: Kendaraan;
   gaya: GayaToko;
   kucing: boolean;
+  /** Mesin cuci koin swalayan di cabang ini. */
+  koin: { jumlah: number; aus: number };
+  /** Kenaikan gaji yang disetujui per peran (kelipatan). */
+  gajiNaik: Record<PeranStaf, number>;
+  /** Peran yang sedang mogok hari ini. */
+  mogok: PeranStaf | null;
+  hariBonus: number;
+  hariAcaraTim: number;
+  /** Manajer hasil promosi staf sendiri: gaji lebih murah. */
+  manajerInternal: boolean;
+  /** PDAM mati hari ini: mesin cuci butuh air tangki. */
+  airMati: boolean;
   saingan: Saingan[];
   sainganKalah: number;
   acaraKawasan: AcaraKawasan | null;
@@ -294,6 +314,19 @@ export interface SimulasiState {
   /** Indeks harga karena inflasi, mulai 1. */
   indeks: number;
   warisan: { poin: number; kali: number };
+  /** Toko buka sampai tengah malam dengan shift malam. */
+  shiftMalam: boolean;
+  /** Loker titip laundry di tempat ramai; isinya dikirim ke cabang tertentu tiap pagi. */
+  loker: Array<{ tempat: string; cabang: string }>;
+  /** Stok produk yang dijual kasir di loket. */
+  produk: Record<string, number>;
+  produkTerjual: number;
+  /** Permintaan naik gaji dari staf, menunggu jawaban. */
+  permintaanGaji: Array<{ id: number; lokasi: string; peran: PeranStaf; hari: number }>;
+  idPermintaan: number;
+  /** Tawaran saingan membeli salah satu cabang. */
+  tawaranBeli: { lokasi: string; harga: number; nama: string; berlaku: number } | null;
+  kesulitan: Kesulitan;
   /** Terisi bila state ini permainan tantangan mingguan, bukan usaha utama. */
   tantangan: { minggu: string } | null;
 }
@@ -337,6 +370,18 @@ export interface Cabang {
   kendaraan: Kendaraan;
   gaya: GayaToko;
   kucing: boolean;
+  /** Mesin cuci koin swalayan di cabang ini. */
+  koin: { jumlah: number; aus: number };
+  /** Kenaikan gaji yang disetujui per peran (kelipatan). */
+  gajiNaik: Record<PeranStaf, number>;
+  /** Peran yang sedang mogok hari ini. */
+  mogok: PeranStaf | null;
+  hariBonus: number;
+  hariAcaraTim: number;
+  /** Manajer hasil promosi staf sendiri: gaji lebih murah. */
+  manajerInternal: boolean;
+  /** PDAM mati hari ini: mesin cuci butuh air tangki. */
+  airMati: boolean;
 }
 
 export interface HasilAksi {
@@ -457,3 +502,5 @@ export interface PesanChat {
   pesanan: { kg: number; harga: number; kain: string; diantar: boolean } | null;
   status: 'baru' | 'diterima' | 'ditolak' | 'kedaluwarsa' | 'info';
 }
+
+export type Kesulitan = 'santai' | 'normal' | 'sulit';

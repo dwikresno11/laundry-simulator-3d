@@ -1325,3 +1325,124 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const selesai = F.tantanganSelesai(s) && s.laporanTerakhir?.hari === F.HARI_TANTANGAN && F.skorTantangan(s) === F.nilaiUsaha(s);
   cek('tantangan mingguan', iso && sama && beda && selesai, { w, iso, sama, beda, selesai, skor: F.skorTantangan(s) });
 }
+
+// ---------- Operasional, staf, krisis, kesulitan ----------
+{
+  // Shift malam: toko tutup jam 24.00, pesanan malam lebih mahal, lembur dibayar.
+  let s = F.buatAwal(9090);
+  s = F.aksiRekrut(s, 'laundry').state;
+  s = F.aksiAturShiftMalam(s, true).state;
+  for (let i = 0; i < 1100 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const tutupMalam = s.laporanTerakhir !== null && F.jamTutup(s) === '24.00' && (s.laporanTerakhir?.gaji ?? 0) === F.GAJI_HARIAN + F.GAJI_LEMBUR;
+  const besokPagi = s.menit % 1440 === 0;
+  const malam = { ...F.buatAwal(9091), menit: F.MENIT_BUKA + 30, shiftMalam: true } as SimulasiState;
+  const tolakMati = F.aksiAturShiftMalam(malam, false).state === malam;
+  cek('shift malam', tutupMalam && besokPagi && tolakMati && F.jamMalam(malam), { tutupMalam, besokPagi, tolakMati, gaji: s.laporanTerakhir?.gaji });
+}
+{
+  // Laundry koin memberi pendapatan pasif dan aus; loker mengirim titipan tiap pagi; produk terjual di loket.
+  let s = F.buatAwal(9191);
+  s.uang = 50_000_000;
+  for (let i = 0; i < 4; i += 1) s = F.aksiBeliKoin(s).state;
+  const maks = F.aksiBeliKoin(s).state === s;
+  const awal = s.uang;
+  for (let i = 0; i < 600; i += 1) s = F.menitBerikut(s);
+  const koin = s.koin.aus > 0 && F.kondisiKoin(s) < 100 && s.stat.masukTotal > 0;
+  s = F.aksiServisKoin(s).state;
+  const servis = s.koin.aus === 0;
+  let l = F.buatAwal(9192);
+  l.uang = 10_000_000;
+  l = F.aksiPasangLoker(l, 'stasiun').state;
+  l = sampaiBesok(l);
+  const loker = l.pesanan.some((p) => p.khusus === 'Titipan loker' && p.status === 'antrian' && p.diantar);
+  let j = F.buatAwal(9193);
+  j.uang = 10_000_000;
+  j = F.aksiStokProduk(j, 'parfum').state;
+  j.pesanan = [];
+  let terjual = 0;
+  for (let i = 0; i < 30; i += 1) {
+    const id = siapSerah(j, { harga: 50000, noda: 0, diantar: false });
+    j = F.aksiAntar(j, id).state;
+    terjual = j.produkTerjual;
+  }
+  const jual = terjual > 3 && j.produk.parfum === 10 - terjual;
+  cek('koin, loker, jualan loket', maks && koin && servis && loker && jual, { maks, koin, servis, loker, terjual, uang: s.uang - awal });
+}
+{
+  // Semangat: lembur dan lelah menurunkan, bonus menaikkan; semangat rendah bisa mogok; permintaan gaji.
+  let s = F.buatAwal(9292);
+  s.uang = 50_000_000;
+  s = F.aksiRekrut(s, 'laundry').state;
+  s.stafInfo.laundry.semangat = 20;
+  let mogok = false;
+  let minta = false;
+  for (let d = 0; d < 12 && !(mogok && minta); d += 1) {
+    s = sampaiBesok(s);
+    if (s.mogok === 'laundry') mogok = true;
+    if (s.permintaanGaji.length > 0) minta = true;
+    s.stafInfo.laundry.semangat = d % 2 ? 20 : 40;
+    s.permintaanGaji = minta ? s.permintaanGaji : [];
+  }
+  const bonus = F.aksiBonusStaf(s).state;
+  const naik = (bonus.stafInfo.laundry.semangat ?? 0) >= (s.stafInfo.laundry.semangat ?? 0) + 20 && bonus.mogok === null;
+  const req = s.permintaanGaji[0];
+  const setuju = req ? F.aksiJawabGaji(s, req.id, true).state : s;
+  const gajiNaik = !req || setuju.gajiNaik.laundry === 1;
+  cek('semangat, mogok, naik gaji', mogok && minta && naik && gajiNaik, { mogok, minta, naik, gajiNaik });
+}
+{
+  // Karier: staf berpengalaman jadi manajer bergaji lebih murah.
+  let s = F.buatAwal(9393);
+  s.uang = 10_000_000;
+  s = F.aksiRekrut(s, 'laundry').state;
+  const belum = F.aksiPromosiManajer(s, 'laundry').state === s;
+  s.stafInfo.laundry.xp = 60;
+  const p = F.aksiPromosiManajer(s, 'laundry').state;
+  const ok = p.manajer && p.manajerInternal && p.stafLaundry === 0;
+  let t = sampaiBesok(p);
+  const gaji = t.riwayatLaporan[0]?.gaji === F.GAJI_MANAJER_INTERNAL;
+  cek('karier staf jadi manajer', belum && ok && gaji, { belum, ok, gaji: t.riwayatLaporan[0]?.gaji });
+}
+{
+  // Krisis: klaim palsu terbongkar CCTV; air mati menghentikan mesin cuci sampai beli air tangki.
+  const s = F.buatAwal(9494);
+  s.uang = 5_000_000;
+  s.komplain = [
+    { id: 1, nama: 'A', masalah: 'x', harga: 50000, nilai: 30000, berlaku: s.menit + 100, lokasi: 'pusat', palsu: true },
+    { id: 2, nama: 'B', masalah: 'y', harga: 50000, nilai: 30000, berlaku: s.menit + 100, lokasi: 'pusat', palsu: false },
+  ];
+  const a = F.aksiKomplain(s, 1, 'periksa').state;
+  const palsu = !a.komplain.some((k) => k.id === 1) && a.reputasi === s.reputasi + 1;
+  const b = F.aksiKomplain(s, 2, 'periksa').state;
+  const asli = b.komplain.find((k) => k.id === 2)?.diperiksa === true;
+  const w = F.buatAwal(9495);
+  w.airMati = true;
+  const q = w.pesanan[0]; q.status = 'antrian'; q.fase = 0; q.kg = 4; q.minLevel = 1;
+  const cuci = w.mesin.find((m) => m.jenis === 'cuci')!;
+  const mati = F.aksiMulai(w, q.id, cuci.id).state === w;
+  w.uang = 5_000_000;
+  const tangki = F.aksiBeliAirTangki(w).state;
+  const jalan = F.aksiMulai(tangki, q.id, cuci.id).state !== tangki;
+  cek('krisis: CCTV dan air tangki', palsu && asli && mati && jalan, { palsu, asli, mati, jalan });
+}
+{
+  // Saingan menawar cabang; menerima tawaran menjual cabang itu.
+  let s = F.buatAwal(9595);
+  s.uang = 300_000_000; s.selesai = 600;
+  for (const id of ['pinggiran', 'jalan-raya', 'kampus']) s = F.aksiBeliCabang(s, id).state;
+  s = F.aksiPindahCabang(s, 2).state;
+  s.tawaranBeli = { lokasi: 'jalan-raya', harga: 12_000_000, nama: 'WashMart', berlaku: 99 };
+  const uang = s.uang;
+  const jual = F.aksiJawabTawaranBeli(s, true).state;
+  const ok = jual.cabang.length === 3 && F.cabangDi(jual, 'jalan-raya') < 0 && jual.uang === uang + 12_000_000 && jual.lokasi === 'pusat';
+  const t = { ...s, tawaranBeli: { lokasi: 'pinggiran', harga: 1, nama: 'X', berlaku: 99 } } as SimulasiState;
+  const tolak = F.aksiJawabTawaranBeli(t, false).state.cabang.length === 4;
+  // Kesulitan: tagihan dan kesabaran berubah, tantangan menolak diubah.
+  let santai = F.aksiAturKesulitan(F.buatAwal(9596), 'santai').state;
+  let sulit = F.aksiAturKesulitan(F.buatAwal(9596), 'sulit').state;
+  for (let i = 0; i < 60; i += 1) { santai = F.menitBerikut(santai); sulit = F.menitBerikut(sulit); }
+  const tagihan = santai.tagihanSewa < sulit.tagihanSewa;
+  const tantangan = F.buatTantangan('2026-W50', s.profil);
+  const kunci = F.aksiAturKesulitan(tantangan, 'santai').state === tantangan;
+  cek('saingan menawar dan kesulitan', ok && tolak && tagihan && kunci, { ok, tolak, tagihan, kunci, lokasi: jual.lokasi });
+}
