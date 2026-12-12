@@ -7,6 +7,7 @@ import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiOperasional, SeksiSemangat } from './operasional';
 import { SeksiKota } from './kota';
+import { RiwayatUpdate, VERSI } from './riwayat';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { aturBahasa, bahasaAktif } from './bahasa';
 import { aturHiasanNatal, masaNatal, natalAktif } from './musim';
@@ -2514,6 +2515,8 @@ export default function App() {
               <span>Kurangi animasi<span className="kecil blok">Matikan animasi dan transisi menu.</span></span>
               <button className={`sakelar${akses.kurangiGerak ? ' nyala' : ''}`} role="switch" aria-checked={akses.kurangiGerak} aria-label="Kurangi animasi" onClick={() => ubahAkses({ kurangiGerak: !akses.kurangiGerak })}><span /></button>
             </div>
+            <h3 className="sub-judul">Riwayat update · versi {VERSI}</h3>
+            <RiwayatUpdate />
             <h3 className="sub-judul">Slot usaha</h3>
             <p className="kecil">Tiga usaha terpisah di perangkat dan akun ini, misalnya satu untuk main santai dan satu untuk mencoba strategi.</p>
             <div className="deret-slot">

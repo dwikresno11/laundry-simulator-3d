@@ -221,6 +221,10 @@ langganan Nous belum login.
 
 Dari 1 Desember sampai 6 Januari (tanggal perangkat): pohon Natal berhias, kado, dan lampu warna-warni di toko dan alun-alun, salju di layar pembuka, lonceng dan melodi "Jingle Bells" (lagu domain publik) di musik toko siang hari. Bisa dimatikan di Pengaturan.
 
+## Riwayat update
+
+Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.
+
 ## Perintah
 
 ```
