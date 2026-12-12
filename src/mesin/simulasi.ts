@@ -1,5 +1,5 @@
 import { TAHAP } from './tipe';
-import type { Cabang, Cuaca, HasilAksi, Investor, IdAcara, JenisMesin, Komplain, Kontrak, LaporanHari, Mesin, PaketPromosi, Pemasok, PeranStaf, Pesanan, PilihanKomplain, SifatStaf, SimulasiState, StatCabang, TargetHarian, Waralaba } from './tipe';
+import type { Cabang, Cuaca, Deposito, HasilAksi, Investasi, Investor, IdAcara, JenisAset, JenisMesin, Komplain, Kontrak, LaporanHari, Mesin, PaketPromosi, Pemasok, PeranStaf, Pesanan, PilihanKomplain, SifatStaf, SimulasiState, StatCabang, TargetHarian, Waralaba } from './tipe';
 
 export const HARGA_MESIN: Record<JenisMesin, number> = { cuci: 1800000, kering: 1500000, setrika: 900000 };
 export const NAMA_MESIN: Record<JenisMesin, string> = {
@@ -601,6 +601,7 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     tawaranWaralaba: [],
     idWaralaba: 0,
     waralabaTotal: 0,
+    investasi: investasiAwal(benih),
   };
   s.mesin = mesinAwal(s);
   for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
@@ -613,6 +614,7 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
 
 /** Melengkapi simpanan lama dengan data fitur baru tanpa menghapus progres. */
 export function normalisasi(s: SimulasiState): SimulasiState {
+  normalisasiInvestasi(s);
   const tanpaCabang = !Array.isArray(s.cabang) || s.cabang.length === 0;
   const awal = buatAwal(s.benih);
   for (const k of Object.keys(awal) as Array<keyof SimulasiState>) {
@@ -709,6 +711,7 @@ function mulaiHari(s: SimulasiState): void {
     }
   }
   catat(s, `Target hari ini: ${s.target.teks}. Hadiah Rp ${s.target.hadiah.toLocaleString('id-ID')}.`);
+  pagiPasar(s);
   mulaiHariKota(s);
   s.tawaranInvestor = s.tawaranInvestor.filter((t) => t.berlaku > s.menit);
   if (level(s) >= LEVEL_INVESTOR && s.reputasi >= 60 && s.utang === 0 && s.pinjaman <= plafonBank(s) * 0.5
@@ -1087,6 +1090,7 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
   if (masuk.laporanTerakhir) return masuk;
   const s = structuredClone(masuk);
   s.menit += 1;
+  jamPasar(s);
 
   // Cuaca dan acara harian berlaku untuk semua cabang di kota yang sama.
   s.cuacaSisa -= 1;
@@ -2625,4 +2629,319 @@ function mulaiHariKota(s: SimulasiState): void {
     s.tawaranWaralaba.push(t);
     catat(s, `${t.nama} dari ${t.kota} ingin membeli lisensi waralaba ${s.profil.laundry}.`);
   }
+}
+
+/* ---------- Investasi pemilik (aplikasi di ponsel) ---------- */
+/*
+ * Waktu pasar dipercepat: 1 hari permainan = 1 bulan pasar, supaya imbal hasil terasa.
+ * Harga bergerak tiap jam saat toko buka (14 langkah per hari) dengan model log-normal:
+ * drift imbal hasil per tahun, volatilitas per tahun, dan faktor pasar bersama per kelas aset.
+ * Acak pasar memakai benih sendiri supaya kejadian di toko tidak ikut berubah.
+ */
+
+export interface InfoAset {
+  id: string;
+  kode: string;
+  nama: string;
+  jenis: JenisAset;
+  harga: number;
+  /** Imbal hasil harga per tahun. */
+  imbal: number;
+  /** Volatilitas per tahun. */
+  vol: number;
+  /** Kupon per tahun untuk obligasi, dibayar tiap hari ke kas. */
+  kupon?: number;
+  biayaBeli: number;
+  biayaJual: number;
+  ket: string;
+}
+
+export const NAMA_JENIS_ASET: Record<JenisAset, string> = {
+  'pasar-uang': 'Pasar uang',
+  obligasi: 'Obligasi',
+  saham: 'Saham',
+  kripto: 'Kripto',
+};
+
+/** Semua nama emiten dan koin fiktif. */
+export const ASET: InfoAset[] = [
+  { id: 'rdpu', kode: 'RDPU', nama: 'Reksa Dana Pasar Uang Sejahtera', jenis: 'pasar-uang', harga: 1000, imbal: 0.055, vol: 0.004, biayaBeli: 0, biayaJual: 0, ket: 'Risiko sangat rendah dan bisa dicairkan kapan saja. Nilainya naik pelan setiap hari.' },
+  { id: 'rdpu2', kode: 'RDPU-S', nama: 'Reksa Dana Pasar Uang Syariah Amanah', jenis: 'pasar-uang', harga: 1000, imbal: 0.05, vol: 0.003, biayaBeli: 0, biayaJual: 0, ket: 'Pasar uang syariah. Stabil, tanpa biaya beli maupun jual.' },
+  { id: 'orn', kode: 'ORN-01', nama: 'Obligasi Ritel Negara', jenis: 'obligasi', harga: 1000000, imbal: 0, vol: 0.04, kupon: 0.065, biayaBeli: 0, biayaJual: 0.005, ket: 'Dijamin negara. Kupon 6,5% per tahun masuk kas tiap hari. Harga jual bisa naik turun sedikit.' },
+  { id: 'ocb', kode: 'OBL-CB', nama: 'Obligasi Korporasi Cahaya Bangun', jenis: 'obligasi', harga: 1000000, imbal: 0, vol: 0.08, kupon: 0.095, biayaBeli: 0, biayaJual: 0.005, ket: 'Kupon lebih tinggi, 9,5% per tahun, tapi harga lebih goyah karena risiko perusahaan.' },
+  { id: 'bntr', kode: 'BNTR', nama: 'Bank Nusantara Tbk', jenis: 'saham', harga: 4500, imbal: 0.1, vol: 0.28, biayaBeli: 0.0015, biayaJual: 0.0025, ket: 'Bank besar yang stabil. Dibeli per lot, 1 lot = 100 lembar.' },
+  { id: 'tlkr', kode: 'TLKR', nama: 'Telko Raya Tbk', jenis: 'saham', harga: 3200, imbal: 0.08, vol: 0.25, biayaBeli: 0.0015, biayaJual: 0.0025, ket: 'Operator telekomunikasi. Pergerakannya tenang.' },
+  { id: 'swtj', kode: 'SWTJ', nama: 'Sawit Jaya Tbk', jenis: 'saham', harga: 1800, imbal: 0.12, vol: 0.4, biayaBeli: 0.0015, biayaJual: 0.0025, ket: 'Perkebunan. Ikut naik turun harga komoditas.' },
+  { id: 'rmhi', kode: 'RMHI', nama: 'Rumah Indah Properti Tbk', jenis: 'saham', harga: 950, imbal: 0.09, vol: 0.45, biayaBeli: 0.0015, biayaJual: 0.0025, ket: 'Pengembang perumahan. Sensitif terhadap suku bunga.' },
+  { id: 'cuci', kode: 'CUCI', nama: 'Cuci Bersih Nusantara Tbk', jenis: 'saham', harga: 620, imbal: 0.18, vol: 0.6, biayaBeli: 0.0015, biayaJual: 0.0025, ket: 'Jaringan laundry yang tumbuh cepat. Berpeluang besar, risikonya juga besar.' },
+  { id: 'btk', kode: 'BTK', nama: 'Bitkoin', jenis: 'kripto', harga: 1500000000, imbal: 0.3, vol: 0.75, biayaBeli: 0.001, biayaJual: 0.001, ket: 'Kripto terbesar. Bisa dibeli pecahan, mulai Rp 10 ribu. Sangat bergejolak.' },
+  { id: 'etr', kode: 'ETR', nama: 'Eterium', jenis: 'kripto', harga: 55000000, imbal: 0.3, vol: 0.9, biayaBeli: 0.001, biayaJual: 0.001, ket: 'Kripto kedua terbesar. Lebih liar dari Bitkoin.' },
+  { id: 'dogi', kode: 'DOGI', nama: 'Dogi', jenis: 'kripto', harga: 2500, imbal: 0.2, vol: 1.4, biayaBeli: 0.001, biayaJual: 0.001, ket: 'Koin meme. Bisa melonjak atau anjlok puluhan persen dalam sehari.' },
+];
+
+export const LEMBAR_PER_LOT = 100;
+export const MIN_INVESTASI = 10000;
+export const NOMINAL_OBLIGASI = 1000000;
+/** Paket deposito: tenor dalam bulan (= hari permainan) dan bunga per tahun. */
+export const PAKET_DEPOSITO = [
+  { tenor: 3, bunga: 0.0425 },
+  { tenor: 6, bunga: 0.0475 },
+  { tenor: 12, bunga: 0.055 },
+];
+export const MIN_DEPOSITO = 1000000;
+export const PAJAK_BUNGA = 0.2;
+export const DENDA_CAIR_AWAL = 0.005;
+const JAM_PASAR = 14;
+const MAKS_RIWAYAT = 60;
+
+export function infoAset(id: string): InfoAset {
+  return ASET.find((a) => a.id === id) ?? ASET[0];
+}
+
+function acakPasar(v: Investasi): number {
+  v.benih = (Math.imul(v.benih, 1664525) + 1013904223) >>> 0;
+  return (v.benih + 0.5) / 4294967296;
+}
+
+/** Bilangan normal baku dengan Box-Muller. */
+function normalPasar(v: Investasi): number {
+  return Math.sqrt(-2 * Math.log(acakPasar(v))) * Math.cos(2 * Math.PI * acakPasar(v));
+}
+
+function bulatkanHarga(a: InfoAset, h: number): number {
+  if (a.jenis === 'saham') return Math.max(50, Math.round(h));
+  if (a.jenis === 'pasar-uang') return Math.round(h * 100) / 100;
+  if (a.jenis === 'obligasi') return Math.round(h);
+  return h >= 1000 ? Math.round(h) : Math.max(0.01, Math.round(h * 100) / 100);
+}
+
+export function investasiAwal(benih: number): Investasi {
+  const v: Investasi = {
+    benih: (benih ^ 0x9e3779b9) >>> 0,
+    harga: {}, hargaPagi: {}, riwayat: {}, porto: {}, deposito: [], idDeposito: 0, realisasi: 0, kuponBerjalan: 0, berita: [],
+  };
+  lengkapiAset(v);
+  return v;
+}
+
+/** Aset baru di versi berikutnya ikut masuk ke simpanan lama. */
+function lengkapiAset(v: Investasi): void {
+  for (const a of ASET) {
+    if (typeof v.harga[a.id] !== 'number' || !(v.harga[a.id] > 0)) v.harga[a.id] = a.harga;
+    if (typeof v.hargaPagi[a.id] !== 'number') v.hargaPagi[a.id] = v.harga[a.id];
+    if (!Array.isArray(v.riwayat[a.id]) || v.riwayat[a.id].length === 0) v.riwayat[a.id] = [v.harga[a.id]];
+  }
+}
+
+export function normalisasiInvestasi(s: SimulasiState): void {
+  if (!s.investasi || typeof s.investasi !== 'object') s.investasi = investasiAwal(s.benih);
+  const v = s.investasi;
+  v.harga ??= {}; v.hargaPagi ??= {}; v.riwayat ??= {}; v.porto ??= {};
+  v.deposito ??= []; v.berita ??= [];
+  v.idDeposito ??= 0; v.realisasi ??= 0; v.kuponBerjalan ??= 0;
+  if (typeof v.benih !== 'number') v.benih = (s.benih ^ 0x9e3779b9) >>> 0;
+  lengkapiAset(v);
+}
+
+/** Satu langkah harga. `langkah` = bagian tahun yang dilewati. */
+function gerakHarga(v: Investasi, langkah: number): void {
+  const faktor: Record<JenisAset, number> = { saham: normalPasar(v), kripto: normalPasar(v), obligasi: normalPasar(v), 'pasar-uang': 0 };
+  for (const a of ASET) {
+    const lama = v.harga[a.id];
+    let baru: number;
+    if (a.jenis === 'pasar-uang') {
+      baru = lama * Math.exp(a.imbal * langkah + a.vol * Math.sqrt(langkah) * normalPasar(v) * 0.2);
+    } else {
+      const z = 0.55 * faktor[a.jenis] + Math.sqrt(1 - 0.55 * 0.55) * normalPasar(v);
+      // Obligasi ditarik kembali ke nilai nominal, saham dan kripto mengikuti drift.
+      const tarik = a.jenis === 'obligasi' ? -3 * Math.log(lama / a.harga) * langkah : (a.imbal - (a.vol * a.vol) / 2) * langkah;
+      baru = lama * Math.exp(tarik + a.vol * Math.sqrt(langkah) * z);
+    }
+    v.harga[a.id] = bulatkanHarga(a, baru);
+    const r = v.riwayat[a.id];
+    r.push(v.harga[a.id]);
+    if (r.length > MAKS_RIWAYAT) r.splice(0, r.length - MAKS_RIWAYAT);
+  }
+}
+
+/** Dipanggil tiap menit permainan: harga bergerak tiap jam saat toko buka. */
+function jamPasar(s: SimulasiState): void {
+  if (s.menit % 60 !== 0) return;
+  const v = s.investasi;
+  // Kupon dihitung per jam kepemilikan supaya beli sesaat sebelum pagi tidak dapat kupon sebulan.
+  for (const a of ASET) {
+    const p = v.porto[a.id];
+    if (a.kupon && p && p.unit > 0) v.kuponBerjalan += (p.unit * NOMINAL_OBLIGASI * a.kupon) / 12 / JAM_PASAR;
+  }
+  gerakHarga(v, 1 / 12 / JAM_PASAR);
+}
+
+const BERITA_NAIK = [
+  (a: InfoAset) => `Laba ${a.nama} melampaui perkiraan analis.`,
+  (a: InfoAset) => `${a.nama} diborong investor asing.`,
+  (a: InfoAset) => `Kabar ekspansi besar ${a.nama} disambut pasar.`,
+];
+const BERITA_TURUN = [
+  (a: InfoAset) => `${a.nama} dilanda aksi jual besar-besaran.`,
+  (a: InfoAset) => `Rumor masalah keuangan menekan ${a.nama}.`,
+  (a: InfoAset) => `Regulasi baru membebani ${a.nama}.`,
+];
+const BERITA_KRIPTO_NAIK = [(a: InfoAset) => `${a.nama} meroket setelah dipakai sebagai alat bayar sebuah toko besar.`, (a: InfoAset) => `Paus kripto memborong ${a.nama}.`];
+const BERITA_KRIPTO_TURUN = [(a: InfoAset) => `Bursa kripto diretas, ${a.nama} anjlok.`, (a: InfoAset) => `Pemilik besar melepas ${a.nama} dalam jumlah raksasa.`];
+
+/** Pagi hari: kupon obligasi, deposito jatuh tempo, berita pasar, dan harga pembuka. */
+function pagiPasar(s: SimulasiState): void {
+  const v = s.investasi;
+  const h = hari(s.menit);
+  // Kupon obligasi yang terkumpul kemarin.
+  const kupon = Math.round(v.kuponBerjalan);
+  v.kuponBerjalan = 0;
+  if (kupon > 0) {
+    s.uang += kupon;
+    v.realisasi += kupon;
+    catat(s, `Kupon obligasi Rp ${kupon.toLocaleString('id-ID')} masuk kas.`);
+  }
+  // Deposito jatuh tempo dicairkan otomatis beserta bunga bersih pajak.
+  for (const d of v.deposito.filter((x) => h >= x.jatuh)) {
+    const bunga = bungaDeposito(d);
+    s.uang += d.pokok + bunga;
+    v.realisasi += bunga;
+    catat(s, `Deposito Rp ${d.pokok.toLocaleString('id-ID')} jatuh tempo. Bunga bersih Rp ${bunga.toLocaleString('id-ID')} ikut masuk kas.`);
+  }
+  v.deposito = v.deposito.filter((x) => h < x.jatuh);
+  // Berita: kadang satu saham atau koin melompat tajam.
+  if (acakPasar(v) < 0.35) {
+    const pilihan = ASET.filter((a) => a.jenis === 'saham' || a.jenis === 'kripto');
+    const a = pilihan[Math.floor(acakPasar(v) * pilihan.length)];
+    const naik = acakPasar(v) < 0.5;
+    const besar = (a.jenis === 'kripto' ? 0.12 : 0.06) + acakPasar(v) * (a.jenis === 'kripto' ? 0.25 : 0.12);
+    v.harga[a.id] = bulatkanHarga(a, v.harga[a.id] * (naik ? 1 + besar : 1 - besar));
+    const daftar = a.jenis === 'kripto' ? (naik ? BERITA_KRIPTO_NAIK : BERITA_KRIPTO_TURUN) : naik ? BERITA_NAIK : BERITA_TURUN;
+    const teks = `${daftar[Math.floor(acakPasar(v) * daftar.length)](a)} ${a.kode} ${naik ? 'naik' : 'turun'} ${Math.round(besar * 100)}%.`;
+    v.berita.unshift({ hari: h, aset: a.id, teks, naik });
+  } else {
+    // Hari tenang tetap punya kabar ringkas pasar.
+    const naikRata = ASET.filter((a) => a.jenis === 'saham').reduce((t, a) => t + v.harga[a.id] / (v.hargaPagi[a.id] || v.harga[a.id]), 0) / 5;
+    v.berita.unshift({ hari: h, aset: null, teks: naikRata >= 1 ? 'Bursa saham ditutup menguat kemarin. Investor optimis.' : 'Bursa saham ditutup melemah kemarin. Investor berhati-hati.', naik: naikRata >= 1 });
+  }
+  v.berita = v.berita.slice(0, 40);
+  for (const a of ASET) v.hargaPagi[a.id] = v.harga[a.id];
+}
+
+export function bungaDeposito(d: Deposito): number {
+  return Math.round(d.pokok * d.bunga * (d.tenor / 12) * (1 - PAJAK_BUNGA));
+}
+
+/** Nilai pasar satu aset yang dipegang, sebelum biaya jual. */
+export function nilaiAset(s: SimulasiState, id: string): number {
+  const p = s.investasi.porto[id];
+  return p ? p.unit * s.investasi.harga[id] : 0;
+}
+
+export function ringkasanInvestasi(s: SimulasiState): { nilai: number; modal: number; untung: number; deposito: number } {
+  let nilai = 0;
+  let modal = 0;
+  for (const a of ASET) {
+    const p = s.investasi.porto[a.id];
+    if (!p || p.unit <= 0) continue;
+    nilai += nilaiAset(s, a.id);
+    modal += p.modal;
+  }
+  const deposito = s.investasi.deposito.reduce((t, d) => t + d.pokok, 0);
+  return { nilai: Math.round(nilai + deposito), modal: Math.round(modal + deposito), untung: Math.round(nilai - modal), deposito };
+}
+
+export function perubahanHarian(s: SimulasiState, id: string): number {
+  const pagi = s.investasi.hargaPagi[id] || s.investasi.harga[id];
+  return s.investasi.harga[id] / pagi - 1;
+}
+
+/** Perkiraan isi pembelian dengan sejumlah rupiah: unit, biaya total, dan jumlah lot untuk saham. */
+export function perkiraanBeli(s: SimulasiState, id: string, rupiah: number): { unit: number; biaya: number; lot: number } {
+  const a = infoAset(id);
+  const harga = s.investasi.harga[id];
+  if (a.jenis === 'saham') {
+    const perLot = harga * LEMBAR_PER_LOT * (1 + a.biayaBeli);
+    const lot = Math.floor(rupiah / perLot);
+    return { unit: lot * LEMBAR_PER_LOT, biaya: Math.round(lot * perLot), lot };
+  }
+  if (a.jenis === 'obligasi') {
+    const unit = Math.floor(rupiah / (harga * (1 + a.biayaBeli)));
+    return { unit, biaya: Math.round(unit * harga * (1 + a.biayaBeli)), lot: 0 };
+  }
+  return { unit: rupiah / (harga * (1 + a.biayaBeli)), biaya: Math.round(rupiah), lot: 0 };
+}
+
+export function aksiBeliAset(masuk: SimulasiState, id: string, rupiah: number): HasilAksi {
+  const a = ASET.find((x) => x.id === id);
+  if (!a) return gagal(masuk, 'Aset tidak dikenal.');
+  if (!(rupiah > 0)) return gagal(masuk, 'Masukkan jumlah uang.');
+  const harga = masuk.investasi.harga[id];
+  const { unit, biaya, lot } = perkiraanBeli(masuk, id, rupiah);
+  if (a.jenis === 'saham' && lot < 1) return gagal(masuk, `Minimal 1 lot, sekitar ${rupiahKecil(Math.ceil(harga * LEMBAR_PER_LOT * (1 + a.biayaBeli)))}.`);
+  if (a.jenis === 'obligasi' && unit < 1) return gagal(masuk, `Minimal 1 unit obligasi, sekitar ${rupiahKecil(Math.ceil(harga))}.`);
+  if (biaya < MIN_INVESTASI) return gagal(masuk, `Minimal pembelian ${rupiahKecil(MIN_INVESTASI)}.`);
+  if (masuk.uang < biaya) return gagal(masuk, 'Kas tidak cukup.');
+  const s = structuredClone(masuk);
+  const p = (s.investasi.porto[id] ??= { unit: 0, modal: 0 });
+  p.unit += unit;
+  p.modal += biaya;
+  s.uang -= biaya;
+  const isi = a.jenis === 'saham' ? `${lot} lot ${a.kode}` : a.jenis === 'obligasi' ? `${unit} unit ${a.kode}` : `${a.kode} senilai Rp ${biaya.toLocaleString('id-ID')}`;
+  catat(s, `Beli ${isi} seharga Rp ${biaya.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Beli ${isi}.` };
+}
+
+/** Jual sebagian kepemilikan; `bagian` 0 sampai 1. Saham dibulatkan ke lot. */
+export function aksiJualAset(masuk: SimulasiState, id: string, bagian: number): HasilAksi {
+  const a = ASET.find((x) => x.id === id);
+  const p = masuk.investasi.porto[id];
+  if (!a || !p || p.unit <= 0) return gagal(masuk, 'Kamu belum punya aset ini.');
+  const b = jepit(bagian, 0, 1);
+  let unit = p.unit * b;
+  if (a.jenis === 'saham') unit = Math.max(1, Math.floor((p.unit / LEMBAR_PER_LOT) * b)) * LEMBAR_PER_LOT;
+  if (a.jenis === 'obligasi') unit = Math.max(1, Math.floor(p.unit * b));
+  if (b >= 1) unit = p.unit;
+  unit = Math.min(unit, p.unit);
+  if (!(unit > 0)) return gagal(masuk, 'Tidak ada yang bisa dijual.');
+  const s = structuredClone(masuk);
+  const q = s.investasi.porto[id];
+  const hasil = Math.round(unit * s.investasi.harga[id] * (1 - a.biayaJual));
+  const modal = Math.round(q.modal * (unit / q.unit));
+  q.unit -= unit;
+  q.modal -= modal;
+  if (q.unit <= 1e-9) delete s.investasi.porto[id];
+  s.uang += hasil;
+  s.investasi.realisasi += hasil - modal;
+  const untung = hasil - modal;
+  catat(s, `Jual ${a.kode} Rp ${hasil.toLocaleString('id-ID')}, ${untung >= 0 ? 'untung' : 'rugi'} Rp ${Math.abs(untung).toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `${a.kode} terjual ${rupiahKecil(hasil)}. ${untung >= 0 ? 'Untung' : 'Rugi'} ${rupiahKecil(Math.abs(untung))}.` };
+}
+
+export function aksiBukaDeposito(masuk: SimulasiState, pokok: number, tenor: number): HasilAksi {
+  const paket = PAKET_DEPOSITO.find((x) => x.tenor === tenor);
+  if (!paket) return gagal(masuk, 'Tenor deposito tidak tersedia.');
+  if (pokok < MIN_DEPOSITO) return gagal(masuk, `Deposito minimal ${rupiahKecil(MIN_DEPOSITO)}.`);
+  if (masuk.uang < pokok) return gagal(masuk, 'Kas tidak cukup.');
+  const s = structuredClone(masuk);
+  const h = hari(s.menit);
+  s.investasi.idDeposito += 1;
+  const d: Deposito = { id: s.investasi.idDeposito, pokok: Math.round(pokok), bunga: paket.bunga, tenor, mulai: h, jatuh: h + tenor };
+  s.investasi.deposito.push(d);
+  s.uang -= d.pokok;
+  catat(s, `Deposito Rp ${d.pokok.toLocaleString('id-ID')} tenor ${tenor} bulan, jatuh tempo hari ${d.jatuh}.`);
+  return { state: s, pesan: `Deposito dibuka. Jatuh tempo hari ${d.jatuh}, bunga bersih ${rupiahKecil(bungaDeposito(d))}.` };
+}
+
+/** Cairkan sebelum jatuh tempo: bunga hangus dan kena denda kecil. */
+export function aksiCairkanDeposito(masuk: SimulasiState, id: number): HasilAksi {
+  const d = masuk.investasi.deposito.find((x) => x.id === id);
+  if (!d) return gagal(masuk, 'Deposito tidak ada.');
+  const s = structuredClone(masuk);
+  const denda = Math.round(d.pokok * DENDA_CAIR_AWAL);
+  s.investasi.deposito = s.investasi.deposito.filter((x) => x.id !== id);
+  s.uang += d.pokok - denda;
+  s.investasi.realisasi -= denda;
+  catat(s, `Deposito dicairkan sebelum jatuh tempo. Bunga hangus, denda Rp ${denda.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Deposito dicairkan ${rupiahKecil(d.pokok - denda)}. Bunga hangus.` };
 }

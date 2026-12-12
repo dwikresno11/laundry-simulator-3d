@@ -3,6 +3,7 @@ import { TAHAP } from './mesin/tipe';
 import { Panggung, PratinjauTokoh } from './panggung';
 import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
 import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
+import { Telepon } from './telepon';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
 import { ambilJarak, aturPenerimaToken, gantiKode, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, kodeProgres, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
@@ -492,6 +493,9 @@ export default function App() {
   const simLama = useRef<SimulasiState | null>(null);
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
   const [notifTerbuka, setNotifTerbuka] = useState(false);
+  const [teleponTerbuka, setTeleponTerbuka] = useState(false);
+  // Hari berita pasar terakhir yang sudah dibaca, untuk lencana berita baru di tombol ponsel.
+  const [beritaDibaca, setBeritaDibaca] = useState(() => Number(localStorage.getItem('laundry:berita-dibaca') ?? 0) || 0);
   const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
   const [kodeLain, setKodeLain] = useState('');
   const [cidGoogle, setCidGoogle] = useState('');
@@ -840,7 +844,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null;
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka;
 
   useEffect(() => {
     if (jeda) return;
@@ -1049,6 +1053,18 @@ export default function App() {
             <IkonUI nama="gerigi" />
           </button>
         </div>
+        {sim.cabang.length > 1 && (() => {
+          const n = sim.cabang.length;
+          const i = sim.cabangAktif;
+          const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
+          return (
+            <div className="pindah-cabang" role="group" aria-label="Pindah cabang">
+              <button onClick={() => pindah(-1)} aria-label="Cabang sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+              <span className="nama-cabang"><strong>{infoLokasi(sim.lokasi).nama}</strong><span>Cabang {i + 1} dari {n}</span></span>
+              <button onClick={() => pindah(1)} aria-label="Cabang berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+            </div>
+          );
+        })()}
         <div className="hud-chip">
           <span className={`chip cuaca cuaca-${sim.cuaca}`}>{NAMA_CUACA[sim.cuaca]}</span>
           {(() => {
@@ -1084,23 +1100,19 @@ export default function App() {
               </span>
             );
           })()}
-          {sim.cabang.length > 1 && sim.cabang.map((c, i) => {
-            const lok = i === sim.cabangAktif ? sim.lokasi : c.lokasi;
-            return (
-              <button
-                key={lok}
-                className={`chip chip-cabang${i === sim.cabangAktif ? ' aktif' : ''}`}
-                aria-pressed={i === sim.cabangAktif}
-                onClick={() => { if (i !== sim.cabangAktif) beri('tab', aksiPindahCabang(sim, i)); }}
-              >
-                {infoLokasi(lok).nama}
-              </button>
-            );
-          })}
         </div>
       </header>
 
       <div className="tombol-samping">
+        {(() => {
+          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length;
+          return (
+            <button className="tombol-bulat tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); setTab(null); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg>
+              {baru > 0 && <span className="lencana-notif">{baru > 9 ? '9+' : baru}</span>}
+            </button>
+          );
+        })()}
         <button className="tombol-bulat" onClick={() => (modeKota ? peta.current?.resetKamera() : panggung.current?.resetKamera())} aria-label="Kembalikan kamera" title="Kembalikan kamera">
           <IkonUI nama="kamera" />
         </button>
@@ -2316,6 +2328,22 @@ export default function App() {
             </div>
           </section>
         </>
+      )}
+
+      {teleponTerbuka && (
+        <Telepon
+          sim={sim}
+          beri={beri}
+          onTutup={() => { suara.aksi('tab'); setTeleponTerbuka(false); }}
+          onKeuangan={() => { setTeleponTerbuka(false); if (modeKota) bukaKota(false); setTab('keuangan'); suara.aksi('tab'); }}
+          onPeta={() => { setTeleponTerbuka(false); bukaKota(true); }}
+          beritaBaru={sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length}
+          onBacaBerita={() => {
+            const h = sim.investasi.berita[0]?.hari ?? 0;
+            setBeritaDibaca(h);
+            localStorage.setItem('laundry:berita-dibaca', String(h));
+          }}
+        />
       )}
 
       {pilihSinkron && (() => {

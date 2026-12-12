@@ -89,6 +89,18 @@ Biaya promosi masuk laporan keuangan hari itu.
 - Karakter yang dipilih menjadi tokoh pemilik di toko 3D. Bisa diganti kapan saja dari Profil → Ganti karakter. Karakter hanya mengubah tampilan dan cerita, tidak memengaruhi angka permainan.
 - Reset game memutar intro lagi.
 
+## Ponsel pemilik dan investasi
+
+- Tombol ponsel di kanan bawah membuka ponsel pemilik: layar beranda dengan jam permainan, widget portofolio, dan aplikasi Investasi, Berita Pasar, Keuangan, serta Peta Kota. Permainan dijeda selama ponsel terbuka. Lencana merah menandai berita pasar baru.
+- **Waktu pasar dipercepat: 1 hari permainan = 1 bulan pasar.** Harga bergerak tiap jam saat toko buka dengan model log-normal (imbal hasil dan volatilitas per tahun, ditambah faktor pasar bersama per kelas aset). Pasar memakai benih acak sendiri sehingga kejadian di toko tidak berubah.
+- **Pasar uang**: dua reksa dana (5–5,5% per tahun), stabil, tanpa biaya.
+- **Obligasi**: Obligasi Ritel Negara (kupon 6,5%) dan obligasi korporasi (kupon 9,5%, harga lebih goyah). Kupon dihitung per jam kepemilikan dan masuk kas tiap pagi. Biaya jual 0,5%.
+- **Saham**: lima emiten fiktif dibeli per lot (100 lembar), harga minimum 50, biaya beli 0,15% dan jual 0,25%.
+- **Kripto**: tiga koin fiktif, bisa dibeli pecahan mulai Rp 10 ribu, sangat bergejolak.
+- **Deposito**: tenor 3, 6, atau 12 bulan (4,25–5,5% per tahun), bunga dipotong pajak 20%, cair otomatis saat jatuh tempo. Cair lebih awal: bunga hangus dan denda 0,5%.
+- **Berita pasar** tiap pagi; sesekali satu saham atau koin melompat tajam karena kabar baik atau buruk.
+- Aplikasi menampilkan total investasi, untung/rugi belum dan sudah dicairkan, grafik harga, dan perkiraan isi pembelian (lot, unit, atau pecahan koin). Uang investasi tidak dihitung sebagai pemasukan atau pengeluaran toko.
+
 ## Kota hidup dan bisnis
 
 - **Kalender dan hari besar.** Satu bulan 30 hari: tanggal 1–14 kemarau (lebih jarang hujan), 15–30 musim hujan. Gajian tanggal 1 dan 15 (ramai ×1,2), tahun ajaran baru 11–12 (seragam sekolah), jelang Lebaran 24–26 (ramai ×1,6, gamis dan sarung), Lebaran tanggal 27 (sepi, THR satu hari gaji untuk semua staf), mudik 28–29.
@@ -105,6 +117,7 @@ Biaya promosi masuk laporan keuangan hari itu.
 - **Cerita 8 bab** dengan hadiah Rp 500 rb sampai Rp 10 juta, dari 10 pesanan pertama sampai 6 cabang.
 - **Waralaba** mulai level 8, 3 cabang, reputasi 70: jual lisensi merek ke kota lain dan terima royalti harian selama 30 hari. Reputasi di bawah 45 tiga hari berturut-turut membuat mitra memutus kontrak.
 - **Statistik per cabang** di Keuangan dan struk laporan harian.
+- **Pindah cabang** lewat pengalih di bawah bilah atas: panah kiri dan kanan berputar ke cabang sebelumnya atau berikutnya, dengan nama cabang dan urutannya.
 - **Tutorial** 6 langkah untuk pemain baru, bisa dilewati dan diulang dari Pengaturan.
 - **Simpan ke berkas / kode simpanan** di Pengaturan untuk pindah perangkat. Login akun butuh server sehingga belum tersedia.
 

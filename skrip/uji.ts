@@ -1033,3 +1033,76 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   for (let i = 0; i < 50; i += 1) s = F.menitBerikut(s);
   cek('simpanan lama kota', lengkap && s.menit === 50, { lengkap });
 }
+
+// Investasi: pasar memakai benih sendiri, harga wajar, beli/jual, deposito, kupon.
+{
+  const a = F.buatAwal(6060);
+  const b = structuredClone(a);
+  b.investasi.benih = 12345;
+  let x = a; let y = b;
+  for (let i = 0; i < 2000; i += 1) { x = F.menitBerikut(x); y = F.menitBerikut(y); if (x.laporanTerakhir) { x = F.aksiTutupLaporan(x).state; y = F.aksiTutupLaporan(y).state; } }
+  const terpisah = x.benih === y.benih && x.uang === y.uang && x.investasi.harga.bntr !== y.investasi.harga.bntr;
+  cek('pasar memakai benih sendiri', terpisah, { benih: [x.benih, y.benih], bntr: [x.investasi.harga.bntr, y.investasi.harga.bntr] });
+
+  let s = F.buatAwal(6161);
+  for (let d = 0; d < 12; d += 1) s = sampaiBesok(s);
+  const rdpu = s.investasi.harga.rdpu / 1000 - 1;
+  const wajar = F.ASET.every((q) => Number.isFinite(s.investasi.harga[q.id]) && s.investasi.harga[q.id] > 0)
+    && F.ASET.filter((q) => q.jenis === 'saham').every((q) => s.investasi.harga[q.id] >= 50);
+  const riwayat = s.investasi.riwayat.bntr.length > 20 && s.investasi.berita.length >= 10;
+  cek('harga pasar wajar', wajar && rdpu > 0.04 && rdpu < 0.07 && riwayat, { rdpu, wajar, riwayat: s.investasi.riwayat.bntr.length, berita: s.investasi.berita.length });
+
+  // Saham dibeli per lot dengan biaya, jual semua mencatat untung/rugi.
+  let t = F.buatAwal(6262);
+  t.uang = 20_000_000;
+  const h = t.investasi.harga.bntr;
+  const beli = F.aksiBeliAset(t, 'bntr', 2_000_000);
+  const lot = Math.floor(2_000_000 / (h * 100 * 1.0015));
+  const biaya = Math.round(lot * h * 100 * 1.0015);
+  const beliOk = beli.state.investasi.porto.bntr.unit === lot * 100 && beli.state.uang === t.uang - biaya;
+  const kecil = F.aksiBeliAset(t, 'bntr', 100_000).state === t;
+  t = beli.state;
+  t.investasi.harga.bntr = Math.round(h * 1.2);
+  const jual = F.aksiJualAset(t, 'bntr', 1).state;
+  const hasil = Math.round(lot * 100 * Math.round(h * 1.2) * (1 - 0.0025));
+  const jualOk = jual.uang === t.uang + hasil && !jual.investasi.porto.bntr && jual.investasi.realisasi === hasil - biaya;
+  const setengah = F.aksiJualAset(beli.state, 'bntr', 0.5).state.investasi.porto.bntr.unit === (lot - Math.max(1, Math.floor(lot * 0.5))) * 100;
+  cek('saham per lot dan biaya', beliOk && kecil && jualOk && setengah, { lot, beliOk, kecil, jualOk, setengah });
+
+  // Kripto bisa pecahan, minimal Rp 10 ribu.
+  const k = F.buatAwal(6363); k.uang = 1_000_000;
+  const kb = F.aksiBeliAset(k, 'btk', 50_000).state;
+  const kriptoOk = kb.uang === 950_000 && kb.investasi.porto.btk.unit > 0 && kb.investasi.porto.btk.unit < 0.001 && F.aksiBeliAset(k, 'btk', 5000).state === k;
+  cek('kripto pecahan', kriptoOk, { unit: kb.investasi.porto.btk?.unit });
+
+  // Deposito jatuh tempo membayar pokok dan bunga bersih pajak; cair awal kena denda.
+  let dp = F.buatAwal(6464); dp.uang = 30_000_000;
+  dp = F.aksiBukaDeposito(dp, 10_000_000, 3).state;
+  const sesudahBuka = dp.uang;
+  const bunga = Math.round(10_000_000 * 0.0425 * (3 / 12) * 0.8);
+  let tempo = dp;
+  for (let d = 0; d < 3; d += 1) tempo = sampaiBesok(tempo);
+  const masukDepo = tempo.catatan.some((c) => c.includes('jatuh tempo'));
+  const depoOk = tempo.investasi.deposito.length === 0 && masukDepo && tempo.investasi.realisasi === bunga;
+  const cair = F.aksiCairkanDeposito(dp, dp.investasi.deposito[0].id).state;
+  const cairOk = cair.uang === sesudahBuka + 10_000_000 - 50_000 && cair.investasi.deposito.length === 0;
+  cek('deposito tempo dan cair awal', depoOk && cairOk && F.aksiBukaDeposito(dp, 500_000, 3).state === dp, { depoOk, cairOk, bunga, realisasi: tempo.investasi.realisasi });
+
+  // Kupon obligasi dihitung per jam kepemilikan.
+  let ob = F.buatAwal(6565); ob.uang = 20_000_000;
+  ob = F.aksiBeliAset(ob, 'orn', 10_000_000).state;
+  ob = sampaiBesok(ob);
+  const kupon = ob.investasi.realisasi;
+  const penuh = 10 * 1_000_000 * 0.065 / 12;
+  let malam = F.buatAwal(6565); malam.uang = 20_000_000;
+  for (let i = 0; i < 1500 && !malam.laporanTerakhir; i += 1) malam = F.menitBerikut(malam);
+  malam = F.aksiBeliAset(malam, 'orn', 10_000_000).state;
+  malam = F.aksiTutupLaporan(malam).state;
+  cek('kupon per jam kepemilikan', Math.abs(kupon - penuh) < penuh * 0.1 && malam.investasi.realisasi === 0, { kupon, penuh, malam: malam.investasi.realisasi });
+
+  // Simpanan lama tanpa investasi dilengkapi.
+  const lama = F.buatAwal(6666) as unknown as Record<string, unknown>;
+  delete lama.investasi;
+  const n = F.normalisasi(lama as unknown as SimulasiState);
+  cek('simpanan lama investasi', n.investasi.harga.btk > 0 && Array.isArray(n.investasi.deposito), {});
+}

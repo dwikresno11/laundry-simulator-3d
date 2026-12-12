@@ -260,6 +260,8 @@ export interface SimulasiState {
   tawaranWaralaba: Waralaba[];
   idWaralaba: number;
   waralabaTotal: number;
+  /** Investasi pribadi pemilik lewat aplikasi di ponsel. */
+  investasi: Investasi;
 }
 
 /** Investor menyetor modal dan menerima persentase laba harian selama beberapa hari. */
@@ -329,4 +331,50 @@ export interface PaketPromosi {
   biaya: number;
   durasi: number;
   tambah: number;
+}
+
+/* ---------- Investasi di ponsel pemilik ---------- */
+
+export type JenisAset = 'pasar-uang' | 'obligasi' | 'saham' | 'kripto';
+
+export interface Kepemilikan {
+  unit: number;
+  /** Total uang yang dikeluarkan untuk unit yang masih dipegang, termasuk biaya. */
+  modal: number;
+}
+
+export interface Deposito {
+  id: number;
+  pokok: number;
+  /** Bunga per tahun, misalnya 0.05. */
+  bunga: number;
+  /** Lama dalam bulan; 1 hari permainan = 1 bulan pasar. */
+  tenor: number;
+  mulai: number;
+  /** Hari permainan saat jatuh tempo. */
+  jatuh: number;
+}
+
+export interface BeritaPasar {
+  hari: number;
+  aset: string | null;
+  teks: string;
+  naik: boolean;
+}
+
+export interface Investasi {
+  /** Benih acak pasar, terpisah dari benih permainan supaya alur toko tidak berubah. */
+  benih: number;
+  harga: Record<string, number>;
+  /** Harga saat pasar dibuka pagi ini, untuk persentase perubahan harian. */
+  hargaPagi: Record<string, number>;
+  riwayat: Record<string, number[]>;
+  porto: Record<string, Kepemilikan>;
+  deposito: Deposito[];
+  idDeposito: number;
+  /** Untung atau rugi yang sudah dicairkan, termasuk kupon dan bunga deposito. */
+  realisasi: number;
+  /** Kupon obligasi yang terkumpul per jam kepemilikan, dibayar tiap pagi. */
+  kuponBerjalan: number;
+  berita: BeritaPasar[];
 }

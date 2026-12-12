@@ -1,0 +1,377 @@
+import { useState, type ReactNode } from 'react';
+import type { HasilAksi, JenisAset, SimulasiState } from './mesin/tipe';
+import {
+  ASET,
+  LEMBAR_PER_LOT,
+  MIN_DEPOSITO,
+  NAMA_JENIS_ASET,
+  PAJAK_BUNGA,
+  PAKET_DEPOSITO,
+  aksiBeliAset,
+  aksiBukaDeposito,
+  aksiCairkanDeposito,
+  aksiJualAset,
+  bungaDeposito,
+  hari,
+  infoAset,
+  kalender,
+  nilaiAset,
+  perkiraanBeli,
+  perubahanHarian,
+  ringkasanInvestasi,
+  waktu,
+} from './mesin/simulasi';
+import type { EfekAksi } from './suara';
+
+/*
+ * Ponsel pemilik: layar beranda dengan jam, aplikasi Investasi, Berita Pasar,
+ * serta pintasan ke Keuangan dan Peta kota. Permainan dijeda selama ponsel terbuka.
+ */
+
+type Aplikasi = 'rumah' | 'investasi' | 'berita';
+type Kategori = 'ringkasan' | JenisAset | 'deposito';
+
+const KATEGORI: Array<[Kategori, string]> = [
+  ['ringkasan', 'Ringkasan'],
+  ['pasar-uang', 'Pasar uang'],
+  ['obligasi', 'Obligasi'],
+  ['saham', 'Saham'],
+  ['deposito', 'Deposito'],
+  ['kripto', 'Kripto'],
+];
+
+function rupiah(n: number): string {
+  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+}
+
+function singkat(n: number): string {
+  const a = Math.abs(n);
+  const t = n < 0 ? '-' : '';
+  if (a >= 1_000_000_000) return `${t}Rp ${(a / 1_000_000_000).toFixed(2).replace('.', ',')} M`;
+  if (a >= 1_000_000) return `${t}Rp ${(a / 1_000_000).toFixed(1).replace('.', ',')} jt`;
+  if (a >= 1_000) return `${t}Rp ${Math.round(a / 1_000)} rb`;
+  return `${t}Rp ${Math.round(a)}`;
+}
+
+function persen(n: number): string {
+  const p = (n * 100).toFixed(Math.abs(n) < 0.1 ? 2 : 1).replace('.', ',');
+  return `${n > 0 ? '+' : ''}${p}%`;
+}
+
+function hargaTeks(id: string, h: number): string {
+  const a = infoAset(id);
+  if (a.jenis === 'pasar-uang') return h.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a.jenis === 'obligasi') return (h / 10000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a.jenis === 'saham') return h.toLocaleString('id-ID');
+  return h >= 1000 ? rupiah(h) : `Rp ${h.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+}
+
+function satuanTeks(id: string, unit: number): string {
+  const a = infoAset(id);
+  if (a.jenis === 'saham') return `${Math.round(unit / LEMBAR_PER_LOT).toLocaleString('id-ID')} lot`;
+  if (a.jenis === 'obligasi') return `${unit.toLocaleString('id-ID')} unit`;
+  if (a.jenis === 'pasar-uang') return `${unit.toLocaleString('id-ID', { maximumFractionDigits: 2 })} unit`;
+  return `${unit.toLocaleString('id-ID', { maximumSignificantDigits: 4 })} ${a.kode}`;
+}
+
+/** Grafik garis kecil dari riwayat harga. */
+function Grafik({ data, besar = false }: { data: number[]; besar?: boolean }) {
+  const w = besar ? 300 : 64;
+  const h = besar ? 120 : 24;
+  if (data.length < 2) return <svg className="grafik-aset" viewBox={`0 0 ${w} ${h}`} />;
+  const min = Math.min(...data);
+  const maks = Math.max(...data);
+  const rentang = maks - min || 1;
+  const titik = data.map((v, i) => `${((i / (data.length - 1)) * w).toFixed(1)},${(h - 3 - ((v - min) / rentang) * (h - 6)).toFixed(1)}`);
+  const naik = data[data.length - 1] >= data[0];
+  const warna = naik ? '#1f8a4c' : '#c2412d';
+  return (
+    <svg className={`grafik-aset${besar ? ' besar' : ''}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      {besar && <polygon points={`0,${h} ${titik.join(' ')} ${w},${h}`} fill={warna} opacity="0.12" />}
+      <polyline points={titik.join(' ')} fill="none" stroke={warna} strokeWidth={besar ? 2.2 : 1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function IkonApp({ nama }: { nama: 'investasi' | 'berita' | 'keuangan' | 'peta' | 'kembali' }) {
+  const isi: Record<string, ReactNode> = {
+    investasi: (<><path d="M4 18l5-6 4 3 7-8" /><path d="M15 7h5v5" /></>),
+    berita: (<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 9h8M8 12h8M8 15h5" /></>),
+    keuangan: (<><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" /><path d="M4 7l11-3v3M16 13h4" /></>),
+    peta: (<><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></>),
+    kembali: (<path d="M15 5l-7 7 7 7" />),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{isi[nama]}</svg>
+  );
+}
+
+const PRESET_BELI = [100_000, 500_000, 1_000_000, 5_000_000, 10_000_000];
+const PRESET_DEPOSITO = [1_000_000, 5_000_000, 10_000_000, 25_000_000];
+
+export function Telepon({ sim, beri, onTutup, onKeuangan, onPeta, beritaBaru, onBacaBerita }: {
+  sim: SimulasiState;
+  beri: (efek: EfekAksi, hasil: HasilAksi) => void;
+  onTutup: () => void;
+  onKeuangan: () => void;
+  onPeta: () => void;
+  beritaBaru: number;
+  onBacaBerita: () => void;
+}) {
+  const [app, setApp] = useState<Aplikasi>('rumah');
+  const [kategori, setKategori] = useState<Kategori>('ringkasan');
+  const [aset, setAset] = useState<string | null>(null);
+  const [nominal, setNominal] = useState('1000000');
+  const [pokok, setPokok] = useState('5000000');
+  const [tenor, setTenor] = useState(PAKET_DEPOSITO[0].tenor);
+  const v = sim.investasi;
+  const r = ringkasanInvestasi(sim);
+  const kal = kalender(hari(sim.menit));
+  const angka = (t: string) => Math.max(0, Math.floor(Number(t.replace(/\D/g, '')) || 0));
+
+  const bukaApp = (a: Aplikasi) => {
+    setApp(a);
+    setAset(null);
+    if (a === 'berita') onBacaBerita();
+  };
+
+  const kembali = () => {
+    if (aset) setAset(null);
+    else setApp('rumah');
+  };
+
+  const barisAset = (id: string) => {
+    const a = infoAset(id);
+    const ubah = perubahanHarian(sim, id);
+    const punya = v.porto[id];
+    return (
+      <button className="baris-aset" key={id} onClick={() => setAset(id)}>
+        <span className={`kode-aset jenis-${a.jenis}`}>{a.kode}</span>
+        <span className="nama-aset">
+          <strong>{a.nama}</strong>
+          <span>{punya ? `${satuanTeks(id, punya.unit)} · ${singkat(nilaiAset(sim, id))}` : NAMA_JENIS_ASET[a.jenis]}</span>
+        </span>
+        <Grafik data={v.riwayat[id].slice(-24)} />
+        <span className="harga-aset">
+          <strong>{hargaTeks(id, v.harga[id])}</strong>
+          <span className={ubah >= 0 ? 'naik' : 'turun'}>{persen(ubah)}</span>
+        </span>
+      </button>
+    );
+  };
+
+  const layarDetail = (id: string) => {
+    const a = infoAset(id);
+    const ubah = perubahanHarian(sim, id);
+    const punya = v.porto[id];
+    const nilai = nilaiAset(sim, id);
+    const untung = punya ? nilai * (1 - a.biayaJual) - punya.modal : 0;
+    const n = angka(nominal);
+    const kira = perkiraanBeli(sim, id, n);
+    const perkiraan = a.jenis === 'saham'
+      ? `${kira.lot} lot · ${rupiah(kira.biaya)}`
+      : a.jenis === 'obligasi'
+        ? `${kira.unit} unit · ${rupiah(kira.biaya)}`
+        : `${satuanTeks(id, kira.unit)} · ${rupiah(kira.biaya)}`;
+    return (
+      <div className="isi-app">
+        <div className="detail-kepala">
+          <span className={`kode-aset jenis-${a.jenis}`}>{a.kode}</span>
+          <div>
+            <strong>{a.nama}</strong>
+            <span className="kecil">{NAMA_JENIS_ASET[a.jenis]}{a.kupon ? ` · kupon ${(a.kupon * 100).toLocaleString('id-ID')}%/thn` : ''}</span>
+          </div>
+        </div>
+        <div className="harga-besar">
+          <strong>{hargaTeks(id, v.harga[id])}</strong>
+          <span className={ubah >= 0 ? 'naik' : 'turun'}>{persen(ubah)} hari ini</span>
+        </div>
+        <Grafik data={v.riwayat[id]} besar />
+        <p className="ket-aset">{a.ket}</p>
+        {punya && (
+          <div className="kartu-hp">
+            <div className="baris-hp"><span>Dimiliki</span><strong>{satuanTeks(id, punya.unit)}</strong></div>
+            <div className="baris-hp"><span>Nilai sekarang</span><strong>{rupiah(nilai)}</strong></div>
+            <div className="baris-hp"><span>Modal</span><strong>{rupiah(punya.modal)}</strong></div>
+            <div className="baris-hp"><span>Untung/rugi bila dijual</span><strong className={untung >= 0 ? 'naik' : 'turun'}>{untung >= 0 ? '+' : '-'}{rupiah(Math.abs(untung))}</strong></div>
+            <div className="tombol-hp-deret">
+              {[0.25, 0.5, 1].map((b) => (
+                <button key={b} className="tombol-hp jual" onClick={() => beri('hadiah', aksiJualAset(sim, id, b))}>Jual {b === 1 ? 'semua' : `${b * 100}%`}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="kartu-hp">
+          <div className="baris-hp"><span>Kas tersedia</span><strong>{rupiah(sim.uang)}</strong></div>
+          <label className="input-hp">
+            <span>Beli senilai</span>
+            <input inputMode="numeric" value={n ? n.toLocaleString('id-ID') : ''} onChange={(e) => setNominal(e.target.value)} placeholder="0" />
+          </label>
+          <div className="preset-hp">
+            {PRESET_BELI.map((p) => <button key={p} className={n === p ? 'aktif' : ''} onClick={() => setNominal(String(p))}>{singkat(p).replace('Rp ', '')}</button>)}
+          </div>
+          <p className="kecil">Perkiraan: {perkiraan}. Biaya beli {(a.biayaBeli * 100).toLocaleString('id-ID')}%, jual {(a.biayaJual * 100).toLocaleString('id-ID')}%.</p>
+          <button className="tombol-hp beli" disabled={kira.biaya <= 0 || kira.biaya > sim.uang} onClick={() => beri('beli', aksiBeliAset(sim, id, n))}>Beli {a.kode}</button>
+        </div>
+      </div>
+    );
+  };
+
+  const layarDeposito = () => {
+    const p = angka(pokok);
+    const paket = PAKET_DEPOSITO.find((x) => x.tenor === tenor)!;
+    const bunga = bungaDeposito({ id: 0, pokok: p, bunga: paket.bunga, tenor, mulai: 0, jatuh: 0 });
+    const h = hari(sim.menit);
+    return (
+      <div className="isi-app">
+        <p className="ket-aset">Uang dikunci sampai jatuh tempo dengan bunga pasti. 1 hari permainan = 1 bulan. Bunga dipotong pajak {PAJAK_BUNGA * 100}%. Cair sebelum jatuh tempo: bunga hangus dan denda 0,5%.</p>
+        {v.deposito.map((d) => (
+          <div className="kartu-hp" key={d.id}>
+            <div className="baris-hp"><span>Deposito {d.tenor} bulan · {(d.bunga * 100).toLocaleString('id-ID')}%</span><strong>{rupiah(d.pokok)}</strong></div>
+            <div className="bar-hp"><span style={{ width: `${Math.min(100, ((h - d.mulai) / d.tenor) * 100)}%` }} /></div>
+            <div className="baris-hp"><span>Jatuh tempo hari {d.jatuh}</span><strong className="naik">+{rupiah(bungaDeposito(d))}</strong></div>
+            <button className="tombol-hp jual" onClick={() => { if (window.confirm('Cairkan sekarang? Bunga hangus dan kena denda 0,5%.')) beri('hadiah', aksiCairkanDeposito(sim, d.id)); }}>Cairkan sekarang</button>
+          </div>
+        ))}
+        <div className="kartu-hp">
+          <strong>Buka deposito baru</strong>
+          <label className="input-hp">
+            <span>Pokok</span>
+            <input inputMode="numeric" value={p ? p.toLocaleString('id-ID') : ''} onChange={(e) => setPokok(e.target.value)} placeholder="0" />
+          </label>
+          <div className="preset-hp">
+            {PRESET_DEPOSITO.map((x) => <button key={x} className={p === x ? 'aktif' : ''} onClick={() => setPokok(String(x))}>{singkat(x).replace('Rp ', '')}</button>)}
+          </div>
+          <div className="preset-hp tenor">
+            {PAKET_DEPOSITO.map((x) => (
+              <button key={x.tenor} className={tenor === x.tenor ? 'aktif' : ''} onClick={() => setTenor(x.tenor)}>
+                {x.tenor} bln · {(x.bunga * 100).toLocaleString('id-ID')}%
+              </button>
+            ))}
+          </div>
+          <p className="kecil">Cair hari {h + tenor}. Bunga bersih {rupiah(bunga)}. Minimal {singkat(MIN_DEPOSITO)}.</p>
+          <button className="tombol-hp beli" disabled={p < MIN_DEPOSITO || p > sim.uang} onClick={() => beri('beli', aksiBukaDeposito(sim, p, tenor))}>Buka deposito</button>
+        </div>
+      </div>
+    );
+  };
+
+  const layarInvestasi = () => {
+    if (aset) return layarDetail(aset);
+    const dimiliki = ASET.filter((a) => (v.porto[a.id]?.unit ?? 0) > 0);
+    return (
+      <>
+        <div className="ringkas-porto">
+          <span>Total investasi</span>
+          <strong>{rupiah(r.nilai)}</strong>
+          <span className={r.untung >= 0 ? 'naik' : 'turun'}>
+            {r.untung >= 0 ? '+' : '-'}{rupiah(Math.abs(r.untung))} belum dicairkan · {v.realisasi >= 0 ? '+' : '-'}{singkat(Math.abs(v.realisasi))} sudah
+          </span>
+          <span className="kas-hp">Kas toko {rupiah(sim.uang)}</span>
+        </div>
+        <div className="kategori-hp">
+          {KATEGORI.map(([k, nama]) => (
+            <button key={k} className={kategori === k ? 'aktif' : ''} onClick={() => setKategori(k)}>{nama}</button>
+          ))}
+        </div>
+        <div className="isi-app">
+          {kategori === 'deposito' ? layarDeposito() : kategori === 'ringkasan' ? (
+            <>
+              {dimiliki.length === 0 && v.deposito.length === 0 && (
+                <p className="ket-aset">Belum ada investasi. Mulai dari pasar uang yang aman, atau coba saham dan kripto untuk peluang lebih besar. 1 hari permainan = 1 bulan pasar.</p>
+              )}
+              {dimiliki.map((a) => barisAset(a.id))}
+              {v.deposito.length > 0 && (
+                <button className="baris-aset" onClick={() => setKategori('deposito')}>
+                  <span className="kode-aset jenis-deposito">DEP</span>
+                  <span className="nama-aset"><strong>Deposito</strong><span>{v.deposito.length} aktif</span></span>
+                  <span />
+                  <span className="harga-aset"><strong>{singkat(r.deposito)}</strong></span>
+                </button>
+              )}
+              <h4 className="sub-hp">Paling bergerak hari ini</h4>
+              {[...ASET].sort((x, y) => Math.abs(perubahanHarian(sim, y.id)) - Math.abs(perubahanHarian(sim, x.id))).slice(0, 4).map((a) => barisAset(a.id))}
+            </>
+          ) : (
+            ASET.filter((a) => a.jenis === kategori).map((a) => barisAset(a.id))
+          )}
+        </div>
+      </>
+    );
+  };
+
+  const layarBerita = () => (
+    <div className="isi-app">
+      {v.berita.length === 0 && <p className="ket-aset">Belum ada berita. Berita pasar terbit tiap pagi.</p>}
+      {v.berita.map((b, i) => (
+        <button className="berita-hp" key={i} onClick={() => { if (b.aset) { setApp('investasi'); setAset(b.aset); } }} disabled={!b.aset}>
+          <span className={`tanda-berita ${b.naik ? 'naik' : 'turun'}`}>{b.naik ? '▲' : '▼'}</span>
+          <span>
+            <span className="kecil">Hari {b.hari}{b.aset ? ` · ${infoAset(b.aset).kode}` : ''}</span>
+            <strong>{b.teks}</strong>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const judul = app === 'investasi' ? (aset ? infoAset(aset).kode : 'Investasi') : app === 'berita' ? 'Berita Pasar' : '';
+
+  return (
+    <>
+      <div className="tirai" onClick={onTutup} />
+      <div className="telepon" role="dialog" aria-modal="true" aria-label="Ponsel pemilik">
+        <button className="tombol-daya" onClick={onTutup} aria-label="Tutup ponsel" title="Tutup ponsel" />
+        <div className="layar-hp">
+          <div className="status-hp">
+            <span>{waktu(sim.menit)}</span>
+            <span className="pulau" />
+            <span className="ikon-status" aria-hidden="true">
+              <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5" width="3" height="7" rx="1" /><rect x="10" y="2" width="3" height="10" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" opacity="0.4" /></svg>
+              <svg viewBox="0 0 26 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3" fill="none" stroke="currentColor" /><rect x="2.5" y="2.5" width="15" height="7" rx="1.5" /><rect x="23.5" y="4" width="2" height="4" rx="1" /></svg>
+            </span>
+          </div>
+
+          {app === 'rumah' ? (
+            <div className="beranda-hp">
+              <div className="jam-hp">
+                <strong>{waktu(sim.menit)}</strong>
+                <span>Hari {hari(sim.menit)} · tanggal {kal.tanggal} · {kal.musim === 'hujan' ? 'musim hujan' : 'kemarau'}</span>
+              </div>
+              <div className="widget-hp" onClick={() => bukaApp('investasi')}>
+                <span>Portofolio</span>
+                <strong>{rupiah(r.nilai)}</strong>
+                <span className={r.untung >= 0 ? 'naik' : 'turun'}>{r.untung >= 0 ? '+' : '-'}{singkat(Math.abs(r.untung))}</span>
+              </div>
+              <div className="grid-app">
+                <button className="app-hp" onClick={() => bukaApp('investasi')}>
+                  <span className="ikon-app hijau"><IkonApp nama="investasi" /></span>Investasi
+                </button>
+                <button className="app-hp" onClick={() => bukaApp('berita')}>
+                  <span className="ikon-app merah"><IkonApp nama="berita" />{beritaBaru > 0 && <span className="badge-app">{beritaBaru > 9 ? '9+' : beritaBaru}</span>}</span>Berita Pasar
+                </button>
+                <button className="app-hp" onClick={onKeuangan}>
+                  <span className="ikon-app biru"><IkonApp nama="keuangan" /></span>Keuangan
+                </button>
+                <button className="app-hp" onClick={onPeta}>
+                  <span className="ikon-app emas"><IkonApp nama="peta" /></span>Peta Kota
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="app-terbuka">
+              <div className="kepala-app">
+                <button onClick={kembali} aria-label="Kembali"><IkonApp nama="kembali" /></button>
+                <strong>{judul}</strong>
+                <span />
+              </div>
+              {app === 'investasi' ? layarInvestasi() : layarBerita()}
+            </div>
+          )}
+
+          <button className="garis-rumah" onClick={() => { setApp('rumah'); setAset(null); }} aria-label="Ke layar beranda" />
+        </div>
+      </div>
+    </>
+  );
+}
