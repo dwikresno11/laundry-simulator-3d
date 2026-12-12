@@ -198,7 +198,7 @@ export interface SimulasiState {
   ruangan: number;
   pinjaman: number;
   bungaDibayar: number;
-  profil: { nama: string; laundry: string };
+  profil: { nama: string; laundry: string; karakter?: string };
   cuaca: Cuaca;
   cuacaSisa: number;
   acara: { id: IdAcara; sisa: number } | null;

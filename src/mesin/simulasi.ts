@@ -1513,10 +1513,11 @@ export function aksiBayarPinjaman(masuk: SimulasiState, jumlah: number): HasilAk
   return { state: s, pesan: `Bayar ${singkatPinjaman(bayar)}. Sisa pinjaman ${singkatPinjaman(s.pinjaman)}.` };
 }
 
-export function aksiUbahProfil(masuk: SimulasiState, nama: string, laundry: string): HasilAksi {
+export function aksiUbahProfil(masuk: SimulasiState, nama: string, laundry: string, karakter?: string): HasilAksi {
   const s = structuredClone(masuk);
   s.profil.nama = nama.trim().slice(0, 24) || 'Pemilik';
   s.profil.laundry = laundry.trim().slice(0, 30) || 'Laundry Bersih';
+  if (karakter) s.profil.karakter = karakter;
   catat(s, `Profil diperbarui: ${s.profil.nama}, ${s.profil.laundry}.`);
   return { state: s, pesan: 'Profil disimpan.' };
 }

@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import { BATAS_LELAH, kondisiMesin, stafLengkap } from './mesin/simulasi';
 import { suara } from './suara';
+import type { GayaTokoh } from './karakter';
 
 /*
  * Adegan 3D laundry yang hidup.
@@ -17,6 +18,8 @@ import { suara } from './suara';
 interface Opsi {
   onPilihMesin: (id: number) => void;
   onPilihPesanan?: (id: number) => void;
+  /** Tampilan pemilik sesuai karakter yang dipilih pemain. */
+  gayaPemilik?: GayaTokoh;
 }
 
 type V3 = THREE.Vector3;
@@ -194,16 +197,6 @@ function spriteTeks(lebar: number, tinggi: number, skala: number): { sprite: THR
 /* Tokoh berjalan                                                       */
 /* ------------------------------------------------------------------ */
 
-interface GayaTokoh {
-  baju: number;
-  celana: number;
-  kulit: number;
-  rambut: number;
-  hijab?: number;
-  topi?: number;
-  celemek?: number;
-}
-
 class Tokoh {
   readonly grup = new THREE.Group();
   readonly tangan = new THREE.Group();
@@ -280,8 +273,8 @@ class Tokoh {
       const jubah = silinder(0.13, 0.27, 0.24, g.hijab, 14);
       jubah.position.y = 1.1;
       const wajah = bola(0.14, bKulit, 12);
-      wajah.scale.set(0.95, 1.05, 0.6);
-      wajah.position.set(0, 1.29, 0.1);
+      wajah.scale.set(0.95, 1.05, 0.55);
+      wajah.position.set(0, 1.28, 0.125);
       this.tubuh.add(kerudung, jubah, wajah);
     } else {
       const kepala = bola(0.17, bKulit, 14);
@@ -291,6 +284,11 @@ class Tokoh {
       );
       rambut.position.set(0, 1.31, -0.015);
       this.tubuh.add(kepala, rambut);
+      if (g.rambutPanjang) {
+        const belakang = kotak(0.3, 0.3, 0.1, bahan(g.rambut));
+        belakang.position.set(0, 1.2, -0.13);
+        this.tubuh.add(belakang);
+      }
     }
     if (g.topi !== undefined) {
       const topi = silinder(0.18, 0.19, 0.1, g.topi, 14);
@@ -303,7 +301,7 @@ class Tokoh {
     for (const sisi of [-1, 1]) {
       const mata = bola(0.022, bMata, 6);
       mata.castShadow = false;
-      mata.position.set(sisi * 0.06, 1.33, g.hijab !== undefined ? 0.18 : 0.158);
+      mata.position.set(sisi * 0.06, g.hijab !== undefined ? 1.31 : 1.33, g.hijab !== undefined ? 0.2 : 0.158);
       this.tubuh.add(mata);
     }
 
@@ -690,7 +688,7 @@ export class Panggung {
     this.scene.add(this.cincin);
 
     this.pemilik = this.buatPekerja(
-      { baju: 0xf3e4c5, celana: 0x3b4a6b, kulit: KULIT[1], rambut: RAMBUT[0], celemek: WARNA.navy },
+      this.opsi.gayaPemilik ?? { baju: 0xf3e4c5, celana: 0x3b4a6b, kulit: KULIT[1], rambut: RAMBUT[0], celemek: WARNA.navy },
       RUMAH_PEMILIK,
       0,
     );
@@ -2484,5 +2482,88 @@ export class Panggung {
     this.renderer.dispose();
     this.suara.diam();
     el.remove();
+  }
+}
+
+/** Pratinjau satu tokoh berputar pelan, dipakai di layar pilih karakter. */
+export class PratinjauTokoh {
+  private scene = new THREE.Scene();
+  private kamera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  private renderer: THREE.WebGLRenderer;
+  private tokoh: Tokoh | null = null;
+  private bingkai = 0;
+  private waktu = 0;
+  private lalu = performance.now();
+  private pengamat: ResizeObserver;
+
+  constructor(private wadah: HTMLElement, gaya: GayaTokoh) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    wadah.appendChild(this.renderer.domElement);
+    this.kamera.position.set(0, 1.2, 3.6);
+    this.kamera.lookAt(0, 0.72, 0);
+    this.scene.add(new THREE.HemisphereLight(0xfff6e6, 0x8a7a66, 1.6));
+    const mat = new THREE.DirectionalLight(0xffffff, 1.6);
+    mat.position.set(2, 4, 3);
+    mat.castShadow = true;
+    this.scene.add(mat);
+    const lantai = new THREE.Mesh(new THREE.CircleGeometry(0.9, 40), new THREE.MeshStandardMaterial({ color: 0xe9dcc2, roughness: 0.9 }));
+    lantai.rotation.x = -Math.PI / 2;
+    lantai.receiveShadow = true;
+    this.scene.add(lantai);
+    this.ganti(gaya);
+    this.pengamat = new ResizeObserver(() => this.ukur());
+    this.pengamat.observe(wadah);
+    this.ukur();
+    this.putar();
+  }
+
+  private ukur(): void {
+    const w = Math.max(1, this.wadah.clientWidth);
+    const h = Math.max(1, this.wadah.clientHeight);
+    this.renderer.setSize(w, h, false);
+    this.kamera.aspect = w / h;
+    this.kamera.updateProjectionMatrix();
+  }
+
+  ganti(gaya: GayaTokoh): void {
+    if (this.tokoh) {
+      this.scene.remove(this.tokoh.grup);
+      this.tokoh.grup.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.geometry) m.geometry.dispose();
+      });
+    }
+    this.tokoh = new Tokoh(gaya);
+    this.tokoh.taruh(new THREE.Vector3(0, 0, 0), 0.35);
+    this.tokoh.gembira = 0.6;
+    this.scene.add(this.tokoh.grup);
+  }
+
+  private putar = (): void => {
+    this.bingkai = requestAnimationFrame(this.putar);
+    const kini = performance.now();
+    const dt = Math.min(0.05, (kini - this.lalu) / 1000);
+    this.lalu = kini;
+    this.waktu += dt;
+    if (this.tokoh) {
+      this.tokoh.update(dt, this.waktu);
+      this.tokoh.grup.rotation.y = Math.sin(this.waktu * 0.6) * 0.7;
+    }
+    this.renderer.render(this.scene, this.kamera);
+  };
+
+  hancur(): void {
+    cancelAnimationFrame(this.bingkai);
+    this.pengamat.disconnect();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+    });
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }

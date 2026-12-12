@@ -79,6 +79,13 @@ Biaya promosi masuk laporan keuangan hari itu.
 - Tiap cabang punya mesin, ruangan, staf, dekorasi, dan pesanan sendiri. Uang, reputasi, level, deterjen, dan profil dipakai bersama. Sewa dan listrik dihitung per cabang, gaji untuk semua staf di semua cabang.
 - Cabang yang tidak sedang dibuka tetap berjalan tiap menit. Tanpa staf, pesanannya tertunda; tawaran yang tidak dijawab di cabang itu hilang tanpa denda. Pindah cabang lewat tombol di bawah nama laundry atau di tab Toko. Tiap cabang punya warna dinding sendiri.
 
+## Intro dan karakter
+
+- Saat pertama kali bermain, cerita pembuka tiga adegan: kena PHK, sisa pesangon Rp 5 juta, lalu ide membuka laundry. Bisa dilewati.
+- Pilih satu dari enam karakter (Budi, Sari, Rina, Agus, Dewi, Pak Joko), masing-masing dengan latar pekerjaan lama dan pratinjau 3D yang berputar. Isi nama sendiri dan nama laundry, lalu adegan penutup memperkenalkan hari pertama.
+- Karakter yang dipilih menjadi tokoh pemilik di toko 3D. Bisa diganti kapan saja dari Profil → Ganti karakter. Karakter hanya mengubah tampilan dan cerita, tidak memengaruhi angka permainan.
+- Reset game memutar intro lagi.
+
 ## Kota hidup dan bisnis
 
 - **Kalender dan hari besar.** Satu bulan 30 hari: tanggal 1–14 kemarau (lebih jarang hujan), 15–30 musim hujan. Gajian tanggal 1 dan 15 (ramai ×1,2), tahun ajaran baru 11–12 (seragam sekolah), jelang Lebaran 24–26 (ramai ×1,6, gamis dan sarung), Lebaran tanggal 27 (sepi, THR satu hari gaji untuk semua staf), mudik 28–29.
