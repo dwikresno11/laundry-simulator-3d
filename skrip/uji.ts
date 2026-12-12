@@ -1446,3 +1446,34 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const kunci = F.aksiAturKesulitan(tantangan, 'santai').state === tantangan;
   cek('saingan menawar dan kesulitan', ok && tolak && tagihan && kunci, { ok, tolak, tagihan, kunci, lokasi: jual.lokasi });
 }
+{
+  // Dividen: saham dan dana properti membagi dividen per jam kepemilikan, masuk kas tiap pagi.
+  let s = F.buatAwal(9696);
+  s.uang = 50_000_000;
+  s = F.aksiBeliAset(s, 'dire', 10_000_000).state;
+  const nilai = F.nilaiAset(s, 'dire');
+  s = sampaiBesok(s);
+  const perkiraan = nilai * 0.07 / 12;
+  const dividen = s.investasi.dividenTotal;
+  const wajar = dividen > perkiraan * 0.8 && dividen < perkiraan * 1.2;
+  const tanpa = F.ASET.find((a) => a.id === 'cuci')?.dividen === undefined && F.ASET.filter((a) => (a.dividen ?? 0) > 0).length >= 6;
+  cek('investasi berdividen', wajar && tanpa && s.catatan.some((c) => c.includes('Dividen')), { dividen, perkiraan: Math.round(perkiraan), tanpa });
+}
+{
+  // Manajer: kopi untuk staf lelah, deterjen, air tangki, dan komplain yang hampir lewat.
+  let s = F.buatAwal(9797);
+  s.uang = 50_000_000;
+  s.selesai = 120;
+  s = F.aksiRekrut(s, 'laundry').state;
+  s = F.aksiAngkatManajer(s).state;
+  s.stafInfo.laundry.energi = 20;
+  s.deterjen = 0;
+  s.airMati = true;
+  s.komplain = [{ id: 7, nama: 'Z', masalah: 'x', harga: 50000, nilai: 30000, berlaku: s.menit + 10, lokasi: 'pusat' }];
+  const t = F.menitBerikut(s);
+  const kopi = t.stafInfo.laundry.energi > 40;
+  const deterjen = t.catatan.some((c) => c.includes('Manajer memesan 5 takaran deterjen'));
+  const air = !t.airMati;
+  const komplain = t.komplain.length === 0;
+  cek('tugas manajer', kopi && deterjen && air && komplain, { kopi, deterjen, air, komplain });
+}

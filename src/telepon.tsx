@@ -1,5 +1,5 @@
 import { rupiahSingkat } from './angka';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { HasilAksi, JenisAset, SimulasiState } from './mesin/tipe';
 import {
   ASET,
@@ -35,23 +35,31 @@ import {
   mingguIni,
   ratingOnline,
   skorTantangan,
+  HADIAH_TEMAN,
+  aksiKirimHadiah,
+  level,
+  normalisasi,
 } from './mesin/simulasi';
 import type { EfekAksi } from './suara';
-import { ambilPapan, masukGoogle, type PapanPeringkat } from './progres';
+import { ambilPapan, aksiTeman, kodeTemanku, lihatTeman, masukGoogle, type PapanPeringkat, type TokoTeman } from './progres';
+import { Panggung } from './panggung';
+import { karakterDari } from './karakter';
 
 /*
  * Ponsel pemilik: layar beranda dengan jam, aplikasi Investasi, Berita Pasar,
  * serta pintasan ke Keuangan dan Peta kota. Permainan dijeda selama ponsel terbuka.
  */
 
-type Aplikasi = 'rumah' | 'investasi' | 'berita' | 'pesan' | 'medsos' | 'online' | 'peringkat';
-type Kategori = 'ringkasan' | JenisAset | 'deposito';
+type Aplikasi = 'rumah' | 'investasi' | 'berita' | 'pesan' | 'medsos' | 'online' | 'peringkat' | 'teman';
+type Kategori = 'ringkasan' | JenisAset | 'deposito' | 'dividen';
 
 const KATEGORI: Array<[Kategori, string]> = [
   ['ringkasan', 'Ringkasan'],
   ['pasar-uang', 'Pasar uang'],
   ['obligasi', 'Obligasi'],
   ['saham', 'Saham'],
+  ['dividen', 'Dividen'],
+  ['properti', 'Properti'],
   ['deposito', 'Deposito'],
   ['kripto', 'Kripto'],
 ];
@@ -104,7 +112,7 @@ function Grafik({ data, besar = false }: { data: number[]; besar?: boolean }) {
   );
 }
 
-function IkonApp({ nama }: { nama: 'investasi' | 'berita' | 'keuangan' | 'peta' | 'kembali' | 'pesan' | 'medsos' | 'online' | 'peringkat' }) {
+function IkonApp({ nama }: { nama: 'investasi' | 'berita' | 'keuangan' | 'peta' | 'kembali' | 'pesan' | 'medsos' | 'online' | 'peringkat' | 'teman' }) {
   const isi: Record<string, ReactNode> = {
     investasi: (<><path d="M4 18l5-6 4 3 7-8" /><path d="M15 7h5v5" /></>),
     berita: (<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 9h8M8 12h8M8 15h5" /></>),
@@ -114,6 +122,7 @@ function IkonApp({ nama }: { nama: 'investasi' | 'berita' | 'keuangan' | 'peta' 
     pesan: (<path d="M4 5h16v11H9l-5 4V5Z" />),
     medsos: (<><rect x="4" y="4" width="16" height="16" rx="5" /><circle cx="12" cy="12" r="3.5" /><circle cx="16.8" cy="7.2" r="0.8" fill="currentColor" /></>),
     online: (<><path d="M5 8h14l-1.5 11h-11L5 8Z" /><path d="M9 8a3 3 0 0 1 6 0" /></>),
+    teman: (<><circle cx="9" cy="8" r="3" /><circle cx="16.5" cy="9" r="2.5" /><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5M14.5 14.2c2.6-.4 5.2.9 5.9 4.8" /></>),
     peringkat: (<><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7" /></>),
   };
   return (
@@ -123,6 +132,33 @@ function IkonApp({ nama }: { nama: 'investasi' | 'berita' | 'keuangan' | 'peta' 
 
 const PRESET_BELI = [100_000, 500_000, 1_000_000, 5_000_000, 10_000_000];
 const PRESET_DEPOSITO = [1_000_000, 5_000_000, 10_000_000, 25_000_000];
+
+/** Toko teman dalam 3D, hanya untuk dilihat. */
+function TokoTeman3D({ sim, onTutup }: { sim: SimulasiState; onTutup: () => void }) {
+  const wadah = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!wadah.current) return;
+    const x = normalisasi(structuredClone(sim));
+    const p = new Panggung(wadah.current, {
+      onPilihMesin: () => undefined,
+      gayaPemilik: karakterDari(x.profil.karakter).gaya,
+      gaya: x.gaya,
+      kucing: x.kucing,
+    });
+    p.perbarui(x);
+    return () => p.hancur();
+  }, [sim]);
+  return (
+    <div className="toko-teman" role="dialog" aria-modal="true" aria-label={`Toko ${sim.profil.laundry}`}>
+      <div className="toko-teman-kepala">
+        <strong>{sim.profil.laundry}</strong>
+        <span className="kecil">milik {sim.profil.nama} · level {level(sim)}</span>
+        <button className="tombol kecil" onClick={onTutup}>Tutup</button>
+      </div>
+      <div className="toko-teman-3d" ref={wadah} />
+    </div>
+  );
+}
 
 export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beritaBaru, onBacaBerita, onMulaiTantangan }: {
   sim: SimulasiState;
@@ -148,6 +184,33 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
   const angka = (t: string) => Math.max(0, Math.floor(Number(t.replace(/\D/g, '')) || 0));
 
   const [papan, setPapan] = useState<PapanPeringkat | null | 'memuat'>(null);
+  const [kodeKu, setKodeKu] = useState('');
+  const [kodeCari, setKodeCari] = useState('');
+  const [teman, setTeman] = useState<TokoTeman | 'tidak-ada' | 'memuat' | 'gagal' | null>(null);
+  const [lihat3D, setLihat3D] = useState(false);
+  const [kabarTeman, setKabarTeman] = useState('');
+
+  useEffect(() => {
+    if (app !== 'teman') return;
+    void kodeTemanku().then(setKodeKu);
+  }, [app]);
+
+  const cariTeman = async () => {
+    setTeman('memuat');
+    setKabarTeman('');
+    const t = await lihatTeman(kodeCari);
+    setTeman(t === null ? 'gagal' : t);
+  };
+
+  const sukaAtauHadiah = async (jenis: 'suka' | 'hadiah') => {
+    if (!teman || typeof teman === 'string') return;
+    if (jenis === 'hadiah' && sim.uang < HADIAH_TEMAN) { setKabarTeman('Kas tidak cukup untuk hadiah.'); return; }
+    const h = await aksiTeman(teman.kode, jenis, sim.profil.laundry);
+    if (typeof h === 'string') { setKabarTeman(h); return; }
+    setTeman({ ...teman, suka: h.suka, sudahSuka: h.sudahSuka, sudahHadiah: h.sudahHadiah });
+    if (jenis === 'hadiah') beri('hadiah', aksiKirimHadiah(sim, teman.laundry));
+    else setKabarTeman(`Kamu menyukai ${teman.laundry}.`);
+  };
   const minggu = sim.tantangan?.minggu ?? mingguIni();
 
   const bukaApp = (a: Aplikasi) => {
@@ -179,7 +242,7 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
         <span className={`kode-aset jenis-${a.jenis}`}>{a.kode}</span>
         <span className="nama-aset">
           <strong>{a.nama}</strong>
-          <span>{punya ? `${satuanTeks(id, punya.unit)} · ${singkat(nilaiAset(sim, id))}` : NAMA_JENIS_ASET[a.jenis]}</span>
+          <span>{punya ? `${satuanTeks(id, punya.unit)} · ${singkat(nilaiAset(sim, id))}` : `${NAMA_JENIS_ASET[a.jenis]}${a.dividen ? ` · dividen ${(a.dividen * 100).toLocaleString('id-ID')}%` : ''}`}</span>
         </span>
         <Grafik data={v.riwayat[id].slice(-24)} />
         <span className="harga-aset">
@@ -209,7 +272,7 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
           <span className={`kode-aset jenis-${a.jenis}`}>{a.kode}</span>
           <div>
             <strong>{a.nama}</strong>
-            <span className="kecil">{NAMA_JENIS_ASET[a.jenis]}{a.kupon ? ` · kupon ${(a.kupon * 100).toLocaleString('id-ID')}%/thn` : ''}</span>
+            <span className="kecil">{NAMA_JENIS_ASET[a.jenis]}{a.kupon ? ` · kupon ${(a.kupon * 100).toLocaleString('id-ID')}%/thn` : ''}{a.dividen ? ` · dividen ${(a.dividen * 100).toLocaleString('id-ID')}%/thn` : ''}</span>
           </div>
         </div>
         <div className="harga-besar">
@@ -223,6 +286,7 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
             <div className="baris-hp"><span>Dimiliki</span><strong>{satuanTeks(id, punya.unit)}</strong></div>
             <div className="baris-hp"><span>Nilai sekarang</span><strong>{rupiah(nilai)}</strong></div>
             <div className="baris-hp"><span>Modal</span><strong>{rupiah(punya.modal)}</strong></div>
+            {a.dividen ? <div className="baris-hp"><span>Perkiraan dividen per hari</span><strong className="naik">+{rupiah((nilai * a.dividen) / 12)}</strong></div> : null}
             <div className="baris-hp"><span>Untung/rugi bila dijual</span><strong className={untung >= 0 ? 'naik' : 'turun'}>{untung >= 0 ? '+' : '-'}{rupiah(Math.abs(untung))}</strong></div>
             <div className="tombol-hp-deret">
               {[0.25, 0.5, 1].map((b) => (
@@ -323,7 +387,12 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
               {[...ASET].sort((x, y) => Math.abs(perubahanHarian(sim, y.id)) - Math.abs(perubahanHarian(sim, x.id))).slice(0, 4).map((a) => barisAset(a.id))}
             </>
           ) : (
-            ASET.filter((a) => a.jenis === kategori).map((a) => barisAset(a.id))
+            <>
+              {kategori === 'dividen' && (
+                <p className="ket-aset">Saham dan dana properti yang membagi dividen. Dividen dihitung dari harga pasar per jam kepemilikan dan masuk kas tiap pagi. Total dividen diterima: {rupiah(v.dividenTotal ?? 0)}.</p>
+              )}
+              {ASET.filter((a) => (kategori === 'dividen' ? (a.dividen ?? 0) > 0 : a.jenis === kategori)).map((a) => barisAset(a.id))}
+            </>
           )}
         </div>
       </>
@@ -448,7 +517,47 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
     </div>
   );
 
-  const JUDUL: Record<Aplikasi, string> = { rumah: '', investasi: 'Investasi', berita: 'Berita Pasar', pesan: 'Pesan', medsos: 'Instaklik', online: 'CuciKu Mitra', peringkat: 'Peringkat' };
+  const layarTeman = () => (
+    <div className="isi-app">
+      <div className="ringkas-porto teman">
+        <span>Kode temanmu</span>
+        <strong>{kodeKu || (masukGoogle() ? 'Memuat…' : '—')}</strong>
+        <span>{kodeKu ? 'Bagikan kode ini supaya teman bisa mengunjungi laundry-mu.' : 'Masuk dengan Google di Pengaturan untuk mendapat kode teman.'}</span>
+      </div>
+      <div className="kartu-hp">
+        <label className="input-hp">
+          <span>Kunjungi laundry teman</span>
+          <input value={kodeCari} maxLength={8} placeholder="Kode 8 karakter" onChange={(e) => setKodeCari(e.target.value.toUpperCase().replace(/[^A-F0-9]/g, ''))} />
+        </label>
+        <button className="tombol-hp beli" disabled={kodeCari.length !== 8 || teman === 'memuat'} onClick={() => void cariTeman()}>Cari</button>
+      </div>
+      {teman === 'memuat' && <p className="ket-aset">Mencari…</p>}
+      {teman === 'tidak-ada' && <p className="ket-aset">Kode itu tidak ditemukan. Pastikan temanmu sudah masuk dengan Google dan menyimpan progres.</p>}
+      {teman === 'gagal' && <p className="ket-aset">Server tidak terjangkau.</p>}
+      {teman && typeof teman !== 'string' && (
+        <div className="kartu-hp">
+          <div className="baris-hp"><span>Laundry</span><strong>{teman.laundry}</strong></div>
+          <div className="baris-hp"><span>Pemilik</span><strong>{teman.nama}</strong></div>
+          {teman.sim && (
+            <>
+              <div className="baris-hp"><span>Level · cabang</span><strong>{level(teman.sim)} · {teman.sim.cabang?.length ?? 1}</strong></div>
+              <div className="baris-hp"><span>Reputasi</span><strong>{Math.round(teman.sim.reputasi)}</strong></div>
+            </>
+          )}
+          <div className="baris-hp"><span>Disukai</span><strong>♥ {teman.suka}</strong></div>
+          {teman.sim && <button className="tombol-hp beli" onClick={() => setLihat3D(true)}>Lihat toko 3D</button>}
+          <div className="tombol-hp-deret">
+            <button className="tombol-hp jual" disabled={teman.sudahSuka} onClick={() => void sukaAtauHadiah('suka')}>{teman.sudahSuka ? 'Sudah disukai' : '♥ Suka'}</button>
+            <button className="tombol-hp beli" disabled={teman.sudahHadiah} onClick={() => void sukaAtauHadiah('hadiah')}>{teman.sudahHadiah ? 'Hadiah terkirim' : `Hadiah ${singkat(HADIAH_TEMAN)}`}</button>
+          </div>
+          {kabarTeman && <p className="kecil">{kabarTeman}</p>}
+        </div>
+      )}
+      <p className="ket-aset">Suka dan hadiah sekali sehari per teman. Hadiah memotong kasmu {singkat(HADIAH_TEMAN)} dan masuk ke kas temanmu.</p>
+    </div>
+  );
+
+  const JUDUL: Record<Aplikasi, string> = { rumah: '', investasi: 'Investasi', berita: 'Berita Pasar', pesan: 'Pesan', medsos: 'Instaklik', online: 'CuciKu Mitra', peringkat: 'Peringkat', teman: 'Teman' };
   const judul = app === 'investasi' && aset ? infoAset(aset).kode : JUDUL[app];
 
   return (
@@ -496,6 +605,9 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
                 <button className="app-hp" onClick={() => bukaApp('peringkat')}>
                   <span className="ikon-app emas"><IkonApp nama="peringkat" /></span>Peringkat
                 </button>
+                <button className="app-hp" onClick={() => bukaApp('teman')}>
+                  <span className="ikon-app merah-muda"><IkonApp nama="teman" /></span>Teman
+                </button>
                 <button className="app-hp" onClick={onKeuangan}>
                   <span className="ikon-app biru"><IkonApp nama="keuangan" /></span>Keuangan
                 </button>
@@ -511,13 +623,14 @@ export function Telepon({ sim, beri, terapkan, onTutup, onKeuangan, onPeta, beri
                 <strong>{judul}</strong>
                 <span />
               </div>
-              {app === 'investasi' ? layarInvestasi() : app === 'berita' ? layarBerita() : app === 'pesan' ? layarPesan() : app === 'medsos' ? layarMedsos() : app === 'online' ? layarOnline() : layarPeringkat()}
+              {app === 'investasi' ? layarInvestasi() : app === 'berita' ? layarBerita() : app === 'pesan' ? layarPesan() : app === 'medsos' ? layarMedsos() : app === 'online' ? layarOnline() : app === 'teman' ? layarTeman() : layarPeringkat()}
             </div>
           )}
 
           <button className="garis-rumah" onClick={() => { setApp('rumah'); setAset(null); }} aria-label="Ke layar beranda" />
         </div>
       </div>
+      {lihat3D && teman && typeof teman !== 'string' && teman.sim && <TokoTeman3D sim={teman.sim} onTutup={() => setLihat3D(false)} />}
     </>
   );
 }

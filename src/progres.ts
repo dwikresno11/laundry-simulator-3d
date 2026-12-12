@@ -14,7 +14,15 @@ export function alasanSesi(): string {
 }
 let janjiGis: Promise<void> | null = null;
 /** Stempel terakhir progres akun yang dikenal perangkat ini, untuk tahu apakah perangkat lain memajukannya. */
-const KUNCI_STEMPEL_AKUN = 'laundry:google-stempel';
+/** Slot usaha 1–3 di perangkat dan akun ini. Slot 1 memakai kunci lama supaya simpanan lama tetap terbaca. */
+export function slotAktif(): number {
+  const n = Number(localStorage.getItem('laundry:slot') ?? 1);
+  return n === 2 || n === 3 ? n : 1;
+}
+export function akhiranSlot(slot = slotAktif()): string {
+  return slot > 1 ? `:${slot}` : '';
+}
+const KUNCI_STEMPEL_AKUN = `laundry:google-stempel${akhiranSlot()}`;
 
 export function stempelAkunLokal(): number {
   return Number(localStorage.getItem(KUNCI_STEMPEL_AKUN) ?? 0) || 0;
@@ -185,7 +193,7 @@ async function minta(opsi?: RequestInit): Promise<Response> {
   const header: Record<string, string> = {};
   if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
   try {
-    return await fetch(DASAR + 'aku', {
+    return await fetch(DASAR + 'aku' + (slotAktif() > 1 ? `?slot=${slotAktif()}` : ''), {
       ...opsi,
       headers: { ...header, ...((opsi?.headers as Record<string, string>) ?? {}) },
       signal: pengendali.signal,
@@ -319,7 +327,7 @@ export async function ambilPapan(minggu: string): Promise<PapanPeringkat | null>
   try {
     const header: Record<string, string> = {};
     if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
-    const r = await fetch(PAPAN + minggu, { headers: header, cache: 'no-store' });
+    const r = await fetch(PAPAN + minggu, { headers: header, credentials: 'include', cache: 'no-store' });
     if (!r.ok) return null;
     return (await r.json()) as PapanPeringkat;
   } catch {
@@ -327,20 +335,92 @@ export async function ambilPapan(minggu: string): Promise<PapanPeringkat | null>
   }
 }
 
-/** Kirim skor tantangan. Butuh login Google; server hanya menyimpan skor terbaik. */
-export async function kirimSkor(minggu: string, skor: number, nama: string, laundry: string): Promise<PapanPeringkat | 'sesi' | null> {
-  if (!tokenBerlaku()) return 'sesi';
+/** Kirim state tantangan yang sudah selesai; server menghitung ulang skornya. Butuh login Google. */
+export async function kirimSkor(minggu: string, sim: SimulasiState): Promise<PapanPeringkat | 'sesi' | string | null> {
   try {
+    const header: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
     const r = await fetch(PAPAN + minggu, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenGoogle}` },
-      body: JSON.stringify({ skor: Math.round(skor), nama, laundry }),
+      headers: header,
+      body: JSON.stringify({ sim, nama: sim.profil.nama, laundry: sim.profil.laundry }),
+      credentials: 'include',
       cache: 'no-store',
     });
     if (r.status === 401) return 'sesi';
+    if (r.status === 400) {
+      try { return `ditolak: ${((await r.json()) as { alasan?: string }).alasan ?? 'skor tidak wajar'}`; } catch { return 'ditolak'; }
+    }
     if (!r.ok) return null;
     return (await r.json()) as PapanPeringkat;
   } catch {
     return null;
+  }
+}
+
+/* ---------- Teman ---------- */
+
+const API = `${import.meta.env.BASE_URL}api/`;
+
+export interface TokoTeman {
+  kode: string;
+  nama: string;
+  laundry: string;
+  suka: number;
+  sudahSuka: boolean;
+  sudahHadiah: boolean;
+  sim: SimulasiState | null;
+}
+
+async function api(jalur: string, opsi: RequestInit = {}): Promise<Response> {
+  const header: Record<string, string> = { ...((opsi.headers as Record<string, string>) ?? {}) };
+  if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
+  return fetch(API + jalur, { ...opsi, headers: header, credentials: 'include', cache: 'no-store' });
+}
+
+/** Kode teman milik akun ini, atau '' bila belum login. */
+export async function kodeTemanku(): Promise<string> {
+  try {
+    const r = await api('teman/aku');
+    if (!r.ok) return '';
+    return ((await r.json()) as { kode?: string }).kode ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export async function lihatTeman(kode: string): Promise<TokoTeman | 'tidak-ada' | null> {
+  try {
+    const r = await api(`teman/${encodeURIComponent(kode.trim().toUpperCase())}`);
+    if (r.status === 404 || r.status === 400) return 'tidak-ada';
+    if (!r.ok) return null;
+    return (await r.json()) as TokoTeman;
+  } catch {
+    return null;
+  }
+}
+
+/** Suka atau kirim hadiah ke teman. Hadiah sekali sehari per teman. */
+export async function aksiTeman(kode: string, jenis: 'suka' | 'hadiah', nama: string): Promise<TokoTeman | string> {
+  try {
+    const r = await api(`teman/${kode}/${jenis}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nama }) });
+    if (r.status === 401) return 'Masuk dengan Google dulu.';
+    if (!r.ok) {
+      try { return ((await r.json()) as { error?: string }).error ?? 'Gagal.'; } catch { return 'Gagal.'; }
+    }
+    return (await r.json()) as TokoTeman;
+  } catch {
+    return 'Server tidak terjangkau.';
+  }
+}
+
+/** Ambil hadiah dari teman yang belum diterima. Kosong bila belum login atau tidak ada. */
+export async function ambilHadiah(): Promise<Array<{ id: number; dari: string; jumlah: number }>> {
+  try {
+    const r = await api('hadiah/ambil', { method: 'POST' });
+    if (!r.ok) return [];
+    return ((await r.json()) as { hadiah?: Array<{ id: number; dari: string; jumlah: number }> }).hadiah ?? [];
+  } catch {
+    return [];
   }
 }

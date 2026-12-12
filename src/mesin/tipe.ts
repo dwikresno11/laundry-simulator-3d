@@ -425,7 +425,7 @@ export interface PaketPromosi {
 
 /* ---------- Investasi di ponsel pemilik ---------- */
 
-export type JenisAset = 'pasar-uang' | 'obligasi' | 'saham' | 'kripto';
+export type JenisAset = 'pasar-uang' | 'obligasi' | 'saham' | 'properti' | 'kripto';
 
 export interface Kepemilikan {
   unit: number;
@@ -466,6 +466,9 @@ export interface Investasi {
   realisasi: number;
   /** Kupon obligasi yang terkumpul per jam kepemilikan, dibayar tiap pagi. */
   kuponBerjalan: number;
+  /** Dividen saham dan dana properti yang terkumpul per jam kepemilikan, dibayar tiap pagi. */
+  dividenBerjalan: number;
+  dividenTotal: number;
   berita: BeritaPasar[];
 }
 

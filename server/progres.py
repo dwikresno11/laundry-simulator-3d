@@ -19,6 +19,7 @@ import secrets
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 import jwt
 from jwt import PyJWKClient
@@ -31,6 +32,20 @@ NAMA_SESI = "laundry_sesi"
 UMUR_SESI = 180 * 86400
 MAKS_SKOR = 100_000_000_000
 JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+KODE_TEMAN = re.compile(r"^[A-F0-9]{8}$")
+HADIAH = 100_000
+HARI_TANTANGAN = 3
+
+# Salinan angka dari src/mesin/simulasi.ts untuk menghitung ulang skor tantangan.
+# Bila harga lahan, mesin, atau rumus nilaiUsaha berubah di klien, ubah juga di sini.
+HARGA_LAHAN = {
+    "pusat": 0, "pinggiran": 5_000_000, "jalan-raya": 8_000_000, "kampus": 12_000_000,
+    "kantor": 16_000_000, "sawah": 14_000_000, "gor": 18_000_000, "perumahan": 20_000_000,
+    "apartemen": 24_000_000, "sekolah": 22_000_000, "stasiun": 28_000_000, "pasar": 32_000_000,
+    "danau": 36_000_000, "taman": 40_000_000, "bandara": 45_000_000, "perumahan-baru": 50_000_000,
+    "alun": 60_000_000,
+}
+HARGA_MESIN = {"cuci": 1_800_000, "kering": 1_500_000, "setrika": 900_000}
 _jwks = None
 
 
@@ -59,6 +74,27 @@ def koneksi():
              skor INTEGER NOT NULL,
              waktu INTEGER NOT NULL,
              PRIMARY KEY (minggu, kunci)
+           )"""
+    )
+    # Teman: suka sekali sehari per pasangan, hadiah menunggu diambil penerima.
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS suka (
+             dari TEXT NOT NULL,
+             ke TEXT NOT NULL,
+             hari TEXT NOT NULL,
+             PRIMARY KEY (dari, ke, hari)
+           )"""
+    )
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS hadiah (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             dari TEXT NOT NULL,
+             dari_nama TEXT NOT NULL,
+             ke TEXT NOT NULL,
+             jumlah INTEGER NOT NULL,
+             hari TEXT NOT NULL,
+             waktu INTEGER NOT NULL,
+             diambil INTEGER NOT NULL DEFAULT 0
            )"""
     )
     # Sesi perangkat: token acak yang disimpan sebagai cookie HttpOnly, supaya
@@ -232,6 +268,91 @@ def teks_aman(nilai, batas, cadangan):
     return "".join(ch for ch in teks if ch.isprintable()) or cadangan
 
 
+def bulat(x):
+    """Pembulatan seperti Math.round di JavaScript."""
+    return int((x + 0.5) // 1)
+
+
+def harga_gedung(lokasi):
+    return max(8_000_000, bulat(HARGA_LAHAN.get(lokasi, 0) * 0.8 / 500_000) * 500_000)
+
+
+def nilai_usaha(sim):
+    """Hitung ulang nilaiUsaha() dari src/mesin/simulasi.ts dengan data simpanan."""
+    aktif = int(sim.get("cabangAktif", 0))
+    cabang = list(sim.get("cabang") or [])
+    daftar = []
+    for i, c in enumerate(cabang):
+        if i == aktif:
+            daftar.append({"lokasi": sim.get("lokasi"), "milik": sim.get("milik"), "mesin": sim.get("mesin") or []})
+        else:
+            daftar.append(c)
+    lahan = sum(HARGA_LAHAN.get(c.get("lokasi"), 0) * 0.7 + (harga_gedung(c.get("lokasi")) * 0.7 if c.get("milik") else 0) for c in daftar)
+    mesin = sum(HARGA_MESIN.get(m.get("jenis"), 0) * 0.4 * int(m.get("level", 1)) for c in daftar for m in (c.get("mesin") or []))
+    inv = sim.get("investasi") or {}
+    harga = inv.get("harga") or {}
+    porto = sum(float(p.get("unit", 0)) * float(harga.get(k, 0)) for k, p in (inv.get("porto") or {}).items() if float(p.get("unit", 0)) > 0)
+    deposito = sum(float(d.get("pokok", 0)) for d in (inv.get("deposito") or []))
+    kpr = sum(float(k.get("sisa", 0)) for k in (sim.get("kpr") or []))
+    nilai = float(sim.get("uang", 0)) + lahan + mesin + bulat(porto + deposito) - float(sim.get("pinjaman", 0)) - float(sim.get("utang", 0)) - kpr
+    return max(0, bulat(nilai))
+
+
+def periksa_tantangan(minggu, sim):
+    """Kembalikan (skor, alasan). Skor dihitung ulang dari state, bukan dari angka kiriman klien."""
+    if not isinstance(sim, dict):
+        return None, "state tantangan tidak ada"
+    if (sim.get("tantangan") or {}).get("minggu") != minggu:
+        return None, "minggu tantangan tidak cocok"
+    laporan = sim.get("laporanTerakhir") or {}
+    if int(laporan.get("hari", 0)) < HARI_TANTANGAN:
+        return None, "tantangan belum selesai"
+    if sim.get("kesulitan", "normal") != "normal":
+        return None, "tantangan harus tingkat normal"
+    if len(sim.get("cabang") or []) > 3 or int(sim.get("selesai", 0)) > 200:
+        return None, "angka tidak wajar untuk tiga hari"
+    if float(sim.get("uang", 0)) > 300_000_000:
+        return None, "kas tidak wajar untuk tiga hari"
+    return nilai_usaha(sim), None
+
+
+def kode_teman(kunci):
+    return kunci[2:10].upper() if kunci and kunci.startswith("g-") else ""
+
+
+def akun_dari_kode(kode):
+    with koneksi() as con:
+        baris = con.execute(
+            "SELECT kode, data FROM progres WHERE kode LIKE ? AND kode NOT LIKE '%:%' LIMIT 1",
+            ("g-" + kode.lower() + "%",),
+        ).fetchone()
+    return baris
+
+
+def ringkas_teman(kode, baris, dari=None):
+    data = json.loads(baris[1])
+    sim = data.get("sim") or {}
+    profil = sim.get("profil") or {}
+    hari_ini = time.strftime("%Y-%m-%d")
+    with koneksi() as con:
+        suka = con.execute("SELECT count(*) FROM suka WHERE ke = ?", (baris[0],)).fetchone()[0]
+        sudah = bool(dari) and con.execute(
+            "SELECT 1 FROM suka WHERE dari = ? AND ke = ? AND hari = ?", (dari, baris[0], hari_ini)
+        ).fetchone() is not None
+        hadiah = bool(dari) and con.execute(
+            "SELECT 1 FROM hadiah WHERE dari = ? AND ke = ? AND hari = ?", (dari, baris[0], hari_ini)
+        ).fetchone() is not None
+    return {
+        "kode": kode,
+        "nama": teks_aman(profil.get("nama"), 24, "Pemilik"),
+        "laundry": teks_aman(profil.get("laundry"), 30, "Laundry"),
+        "suka": suka,
+        "sudahSuka": sudah,
+        "sudahHadiah": hadiah,
+        "sim": sim,
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LaundryProgres/1.0"
 
@@ -261,7 +382,69 @@ class Handler(BaseHTTPRequestHandler):
             self._kirim(400, {"error": "Bentuk progres tidak dikenal."})
             return None
 
+    def _slot(self):
+        """Jalur tanpa query dan nomor slot usaha 1-3 dari ?slot=."""
+        bagian = urlsplit(self.path)
+        try:
+            slot = int((parse_qs(bagian.query).get("slot") or ["1"])[0])
+        except ValueError:
+            slot = 1
+        return bagian.path, slot if slot in (1, 2, 3) else 1
+
+    def _akun_slot(self, slot):
+        kode = baca_akun(self)
+        if kode is None:
+            return None
+        return kode if slot == 1 else f"{kode}:{slot}"
+
+    def _kunci_opsional(self):
+        kunci = kode_sesi(self)
+        kepala = self.headers.get("Authorization", "")
+        if kepala.startswith("Bearer "):
+            try:
+                kunci = kunci_google(kepala[7:].strip())
+            except Exception:
+                pass
+        return kunci
+
     def do_GET(self):
+        jalur, slot = self._slot()
+        if jalur == "/teman/aku":
+            kunci = baca_akun(self)
+            if kunci is not None:
+                self._kirim(200, {"kode": kode_teman(kunci)})
+            return
+        if jalur.startswith("/teman/"):
+            kode = jalur[len("/teman/"):].upper()
+            if not KODE_TEMAN.match(kode):
+                self._kirim(400, {"error": "Kode teman tidak dikenal."})
+                return
+            baris = akun_dari_kode(kode)
+            if not baris:
+                self._kirim(404, {"error": "Teman tidak ditemukan."})
+                return
+            self._kirim(200, ringkas_teman(kode, baris, self._kunci_opsional()))
+            return
+        if jalur == "/hadiah":
+            kunci = baca_akun(self)
+            if kunci is None:
+                return
+            with koneksi() as con:
+                daftar = con.execute(
+                    "SELECT id, dari_nama, jumlah FROM hadiah WHERE ke = ? AND diambil = 0 ORDER BY id", (kunci,)
+                ).fetchall()
+            self._kirim(200, {"hadiah": [{"id": i, "dari": n, "jumlah": j} for i, n, j in daftar]})
+            return
+        if jalur == "/progres/aku" and slot != 1:
+            kode = self._akun_slot(slot)
+            if kode is None:
+                return
+            baris = baca_progres(kode)
+            if not baris:
+                self._kirim(404, {"error": "Progres belum ada."})
+                return
+            self._kirim(200, {"data": json.loads(baris[0]), "diperbarui": baris[1], "versi": baris[2]})
+            return
         if self.path == "/sehat":
             with koneksi() as con:
                 n = con.execute("SELECT count(*) FROM progres").fetchone()[0]
@@ -317,6 +500,55 @@ class Handler(BaseHTTPRequestHandler):
             )
             self._kirim(200, {"ok": True, "kedaluwarsa": kedaluwarsa}, {"Set-Cookie": cookie})
             return
+        m = re.fullmatch(r"/teman/([A-Fa-f0-9]{8})/(suka|hadiah)", self.path)
+        if m:
+            kunci = baca_akun(self)
+            if kunci is None:
+                return
+            kode, jenis = m.group(1).upper(), m.group(2)
+            baris = akun_dari_kode(kode)
+            if not baris:
+                self._kirim(404, {"error": "Teman tidak ditemukan."})
+                return
+            if baris[0] == kunci:
+                self._kirim(400, {"error": "Itu laundry-mu sendiri."})
+                return
+            hari_ini = time.strftime("%Y-%m-%d")
+            with koneksi() as con:
+                if jenis == "suka":
+                    con.execute("INSERT OR IGNORE INTO suka (dari, ke, hari) VALUES (?, ?, ?)", (kunci, baris[0], hari_ini))
+                else:
+                    ada = con.execute(
+                        "SELECT 1 FROM hadiah WHERE dari = ? AND ke = ? AND hari = ?", (kunci, baris[0], hari_ini)
+                    ).fetchone()
+                    if ada:
+                        self._kirim(409, {"error": "Hadiah untuk teman ini sudah dikirim hari ini."})
+                        return
+                    muatan = {}
+                    try:
+                        panjang = int(self.headers.get("Content-Length", "0"))
+                        if 0 < panjang <= 4096:
+                            muatan = json.loads(self.rfile.read(panjang).decode("utf-8"))
+                    except (ValueError, UnicodeDecodeError):
+                        muatan = {}
+                    nama = teks_aman(muatan.get("nama"), 30, "Seorang teman")
+                    con.execute(
+                        "INSERT INTO hadiah (dari, dari_nama, ke, jumlah, hari, waktu) VALUES (?, ?, ?, ?, ?, ?)",
+                        (kunci, nama, baris[0], HADIAH, hari_ini, int(time.time() * 1000)),
+                    )
+            self._kirim(200, {"ok": True, **ringkas_teman(kode, baris, kunci), "sim": None})
+            return
+        if self.path == "/hadiah/ambil":
+            kunci = baca_akun(self)
+            if kunci is None:
+                return
+            with koneksi() as con:
+                daftar = con.execute(
+                    "SELECT id, dari_nama, jumlah FROM hadiah WHERE ke = ? AND diambil = 0 ORDER BY id", (kunci,)
+                ).fetchall()
+                con.execute("UPDATE hadiah SET diambil = 1 WHERE ke = ? AND diambil = 0", (kunci,))
+            self._kirim(200, {"hadiah": [{"id": i, "dari": n, "jumlah": j} for i, n, j in daftar]})
+            return
         if not self.path.startswith("/papan/"):
             self._kirim(404, {"error": "Jalur tidak ada."})
             return
@@ -330,12 +562,10 @@ class Handler(BaseHTTPRequestHandler):
         muatan = self._muatan()
         if muatan is None:
             return
-        try:
-            skor = int(muatan["skor"])
-            if skor < 0 or skor > MAKS_SKOR:
-                raise ValueError("skor")
-        except (ValueError, KeyError, TypeError):
-            self._kirim(400, {"error": "Skor tidak wajar."})
+        # Skor dihitung ulang dari state tantangan yang dikirim, bukan dipercaya dari klien.
+        skor, alasan = periksa_tantangan(minggu, muatan.get("sim"))
+        if skor is None or skor > MAKS_SKOR:
+            self._kirim(400, {"error": "Skor tidak bisa diverifikasi.", "alasan": alasan or "skor tidak wajar"})
             return
         nama = teks_aman(muatan.get("nama"), 24, "Pemilik")
         laundry = teks_aman(muatan.get("laundry"), 30, "Laundry")
@@ -355,10 +585,11 @@ class Handler(BaseHTTPRequestHandler):
         self._kirim(200, {"ok": True}, {"Set-Cookie": cookie})
 
     def do_PUT(self):
-        if self.path != "/progres/aku":
+        jalur, slot = self._slot()
+        if jalur != "/progres/aku":
             self._kirim(404, {"error": "Jalur tidak ada."})
             return
-        kode = baca_akun(self)
+        kode = self._akun_slot(slot)
         if kode is None:
             return
         muatan = self._muatan()

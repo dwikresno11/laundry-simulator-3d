@@ -8,7 +8,7 @@ import { Info, Judul, rupiah, singkat } from './ui';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { akunDariToken, alasanSesi, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
+import { akhiranSlot, ambilHadiah, slotAktif, akunDariToken, alasanSesi, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -78,6 +78,7 @@ import {
   aksiNaikLevel,
   aksiPerbaiki,
   aksiGosokNoda,
+  aksiTerimaHadiah,
   aksiLipatRapi,
   IZIN_CABANG,
   chatBelumDibaca,
@@ -165,7 +166,7 @@ import {
 import type { IkonLencana as NamaIkonLencana } from './mesin/simulasi';
 import type { Pemasok } from './mesin/tipe';
 
-const KUNCI = 'laundry:simpan:v8';
+const KUNCI = `laundry:simpan:v8${akhiranSlot()}`;
 const JEDA_DASAR = 1000;
 const MAKS_KEJAR = 240;
 
@@ -759,12 +760,53 @@ export default function App() {
     kabar('Kembali ke usaha utama.');
   };
 
-  const [kirimanSkor, setKirimanSkor] = useState<'belum' | 'mengirim' | 'terkirim' | 'gagal' | 'login'>('belum');
+  const [kirimanSkor, setKirimanSkor] = useState<'belum' | 'mengirim' | 'terkirim' | 'gagal' | 'login' | 'ditolak'>('belum');
+  const [alasanTolak, setAlasanTolak] = useState('');
   const kirimSkorTantangan = async () => {
     if (!sim.tantangan) return;
     setKirimanSkor('mengirim');
-    const h = await kirimSkor(sim.tantangan.minggu, skorTantangan(sim), sim.profil.nama, sim.profil.laundry);
+    const h = await kirimSkor(sim.tantangan.minggu, sim);
+    if (typeof h === 'string' && h.startsWith('ditolak')) {
+      setAlasanTolak(h.replace(/^ditolak:\s*/, ''));
+      setKirimanSkor('ditolak');
+      return;
+    }
     setKirimanSkor(h === 'sesi' ? 'login' : h ? 'terkirim' : 'gagal');
+  };
+
+  // Hadiah dari teman diambil berkala selama pemain masuk dengan Google, tidak saat tantangan.
+  useEffect(() => {
+    const ambil = () => {
+      if (!ingatGoogle() || simTerkini.current.tantangan) return;
+      void ambilHadiah().then((daftar) => {
+        if (daftar.length === 0 || simTerkini.current.tantangan) return;
+        setSim((x) => aksiTerimaHadiah(x, daftar).state);
+        kabar(`Hadiah dari teman: ${daftar.map((h) => h.dari).join(', ')}.`);
+      });
+    };
+    const awal = window.setTimeout(ambil, 5000);
+    const id = window.setInterval(ambil, 60000);
+    return () => { window.clearTimeout(awal); window.clearInterval(id); };
+  }, []);
+
+  /** Ringkasan simpanan tiap slot di perangkat ini. */
+  const ringkasSlot = (n: number) => {
+    try {
+      const t = localStorage.getItem(`laundry:simpan:v8${akhiranSlot(n)}`);
+      if (!t) return 'Kosong';
+      const d = (JSON.parse(t) as { sim?: SimulasiState }).sim;
+      return d ? `${d.profil.laundry} · hari ${hari(d.menit)}` : 'Kosong';
+    } catch {
+      return 'Kosong';
+    }
+  };
+
+  const gantiSlot = (n: number) => {
+    if (n === slotAktif() || sim.tantangan) return;
+    if (!window.confirm(`Pindah ke slot usaha ${n}? Usaha sekarang tersimpan di slot ${slotAktif()}.`)) return;
+    localStorage.setItem(KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
+    localStorage.setItem('laundry:slot', String(n));
+    window.location.reload();
   };
 
   useEffect(() => {
@@ -2344,6 +2386,16 @@ export default function App() {
               <span>Layar penuh</span>
               <button className="tombol kecil" onClick={() => { layarPenuhBrowser(); bukaJendela(null); }}>Ganti</button>
             </div>
+            <h3 className="sub-judul">Slot usaha</h3>
+            <p className="kecil">Tiga usaha terpisah di perangkat dan akun ini, misalnya satu untuk main santai dan satu untuk mencoba strategi.</p>
+            <div className="deret-slot">
+              {[1, 2, 3].map((n) => (
+                <button key={n} className={`kartu-slot${slotAktif() === n ? ' aktif' : ''}`} disabled={!!sim.tantangan} onClick={() => gantiSlot(n)} aria-pressed={slotAktif() === n}>
+                  <strong>Slot {n}</strong>
+                  <span className="kecil">{slotAktif() === n ? `${sim.profil.laundry} · hari ${hari(sim.menit)}` : ringkasSlot(n)}</span>
+                </button>
+              ))}
+            </div>
             <h3 className="sub-judul">Akun dan progres</h3>
             <p className="kecil">Progres tersimpan otomatis lewat akun Google dan disinkronkan ke database server. Tidak ada berkas simpanan, kode simpanan, maupun kode perangkat.</p>
             <p className="kecil">Status: {akunGoogle ? (statusSinkron === 'gagal' ? 'gagal tersambung, progres tetap di perangkat' : 'tersinkron lewat akun Google') : ingatGoogle() ? 'Sesi Google berakhir. Masuk lagi untuk lanjut menyinkron.' : 'Belum masuk. Progres sementara hanya di perangkat ini.'}</p>
@@ -2388,7 +2440,8 @@ export default function App() {
             <p className="ket">Nilai usaha setelah {HARI_TANTANGAN} hari: kas, lahan, mesin, dan investasi dikurangi utang. Semua pemain minggu ini memulai dari keadaan yang sama.</p>
             {kirimanSkor === 'terkirim' ? <p className="kecil">Skor terkirim ke papan peringkat. Lihat peringkatmu di aplikasi Peringkat di ponsel.</p>
               : kirimanSkor === 'login' ? <p className="kecil kurang">Masuk dengan Google di Pengaturan untuk mengirim skor.</p>
-                : kirimanSkor === 'gagal' ? <p className="kecil kurang">Gagal mengirim skor. Coba lagi.</p> : null}
+                : kirimanSkor === 'gagal' ? <p className="kecil kurang">Gagal mengirim skor. Coba lagi.</p>
+                  : kirimanSkor === 'ditolak' ? <p className="kecil kurang">Server menolak skor ({alasanTolak}).</p> : null}
             <div className="dua-tombol">
               <button className="tombol-utama" disabled={kirimanSkor === 'mengirim' || kirimanSkor === 'terkirim'} onClick={() => void kirimSkorTantangan()}>
                 {kirimanSkor === 'mengirim' ? 'Mengirim…' : kirimanSkor === 'terkirim' ? 'Terkirim' : 'Kirim ke papan peringkat'}
