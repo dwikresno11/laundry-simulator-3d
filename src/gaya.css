@@ -223,7 +223,7 @@ body { overflow: hidden; overscroll-behavior: none; }
 .hud-nama span { font-size: 0.72rem; color: var(--tinta-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-nama .bar.xp { margin-top: 4px; height: 4px; max-width: 160px; }
 .hud-angka { display: flex; gap: 6px; }
-.hud-chip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; pointer-events: none; }
+.hud-chip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; pointer-events: none; }
 .hud-chip > * { pointer-events: auto; }
 .chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; min-height: 26px; border-radius: 999px;
@@ -310,7 +310,7 @@ button.chip { cursor: pointer; }
 .tutup-menu svg { width: 20px; height: 20px; }
 
 @media (min-width: 900px) {
-  .hud-game { right: auto; width: min(620px, calc(100vw - 470px)); }
+  .hud-game { left: 50%; right: auto; transform: translateX(-50%); width: min(620px, calc(100vw - 470px)); }
   .panel-menu {
     left: auto; right: 12px; top: calc(12px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom));
     width: 430px; max-height: none;
@@ -652,7 +652,9 @@ button.chip { cursor: pointer; }
 
 /* ---------- Pindah cabang dengan panah ---------- */
 .pindah-cabang {
-  display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; padding: 3px; border-radius: 999px;
+  position: absolute; z-index: 6; left: 50%; transform: translateX(-50%);
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
   background: rgba(30, 58, 95, 0.94); color: #fff; box-shadow: 0 4px 14px rgba(30, 58, 95, 0.25);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }

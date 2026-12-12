@@ -1899,18 +1899,6 @@ export default function App() {
             <IkonUI nama="gerigi" />
           </button>
         </div>
-        {sim.cabang.length > 1 && (() => {
-          const n = sim.cabang.length;
-          const i = sim.cabangAktif;
-          const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
-          return (
-            <div className="pindah-cabang" role="group" aria-label="Pindah cabang">
-              <button onClick={() => pindah(-1)} aria-label="Cabang sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-              <span className="nama-cabang"><strong>{infoLokasi(sim.lokasi).nama}</strong><span>Cabang {i + 1} dari {n}</span></span>
-              <button onClick={() => pindah(1)} aria-label="Cabang berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
-            </div>
-          );
-        })()}
         <div className="hud-chip">
           <span className={`chip cuaca cuaca-${sim.cuaca}`}>{NAMA_CUACA[sim.cuaca]}</span>
           {(() => {
@@ -2563,6 +2551,18 @@ export default function App() {
         </aside>
       )}
 
+              {sim.cabang.length > 1 && !(tutorial >= 0 && tutorial < TUTORIAL.length) && (() => {
+          const n = sim.cabang.length;
+          const i = sim.cabangAktif;
+          const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
+          return (
+            <div className="pindah-cabang" role="group" aria-label="Pindah cabang">
+              <button onClick={() => pindah(-1)} aria-label="Cabang sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+              <span className="nama-cabang"><strong>{infoLokasi(sim.lokasi).nama}</strong><span>Cabang {i + 1} dari {n}</span></span>
+              <button onClick={() => pindah(1)} aria-label="Cabang berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+            </div>
+          );
+        })()}
       <nav className="dok-ikon" aria-label="Menu permainan">
         <button
           className={`tombol-kota${modeKota ? ' aktif' : ''}`}
