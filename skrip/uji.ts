@@ -1133,3 +1133,179 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const n = F.normalisasi(lama as unknown as SimulasiState);
   cek('simpanan lama investasi', n.investasi.harga.btk > 0 && Array.isArray(n.investasi.deposito), {});
 }
+
+// ---------- Usaha lanjutan ----------
+{
+  // Manajer: dikunci level, menerima tawaran dan memperbaiki mesin di cabang latar, merekrut tiap pagi.
+  let s = F.buatAwal(8080);
+  s.uang = 200_000_000;
+  const terkunci = F.aksiAngkatManajer(s).state === s;
+  s.selesai = 120;
+  s = F.aksiBeliCabang(s, 'pinggiran').state;
+  s = F.aksiAngkatManajer(s).state;
+  const punya = s.manajer === true;
+  s.mesin[0].rusak = true;
+  s = F.aksiPindahCabang(s, 0).state;
+  for (let i = 0; i < 200; i += 1) s = F.menitBerikut(s);
+  const latar = s.cabang[1];
+  const rawat = !latar.mesin.some((m) => m.rusak);
+  const layan = latar.pesanan.some((p) => p.status !== 'tawaran') || latar.stat.selesaiTotal > 0;
+  s = sampaiBesok(s);
+  const rekrut = s.cabang[1].stafLaundry >= 1 && s.cabang[1].stafAntar >= 1;
+  cek('manajer cabang', terkunci && punya && rawat && layan && rekrut, { terkunci, punya, rawat, layan, rekrut });
+}
+{
+  // Gedung: beli tunai menghentikan sewa, KPR dicicil saat tutup.
+  let s = F.buatAwal(8181);
+  s.uang = 50_000_000;
+  const tunai = F.aksiBeliGedung(s, false).state;
+  let a = tunai; let b = s;
+  for (let i = 0; i < 100; i += 1) { a = F.menitBerikut(a); b = F.menitBerikut(b); }
+  const bebasSewa = a.tagihanSewa === 0 && b.tagihanSewa > 0 && tunai.uang === s.uang - F.hargaGedung('pusat');
+  let k = F.aksiBeliGedung(s, true).state;
+  const dp = k.uang === s.uang - Math.round(F.hargaGedung('pusat') * F.DP_KPR) && k.kpr.length === 1;
+  const sisa0 = k.kpr[0].sisa;
+  k = sampaiBesok(k);
+  const cicil = k.kpr[0].sisa === sisa0 - k.kpr[0].cicilan && k.laporanTerakhir === null;
+  cek('gedung dan KPR', bebasSewa && dp && cicil, { bebasSewa, dp, cicil });
+}
+{
+  // Laundry hijau: listrik dan air lebih hemat, bintang bonus bila lengkap.
+  let s = F.buatAwal(8282);
+  s.uang = 50_000_000;
+  for (const m of s.mesin) { m.pesananId = 999; m.selesaiMenit = 99999; m.mulaiMenit = 0; }
+  let hijau = F.aksiPasangHijau(F.aksiPasangHijau(F.aksiPasangHijau(s, 'surya').state, 'hemat').state, 'jemur').state;
+  hijau.cuaca = 'cerah'; s.cuaca = 'cerah'; hijau.cuacaSisa = 9999; s.cuacaSisa = 9999;
+  let x = s;
+  for (let i = 0; i < 60; i += 1) { x = F.menitBerikut(x); hijau = F.menitBerikut(hijau); }
+  const hemat = hijau.tagihanListrik < x.tagihanListrik * 0.6 && hijau.tagihanAir < x.tagihanAir * 0.6;
+  const label = F.cabangHijau(hijau) && !F.cabangHijau(x);
+  cek('laundry hijau', hemat && label, { listrik: [hijau.tagihanListrik, x.tagihanListrik], air: [hijau.tagihanAir, x.tagihanAir], label });
+}
+{
+  // Armada: mobil membawa tiga pesanan sekali jalan; ojek online mengantar bila tidak ada kurir.
+  let s = F.buatAwal(8383);
+  s.uang = 50_000_000;
+  s.pesanan = [];
+  s = F.aksiRekrut(s, 'antar').state;
+  s = F.aksiBeliMobil(s).state;
+  for (let i = 0; i < 3; i += 1) siapSerah(s, { harga: 50000, diantar: true, noda: 0 });
+  s.stafInfo.antar.energi = 100;
+  const sesudah = F.menitBerikut(s);
+  const mobil = sesudah.pesanan.filter((p) => p.status === 'siap').length === 0 && sesudah.kurirBebas.filter((m) => m > s.menit).length === 1;
+  let o = F.buatAwal(8384);
+  o.pesanan = [];
+  siapSerah(o, { harga: 50000, diantar: true, noda: 0 });
+  const tanpa = F.menitBerikut(o).pesanan.some((p) => p.status === 'siap');
+  o = F.aksiAturOjol(o, true).state;
+  const pakai = F.menitBerikut(o);
+  const ojol = tanpa && !pakai.pesanan.some((p) => p.status === 'siap') && pakai.selesai === o.selesai + 1;
+  cek('mobil box dan ojek online', mobil && ojol, { mobil, ojol });
+}
+{
+  // Pajak 0,5% omzet bulan lalu ditarik tanggal 1; izin cabang menambah biaya lahan.
+  let s = F.buatAwal(8484);
+  s.uang = 10_000_000;
+  s.menit = 29 * 1440;
+  s.omzetBulan = 20_000_000;
+  for (let i = 0; i < 900 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const pajak = s.pajakDibayar === 100000 && s.omzetBulan === 0;
+  const c = F.buatAwal(8485); c.uang = 5_000_000 + F.IZIN_CABANG - 1; c.selesai = 30;
+  const kurang = F.aksiBeliCabang(c, 'pinggiran').state === c;
+  c.uang += 1;
+  const cukup = F.aksiBeliCabang(c, 'pinggiran').state.uang === 0;
+  cek('pajak dan izin', pajak && kurang && cukup, { pajak, dibayar: s.pajakDibayar, kurang, cukup });
+}
+{
+  // Chat: permintaan cucian dari pelanggan unik masuk antrean bila diterima.
+  let s = F.buatAwal(8585);
+  s.tokohKunjungan = { ningsih: 2 };
+  let ada = s;
+  for (let d = 0; d < 15 && !ada.chat.some((c) => c.status === 'baru'); d += 1) ada = sampaiBesok(ada);
+  const pesan = ada.chat.find((c) => c.status === 'baru');
+  const terima = pesan ? F.aksiJawabChat(ada, pesan.id, true).state : ada;
+  const masuk = !!pesan && terima.pesanan.some((p) => p.nama === 'Bu Ningsih' && p.status === 'antrian' && p.tokoh === 'ningsih');
+  const dobel = pesan ? F.aksiJawabChat(terima, pesan.id, true).state === terima : false;
+  cek('chat pelanggan', masuk && dobel && F.chatBelumDibaca(ada) > 0, { masuk, dobel });
+}
+{
+  // Media sosial dan order online.
+  let s = F.buatAwal(8686);
+  s.uang = 10_000_000;
+  const dasar = F.peluangPelanggan(s);
+  s = F.aksiPosting(s, 'giveaway').state;
+  const naik = s.pengikut > 0 && F.peluangPelanggan(s) > dasar;
+  const sekali = F.aksiPosting(s, 'giveaway').state === s;
+  s = F.aksiGabungOnline(s, true).state;
+  let online = 0;
+  for (let i = 0; i < 1500; i += 1) {
+    s = F.menitBerikut(s);
+    if (s.laporanTerakhir) s = F.aksiTutupLaporan(s).state;
+    online += s.pesanan.filter((p) => p.online && p.status === 'tawaran').length > 0 ? 1 : 0;
+  }
+  const t = F.buatAwal(8687);
+  t.pesanan = [];
+  const id = siapSerah(t, { harga: 100000, diantar: false, noda: 0, online: true });
+  const bayar = F.aksiAntar(t, id).state;
+  const komisi = bayar.uang - t.uang === 85000 && bayar.online.ratingJumlah === 1;
+  cek('media sosial dan order online', naik && sekali && online > 0 && komisi, { naik, sekali, online, komisi });
+}
+{
+  // Banjir: mesin cabang di kawasan rawan rusak; asuransi menanggung.
+  const coba = (asuransi: boolean) => {
+    let s = F.buatAwal(8788);
+    s.uang = 200_000_000; s.selesai = 300;
+    s = F.aksiBeliCabang(s, 'sawah').state;
+    s.asuransi = asuransi;
+    for (let i = 0; i < 40; i += 1) {
+      const x = structuredClone(s);
+      F.mulaiBanjir(x);
+      if (x.banjir?.lokasi === 'sawah' && x.catatan.some((c) => c.includes('merendam'))) return x;
+      s.benih = Math.imul(i + 3, 2654435761) >>> 0;
+    }
+    return null;
+  };
+  const tanpa = coba(false);
+  const dengan = coba(true);
+  const rusak = !!tanpa && F.daftarCabang(tanpa)[1].mesin.some((m) => m.rusak);
+  const ditanggung = !!dengan && !F.daftarCabang(dengan)[1].mesin.some((m) => m.rusak);
+  const sepi = !!tanpa && F.peluangPelanggan(tanpa) === 0;
+  cek('banjir dan asuransi', rusak && ditanggung && sepi, { rusak, ditanggung, sepi });
+}
+{
+  // Ramadan dan 17-an berselang tiga bulan; inflasi menaikkan harga tiap tanggal 1.
+  const ramadan = F.kalender(5).besar?.id === 'ramadan' && F.kalender(35).besar?.id !== 'ramadan' && F.kalender(95).besar?.id === 'ramadan';
+  const tujuhbelas = F.kalender(47).besar?.id === 'agustusan' && F.kalender(17).besar?.id !== 'agustusan';
+  const lebaran = F.kalender(27).besar?.id === 'lebaran';
+  let s = F.buatAwal(8889);
+  s.uang = 50_000_000;
+  const deterjen = F.hargaDeterjen(s);
+  s.menit = 29 * 1440;
+  for (let i = 0; i < 900 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+  const inflasi = s.indeks > 1 && s.indeks < 1.01 && F.hargaDeterjen({ ...s, indeks: 1.2 }) > deterjen;
+  cek('hari khusus dan inflasi', ramadan && tujuhbelas && lebaran && inflasi, { ramadan, tujuhbelas, lebaran, indeks: s.indeks });
+}
+{
+  // Mini-game, kustomisasi, kucing, dan jual usaha.
+  let s = F.buatAwal(8990);
+  s.uang = 10_000_000;
+  const q = s.pesanan[0];
+  q.status = 'antrian'; q.fase = 0; q.noda = 3;
+  const gosok = F.aksiGosokNoda(s, q.id, 0.95).state;
+  const gosokOk = gosok.pesanan.find((p) => p.id === q.id)!.noda === 1 && F.aksiGosokNoda(gosok, q.id, 1).state === gosok;
+  const id = siapSerah(s, { harga: 60000, noda: 0, diantar: false });
+  const lipat = F.aksiLipatRapi(s, id, 0.8).state;
+  const bintangRapi = F.hitungBintang(lipat, lipat.pesanan.find((p) => p.id === id)!).bintang >= F.hitungBintang(s, s.pesanan.find((p) => p.id === id)!).bintang;
+  const gaya = F.aksiUbahGaya(s, 'dinding', F.WARNA_TOKO.dinding[2]).state;
+  const gayaOk = gaya.gaya.dinding === F.WARNA_TOKO.dinding[2] && F.aksiUbahGaya(s, 'dinding', 0x123456).state === s;
+  const kucing = F.aksiBeliKucing(s).state;
+  const kucingOk = F.kenyamanan(kucing) === F.kenyamanan(s) + F.NYAMAN_KUCING;
+  let u = F.buatAwal(8991);
+  u.uang = 300_000_000; u.selesai = 600;
+  const belum = F.aksiJualUsaha(u).state === u;
+  u = F.aksiBeliCabang(u, 'pinggiran').state;
+  u = F.aksiBeliCabang(u, 'jalan-raya').state;
+  const jual = F.aksiJualUsaha(u).state;
+  const warisan = jual.warisan.poin >= 20 && jual.warisan.kali === 1 && jual.cabang.length === 1 && jual.selesai === 0 && F.bonusWarisan(jual) > 0.3;
+  cek('mini-game, gaya, kucing, warisan', gosokOk && bintangRapi && gayaOk && kucingOk && belum && warisan, { gosokOk, bintangRapi, gayaOk, kucingOk, belum, warisan, poin: jual.warisan.poin });
+}

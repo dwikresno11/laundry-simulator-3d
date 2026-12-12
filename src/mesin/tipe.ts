@@ -52,6 +52,12 @@ export interface Pesanan {
   tokoh?: string | null;
   /** Id layanan khusus yang butuh alat (sepatu, boneka, dry clean). */
   layanan?: string | null;
+  /** Masuk lewat aplikasi order online: komisi dipotong dan bintangnya ikut rating aplikasi. */
+  online?: boolean;
+  /** Noda sudah digosok lewat mini-game (sekali per pesanan). */
+  digosok?: boolean;
+  /** Dilipat rapi lewat mini-game, menambah bintang. */
+  rapi?: boolean;
 }
 
 export type SifatStaf = 'biasa' | 'rajin' | 'ceroboh' | 'ramah' | 'cepat';
@@ -237,6 +243,14 @@ export interface SimulasiState {
   sifat: Record<PeranStaf, SifatStaf[]>;
   /** Statistik cabang aktif. */
   stat: StatCabang;
+  /** Manajer menjalankan cabang saat tidak sedang dibuka pemain. */
+  manajer: boolean;
+  /** Gedung milik sendiri: sewa tidak lagi ditagih. */
+  milik: boolean;
+  hijau: Hijau;
+  kendaraan: Kendaraan;
+  gaya: GayaToko;
+  kucing: boolean;
   saingan: Saingan[];
   sainganKalah: number;
   acaraKawasan: AcaraKawasan | null;
@@ -262,6 +276,24 @@ export interface SimulasiState {
   waralabaTotal: number;
   /** Investasi pribadi pemilik lewat aplikasi di ponsel. */
   investasi: Investasi;
+  /** Cicilan KPR gedung cabang. */
+  kpr: Kpr[];
+  /** Omzet pesanan sejak pajak terakhir, dasar pajak UMKM 0,5%. */
+  omzetBulan: number;
+  pajakDibayar: number;
+  /** Ojek online mengantar pesanan bila kurir sendiri tidak ada. */
+  ojol: boolean;
+  chat: PesanChat[];
+  idChat: number;
+  pengikut: number;
+  /** Hari terakhir tiap jenis posting media sosial. */
+  postingHari: Record<string, number>;
+  online: { aktif: boolean; ratingTotal: number; ratingJumlah: number };
+  banjir: { lokasi: string; sisa: number } | null;
+  asuransi: boolean;
+  /** Indeks harga karena inflasi, mulai 1. */
+  indeks: number;
+  warisan: { poin: number; kali: number };
 }
 
 /** Investor menyetor modal dan menerima persentase laba harian selama beberapa hari. */
@@ -295,6 +327,14 @@ export interface Cabang {
   alat: string[];
   sifat: Record<PeranStaf, SifatStaf[]>;
   stat: StatCabang;
+  /** Manajer menjalankan cabang saat tidak sedang dibuka pemain. */
+  manajer: boolean;
+  /** Gedung milik sendiri: sewa tidak lagi ditagih. */
+  milik: boolean;
+  hijau: Hijau;
+  kendaraan: Kendaraan;
+  gaya: GayaToko;
+  kucing: boolean;
 }
 
 export interface HasilAksi {
@@ -322,6 +362,9 @@ export interface LaporanHari {
   lanjutBesok?: number;
   royalti?: number;
   thr?: number;
+  kpr?: number;
+  asuransi?: number;
+  pajak?: number;
   perCabang?: Array<{ lokasi: string; masuk: number; selesai: number; telat: number; staf: number }>;
 }
 
@@ -377,4 +420,38 @@ export interface Investasi {
   /** Kupon obligasi yang terkumpul per jam kepemilikan, dibayar tiap pagi. */
   kuponBerjalan: number;
   berita: BeritaPasar[];
+}
+
+/* ---------- Usaha lanjutan ---------- */
+
+export type Kendaraan = 'motor' | 'mobil';
+
+export interface Hijau {
+  surya: boolean;
+  hemat: boolean;
+  jemur: boolean;
+}
+
+export interface GayaToko {
+  dinding: number | null;
+  lantai: number | null;
+  seragam: number | null;
+}
+
+export interface Kpr {
+  lokasi: string;
+  sisa: number;
+  cicilan: number;
+}
+
+export interface PesanChat {
+  id: number;
+  dari: string;
+  tokoh: string | null;
+  teks: string;
+  hari: number;
+  dibaca: boolean;
+  /** Permintaan cucian yang bisa diterima atau ditolak. */
+  pesanan: { kg: number; harga: number; kain: string; diantar: boolean } | null;
+  status: 'baru' | 'diterima' | 'ditolak' | 'kedaluwarsa' | 'info';
 }

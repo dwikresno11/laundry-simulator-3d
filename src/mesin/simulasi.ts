@@ -1,5 +1,5 @@
 import { TAHAP } from './tipe';
-import type { Cabang, Cuaca, Deposito, HasilAksi, Investasi, Investor, IdAcara, JenisAset, JenisMesin, Komplain, Kontrak, LaporanHari, Mesin, PaketPromosi, Pemasok, PeranStaf, Pesanan, PilihanKomplain, SifatStaf, SimulasiState, StatCabang, TargetHarian, Waralaba } from './tipe';
+import type { Cabang, Cuaca, Deposito, HasilAksi, Investasi, Investor, IdAcara, JenisAset, JenisMesin, Kendaraan, PesanChat, Komplain, Kontrak, LaporanHari, Mesin, PaketPromosi, Pemasok, PeranStaf, Pesanan, PilihanKomplain, SifatStaf, SimulasiState, StatCabang, TargetHarian, Waralaba } from './tipe';
 
 export const HARGA_MESIN: Record<JenisMesin, number> = { cuci: 1800000, kering: 1500000, setrika: 900000 };
 export const NAMA_MESIN: Record<JenisMesin, string> = {
@@ -53,7 +53,9 @@ export function peluangPelanggan(s: SimulasiState): number {
   const lokasi = infoLokasi(s.lokasi ?? 'pusat').ramai;
   const besar = kalender(hari(s.menit)).besar?.ramai ?? 1;
   const viral = (s.viral ?? 0) > 0 ? FAKTOR_VIRAL : 1;
-  return dasar * cuaca * saingan * lokasi * besar * viral * faktorHarga(s) * faktorSaingan(s) * faktorKawasan(s);
+  const banjir = s.banjir && s.banjir.lokasi === s.lokasi ? 0 : 1;
+  return dasar * cuaca * saingan * lokasi * besar * viral * faktorHarga(s) * faktorSaingan(s) * faktorKawasan(s)
+    * faktorMedsos(s) * faktorOnline(s) * banjir;
 }
 
 /* ---------- Fitur lanjutan: cuaca, acara, staf, dekorasi, servis, ulasan, langganan, target ---------- */
@@ -89,7 +91,7 @@ export const DEKORASI = [
 export const LISTRIK_AC = 8;
 
 export function kenyamanan(s: SimulasiState): number {
-  return DEKORASI.filter((d) => s.dekorasi.includes(d.id)).reduce((a, d) => a + d.nyaman, 0);
+  return DEKORASI.filter((d) => s.dekorasi.includes(d.id)).reduce((a, d) => a + d.nyaman, 0) + (s.kucing ? NYAMAN_KUCING : 0);
 }
 
 /** Menit tambahan kesabaran pelanggan yang menunggu di toko. */
@@ -292,8 +294,12 @@ export function infoLokasi(id: string): Lokasi {
 
 const KUNCI_CABANG = [
   'lokasi', 'mesin', 'pesanan', 'ruangan', 'stafLaundry', 'stafAntar', 'stafKasir', 'stafInfo', 'kasirTolakKilat', 'dekorasi', 'kurirBebas',
-  'alat', 'sifat', 'stat',
+  'alat', 'sifat', 'stat', 'manajer', 'milik', 'hijau', 'kendaraan', 'gaya', 'kucing',
 ] as const;
+
+function bawaanCabang(): Pick<Cabang, 'manajer' | 'milik' | 'hijau' | 'kendaraan' | 'gaya' | 'kucing'> {
+  return { manajer: false, milik: false, hijau: { surya: false, hemat: false, jemur: false }, kendaraan: 'motor', gaya: { dinding: null, lantai: null, seragam: null }, kucing: false };
+}
 
 /** Data cabang yang sedang aktif, diambil dari kolom utama state. */
 function ambilCabang(s: SimulasiState): Cabang {
@@ -465,8 +471,11 @@ function buatPesanan(s: SimulasiState): Pesanan {
     harga = Math.round((harga * 1.7) / 1000) * 1000;
     jendela = Math.max(50, Math.round(jendela * 0.5));
   }
-  // Harga jual mengikuti daftar harga toko.
-  harga = Math.max(5000, Math.round((harga * (s.hargaPersen ?? 100)) / 100 / 1000) * 1000);
+  // Harga jual mengikuti daftar harga toko dan inflasi.
+  harga = Math.max(5000, Math.round((harga * (s.hargaPersen ?? 100) * (s.indeks ?? 1)) / 100 / 1000) * 1000);
+  // Sebagian pesanan datang lewat aplikasi order online dan selalu diantar.
+  const online = !!s.online?.aktif && acak(s) < PELUANG_ONLINE;
+  if (online) diantar = true;
 
   // Pelanggan tetap yang tidak sedang punya pesanan aktif bisa datang lagi.
   let nama = NAMA[Math.floor(acak(s) * NAMA.length)];
@@ -517,6 +526,7 @@ function buatPesanan(s: SimulasiState): Pesanan {
     putaranCuci,
     datang: s.menit,
     pakaiDeterjen: false,
+    online,
     langganan,
     member,
     kontrak: null,
@@ -591,6 +601,7 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     alat: [],
     sifat: { laundry: [], antar: [], kasir: [] },
     stat: statBaru(),
+    ...bawaanCabang(),
     saingan: [],
     sainganKalah: 0,
     acaraKawasan: null,
@@ -611,6 +622,19 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     idWaralaba: 0,
     waralabaTotal: 0,
     investasi: investasiAwal(benih),
+    kpr: [],
+    omzetBulan: 0,
+    pajakDibayar: 0,
+    ojol: false,
+    chat: [],
+    idChat: 0,
+    pengikut: 0,
+    postingHari: {},
+    online: { aktif: false, ratingTotal: 0, ratingJumlah: 0 },
+    banjir: null,
+    asuransi: false,
+    indeks: 1,
+    warisan: { poin: 0, kali: 0 },
   };
   s.mesin = mesinAwal(s);
   for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
@@ -642,6 +666,10 @@ export function normalisasi(s: SimulasiState): SimulasiState {
     while (c.kurirBebas.length < c.stafAntar) c.kurirBebas.push(0);
     if (!Array.isArray(c.alat)) c.alat = [];
     if (!c.stat) c.stat = statBaru();
+    const bawaan = bawaanCabang() as unknown as Record<string, unknown>;
+    for (const k of Object.keys(bawaan)) {
+      if ((c as unknown as Record<string, unknown>)[k] === undefined) (c as unknown as Record<string, unknown>)[k] = bawaan[k];
+    }
     if (!c.sifat) c.sifat = { laundry: [], antar: [], kasir: [] };
     for (const peran of ['laundry', 'antar', 'kasir'] as PeranStaf[]) {
       if (!Array.isArray(c.sifat[peran])) c.sifat[peran] = [];
@@ -721,6 +749,7 @@ function mulaiHari(s: SimulasiState): void {
   }
   catat(s, `Target hari ini: ${s.target.teks}. Hadiah Rp ${s.target.hadiah.toLocaleString('id-ID')}.`);
   pagiPasar(s);
+  pagiUsaha(s);
   mulaiHariKota(s);
   s.tawaranInvestor = s.tawaranInvestor.filter((t) => t.berlaku > s.menit);
   if (level(s) >= LEVEL_INVESTOR && s.reputasi >= 60 && s.utang === 0 && s.pinjaman <= plafonBank(s) * 0.5
@@ -878,6 +907,14 @@ export function hitungBintang(s: SimulasiState, p: Pesanan, ramah = false): { bi
     b += 0.5;
     alasan.push([0.5, 'Kilat sesuai janji']);
   }
+  if (p.rapi) {
+    b += 0.5;
+    alasan.push([0.5, 'Dilipat sangat rapi']);
+  }
+  if (cabangHijau(s)) {
+    b += 0.25;
+    alasan.push([0.25, 'Laundry ramah lingkungan']);
+  }
   if (!p.diantar) {
     const nyaman = Math.min(1, kenyamanan(s) / 40);
     if (nyaman > 0) {
@@ -923,9 +960,20 @@ function bayarAntar(s: SimulasiState, p: Pesanan, oleh: PeranStaf | null = null)
       terima += tip;
       catatTokoh += ` Pak Haji Darto memberi tip Rp ${tip.toLocaleString('id-ID')}.`;
     }
+    // Warisan dari usaha yang pernah dijual menambah pendapatan.
+    terima = Math.round(terima * (1 + bonusWarisan(s)));
+    if (p.online) {
+      const komisi = Math.round((terima * KOMISI_ONLINE) / 100) * 100;
+      terima -= komisi;
+      catatTokoh += ` Komisi aplikasi Rp ${komisi.toLocaleString('id-ID')}.`;
+    }
     s.uang += terima;
     catatMasuk(s, terima);
     catatStat(s, terima);
+  }
+  if (p.online && s.online) {
+    s.online.ratingTotal += bintang;
+    s.online.ratingJumlah += 1;
   }
   if (s.stat) {
     s.stat.selesaiHari += 1;
@@ -960,16 +1008,23 @@ function bayarAntar(s: SimulasiState, p: Pesanan, oleh: PeranStaf | null = null)
 }
 
 function akumulasiTagihan(s: SimulasiState): void {
-  s.tagihanSewa += SEWA_PER_MENIT;
+  const indeks = s.indeks ?? 1;
+  // Gedung milik sendiri tidak lagi membayar sewa.
+  if (!s.milik) s.tagihanSewa += SEWA_PER_MENIT * indeks;
   if (s.acara?.id === 'padam') return;
-  if (s.dekorasi.includes('ac')) s.tagihanListrik += LISTRIK_AC;
+  const hijau = s.hijau ?? { surya: false, hemat: false, jemur: false };
+  const kaliListrik = (hijau.surya ? FAKTOR_SURYA : 1) * indeks;
+  const kaliAir = (hijau.hemat ? FAKTOR_HEMAT_AIR : 1) * indeks;
+  const jemur = hijau.jemur && s.cuaca === 'cerah';
+  if (s.dekorasi.includes('ac')) s.tagihanListrik += LISTRIK_AC * kaliListrik;
   for (const m of s.mesin) {
     if (m.rusak) continue;
     if (m.pesananId !== null) {
-      s.tagihanListrik += TARIF_LISTRIK[m.jenis];
-      if (m.jenis === 'cuci') s.tagihanAir += TARIF_AIR;
+      // Saat cerah, jemuran matahari menggantikan listrik pengering.
+      if (!(jemur && m.jenis === 'kering')) s.tagihanListrik += TARIF_LISTRIK[m.jenis] * kaliListrik;
+      if (m.jenis === 'cuci') s.tagihanAir += TARIF_AIR * kaliAir;
     } else {
-      s.tagihanListrik += TARIF_SIAGA;
+      s.tagihanListrik += TARIF_SIAGA * kaliListrik;
     }
   }
 }
@@ -1015,7 +1070,8 @@ function tutupHari(s: SimulasiState): void {
     catat(s, `Target harian tercapai! Hadiah Rp ${target.hadiah.toLocaleString('id-ID')} dan reputasi +2.`);
   }
   const bintangHari = s.bintangHariJumlah > 0 ? Math.round((s.bintangHari / s.bintangHariJumlah) * 10) / 10 : null;
-  s.tagihanGaji = GAJI_HARIAN * totalStafSemua(s);
+  const manajer = daftarCabang(s).filter((c) => c.manajer).length;
+  s.tagihanGaji = Math.round((GAJI_HARIAN * totalStafSemua(s) + GAJI_MANAJER * manajer) * (s.indeks ?? 1));
   const thr = kalender(hari(s.menit)).besar?.id === 'lebaran' ? GAJI_HARIAN * totalStafSemua(s) : 0;
   if (thr > 0) {
     s.tagihanGaji += thr;
@@ -1023,6 +1079,8 @@ function tutupHari(s: SimulasiState): void {
   }
   const royalti = bayarRoyalti(s);
   tutupKontrak(s);
+  const kpr = bayarKpr(s);
+  const premi = bayarAsuransi(s);
   const listrik = s.tagihanListrik;
   const air = s.tagihanAir;
   const sewa = s.tagihanSewa;
@@ -1048,6 +1106,8 @@ function tutupHari(s: SimulasiState): void {
     lanjutBesok: 0,
     royalti,
     thr,
+    kpr,
+    asuransi: premi,
     perCabang: rekapCabang(s),
   };
   tutupSaingan(s);
@@ -1216,20 +1276,46 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
 
   isiOtomatis(s);
   // Staf antar mengantar pesanan antar-rumah, tiap perjalanan makan waktu. Staf kasir menyerahkan pesanan di loket.
+  // Mobil box membawa beberapa pesanan sekali jalan; ojek online mengantar bila kurir sendiri tidak ada.
+  const muatan = s.kendaraan === 'mobil' ? MUATAN_MOBIL : 1;
+  let kurirJalan = -1;
+  let sisaMuat = 0;
   for (const p of s.pesanan) {
     if (p.status !== 'siap') continue;
     if (p.diantar) {
-      if (s.stafAntar <= 0 || !stafSiap(s, 'antar')) continue;
-      const kurir = s.kurirBebas.findIndex((m) => m <= s.menit);
-      if (kurir < 0) continue;
-      s.kurirBebas[kurir] = s.menit + WAKTU_ANTAR;
-      pakaiEnergi(s, 'antar', 4);
+      let lewat: PeranStaf | null = 'antar';
+      if (kurirJalan >= 0 && sisaMuat > 0) {
+        sisaMuat -= 1;
+      } else {
+        const kurir = s.stafAntar > 0 && stafSiap(s, 'antar') ? s.kurirBebas.findIndex((m) => m <= s.menit) : -1;
+        if (kurir >= 0) {
+          s.kurirBebas[kurir] = s.menit + WAKTU_ANTAR;
+          pakaiEnergi(s, 'antar', 4);
+          bayarBensin(s);
+          kurirJalan = kurir;
+          sisaMuat = muatan - 1;
+        } else if (s.ojol && s.stafAntar <= 0 && s.uang >= ONGKIR_OJOL) {
+          // Ojek online hanya dipakai bila cabang tidak punya kurir sendiri.
+          s.uang -= ONGKIR_OJOL;
+          s.biayaDibayar += ONGKIR_OJOL;
+          catatKeluar(s, ONGKIR_OJOL);
+          lewat = null;
+        } else {
+          continue;
+        }
+      }
+      bayarAntar(s, p, lewat);
     } else {
-      if ((s.stafKasir ?? 0) <= 0 || !stafSiap(s, 'kasir')) continue;
-      pakaiEnergi(s, 'kasir', 1.5);
+      const kasir = (s.stafKasir ?? 0) > 0;
+      if (!kasir && !s.manajer) continue;
+      if (kasir) {
+        if (!stafSiap(s, 'kasir')) continue;
+        pakaiEnergi(s, 'kasir', 1.5);
+      }
+      bayarAntar(s, p, kasir ? 'kasir' : null);
     }
-    bayarAntar(s, p, p.diantar ? 'antar' : 'kasir');
   }
+  if (s.manajer) manajerRawat(s);
 
   const aktif = s.pesanan.filter((p) => ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status)).length;
   const peluang = peluangPelanggan(s);
@@ -1278,7 +1364,9 @@ function mulaiInternal(s: SimulasiState, q: Pesanan, mm: Mesin, faktor = 1): num
 
 /** Staf kasir menerima tawaran yang bisa dikerjakan: ada mesin cuci yang muat beratnya. */
 function terimaOtomatis(s: SimulasiState): number {
-  if ((s.stafKasir ?? 0) <= 0) return 0;
+  const kasir = (s.stafKasir ?? 0) > 0;
+  // Manajer ikut menjaga loket bila cabang belum punya kasir.
+  if (!kasir && !s.manajer) return 0;
   let jumlah = 0;
   // Kasir tidak menerima lebih banyak dari yang sanggup dikerjakan: paling banyak satu pesanan berjalan per mesin.
   let beban = s.pesanan.filter((p) => p.status === 'antrian' || p.status === 'proses').length;
@@ -1292,12 +1380,12 @@ function terimaOtomatis(s: SimulasiState): number {
     }
     if (!s.mesin.some((m) => m.jenis === 'cuci' && m.kapasitas >= q.kg && m.level >= (q.minLevel ?? 1))) continue;
     if (beban >= kapasitas) break;
-    if (!stafSiap(s, 'kasir')) continue;
+    if (kasir && !stafSiap(s, 'kasir')) continue;
     q.status = 'antrian';
     beban += 1;
-    pakaiEnergi(s, 'kasir', 1.5);
+    if (kasir) pakaiEnergi(s, 'kasir', 1.5);
     jumlah += 1;
-    catat(s, `Kasir menerima pesanan ${q.nama}${q.diantar ? ', nanti diantar ke rumah' : ', pelanggan menunggu'}.`);
+    catat(s, `${kasir ? 'Kasir' : 'Manajer'} menerima pesanan ${q.nama}${q.diantar ? ', nanti diantar ke rumah' : ', pelanggan menunggu'}.`);
   }
   return jumlah;
 }
@@ -1799,11 +1887,13 @@ export function aksiBeliCabang(masuk: SimulasiState, lokasi: string): HasilAksi 
   if (level(masuk) < l.minLevel) return gagal(masuk, `Butuh level ${l.minLevel} untuk membuka cabang ${l.nama}.`);
   const saingan = (masuk.saingan ?? []).find((x) => x.lokasi === lokasi);
   if (saingan) return gagal(masuk, `Lahan ini dipakai ${saingan.nama}. Ambil alih tokonya atau tunggu sampai bangkrut.`);
-  if (masuk.uang < l.harga) return gagal(masuk, 'Uang tidak cukup untuk membeli bangunan.');
+  const total = l.harga + IZIN_CABANG;
+  if (masuk.uang < total) return gagal(masuk, `Uang tidak cukup. Butuh ${rupiahKecil(l.harga)} untuk lahan dan ${rupiahKecil(IZIN_CABANG)} untuk izin usaha.`);
   const s = structuredClone(masuk);
-  s.uang -= l.harga;
-  s.biayaDibayar += l.harga;
-  catatKeluar(s, l.harga);
+  s.uang -= total;
+  s.biayaDibayar += total;
+  catatKeluar(s, total);
+  catat(s, `Izin usaha cabang ${l.nama} diurus, biaya Rp ${IZIN_CABANG.toLocaleString('id-ID')}.`);
   bukaCabang(s, lokasi);
   catat(s, `Cabang baru dibuka di ${l.nama}. Bangunan Rp ${l.harga.toLocaleString('id-ID')}.`);
   return { state: s, pesan: `Cabang ${l.nama} dibuka. Rekrut staf supaya cabang tetap jalan saat kamu di cabang lain.` };
@@ -1857,15 +1947,20 @@ export const HARI_BESAR = [
   { id: 'jelang-lebaran', nama: 'Menjelang Lebaran', tanggal: [24, 25, 26], ramai: 1.6, khusus: 'Gamis dan sarung', ket: 'Cucian menumpuk sebelum hari raya.' },
   { id: 'lebaran', nama: 'Lebaran', tanggal: [27], ramai: 0.35, khusus: null, ket: 'Hari raya. Toko sepi, staf menerima THR saat tutup.' },
   { id: 'mudik', nama: 'Musim mudik', tanggal: [28, 29], ramai: 0.55, khusus: null, ket: 'Banyak orang pulang kampung, toko lebih sepi.' },
+  { id: 'agustusan', nama: 'Pekan lomba 17-an', tanggal: [16, 17], ramai: 1.3, khusus: 'Kostum lomba', siklus: 1, ket: 'Warga berlomba. Tanggal 17 ada lomba antar laundry: reputasi 70 ke atas menang hadiah.' },
+  { id: 'ramadan', nama: 'Bulan Ramadan', tanggal: [3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23], ramai: 1.1, khusus: 'Mukena dan sajadah', siklus: 0, ket: 'Banyak mukena dan sajadah dicuci menjelang Lebaran.' },
 ] as const;
 
 export type HariBesar = (typeof HARI_BESAR)[number];
 
 /** Satu bulan permainan 30 hari: tanggal 1–14 kemarau, 15–30 musim hujan. */
-export function kalender(h: number): { tanggal: number; musim: 'kemarau' | 'hujan'; besar: HariBesar | null } {
+export function kalender(h: number): { tanggal: number; bulan: number; musim: 'kemarau' | 'hujan'; besar: HariBesar | null } {
   const tanggal = ((Math.max(1, h) - 1) % PANJANG_BULAN) + 1;
-  const besar = HARI_BESAR.find((b) => (b.tanggal as readonly number[]).includes(tanggal)) ?? null;
-  return { tanggal, musim: tanggal <= 14 ? 'kemarau' : 'hujan', besar };
+  const bulan = Math.floor((Math.max(1, h) - 1) / PANJANG_BULAN) + 1;
+  // Ramadan dan pekan 17-an berselang tiap tiga bulan supaya tidak setiap bulan.
+  const besar = HARI_BESAR.find((b) => (b.tanggal as readonly number[]).includes(tanggal)
+    && (!('siklus' in b) || (bulan - 1) % 3 === b.siklus)) ?? null;
+  return { tanggal, bulan, musim: tanggal <= 14 ? 'kemarau' : 'hujan', besar };
 }
 
 /* ---------- Kejadian per kawasan ---------- */
@@ -1891,6 +1986,8 @@ const KHUSUS_LAIN: SpekKhusus[] = [
   { nama: 'Celemek dagang', ikon: 'handuk', kg: [3, 6], perKg: 40000, minLevel: 1, putaran: 1, tambahWaktu: 10 },
   { nama: 'Kostum konser', ikon: 'gantungan', kg: [2, 4], perKg: 85000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
   { nama: 'Gamis dan sarung', ikon: 'gantungan', kg: [3, 6], perKg: 60000, minLevel: 1, putaran: 1, tambahWaktu: 20 },
+  { nama: 'Mukena dan sajadah', ikon: 'handuk', kg: [2, 5], perKg: 55000, minLevel: 1, putaran: 1, tambahWaktu: 15 },
+  { nama: 'Kostum lomba', ikon: 'kaos', kg: [2, 4], perKg: 60000, minLevel: 1, putaran: 1, tambahWaktu: 10 },
 ];
 
 export function infoAcaraKawasan(id: string) {
@@ -1999,7 +2096,7 @@ export const PEMASOK: Record<Pemasok, { nama: string; harga: number; bintang: nu
 };
 
 export function hargaDeterjen(s: SimulasiState): number {
-  return PEMASOK[s.pemasok ?? 'standar'].harga;
+  return Math.round((PEMASOK[s.pemasok ?? 'standar'].harga * (s.indeks ?? 1)) / 1000) * 1000;
 }
 
 export function aksiAturPemasok(masuk: SimulasiState, id: Pemasok): HasilAksi {
@@ -2202,6 +2299,7 @@ function kunjunganTokoh(s: SimulasiState, id: string, bintang: number): void {
   if (k < 0) return;
   catat(s, t.cerita[Math.min(k, t.cerita.length - 1)]);
   s.tokohKunjungan[id] = k + 1;
+  kirimChat(s, t.nama, id, bintang >= 4 ? PESAN_PUAS[id] ?? 'Makasih ya, cuciannya bersih!' : 'Hmm, kali ini kurang memuaskan.', null);
   if (id === 'ningsih' && bintang >= 4) {
     s.promosiSisa = Math.max(s.promosiSisa, 240);
     s.promosiTingkat = Math.max(s.promosiTingkat, 0.015);
@@ -2292,6 +2390,7 @@ function statBaru(): StatCabang {
 }
 
 function catatStat(s: SimulasiState, n: number): void {
+  if (n > 0) s.omzetBulan = (s.omzetBulan ?? 0) + n;
   if (!s.stat || n <= 0) return;
   s.stat.masukHari += n;
   s.stat.masukTotal += n;
@@ -2314,6 +2413,7 @@ function bukaCabang(s: SimulasiState, lokasi: string): void {
     alat: [],
     sifat: { laundry: [], antar: [], kasir: [] },
     stat: statBaru(),
+    ...bawaanCabang(),
   });
   pasangCabang(s, s.cabang.length - 1);
 }
@@ -2961,4 +3061,560 @@ export function aksiCairkanDeposito(masuk: SimulasiState, id: number): HasilAksi
   s.investasi.realisasi -= denda;
   catat(s, `Deposito dicairkan sebelum jatuh tempo. Bunga hangus, denda Rp ${denda.toLocaleString('id-ID')}.`);
   return { state: s, pesan: `Deposito dicairkan ${rupiahKecil(d.pokok - denda)}. Bunga hangus.` };
+}
+
+
+/* ================================================================== */
+/* Usaha lanjutan: manajer, gedung, laundry hijau, armada, pajak      */
+/* ================================================================== */
+
+export const LEVEL_MANAJER = 5;
+export const HARGA_MANAJER = 1000000;
+export const GAJI_MANAJER = 600000;
+export const IZIN_CABANG = 750000;
+export const PAJAK_UMKM = 0.005;
+export const DP_KPR = 0.2;
+export const BUNGA_KPR = 0.12;
+export const TENOR_KPR = 30;
+export const MUATAN_MOBIL = 3;
+export const HARGA_MOBIL = 12000000;
+export const BENSIN: Record<Kendaraan, number> = { motor: 8000, mobil: 20000 };
+export const ONGKIR_OJOL = 15000;
+export const FAKTOR_SURYA = 0.6;
+export const FAKTOR_HEMAT_AIR = 0.55;
+export const HIJAU = [
+  { id: 'surya', nama: 'Panel surya', harga: 6000000, ket: 'Tagihan listrik cabang turun 40%.' },
+  { id: 'hemat', nama: 'Mesin hemat air', harga: 3000000, ket: 'Tagihan air cabang turun 45%.' },
+  { id: 'jemur', nama: 'Jemuran matahari', harga: 800000, ket: 'Saat cerah, pengering tidak memakai listrik.' },
+] as const;
+
+/** Harga membeli gedung cabang supaya bebas sewa. */
+export function hargaGedung(lokasi: string): number {
+  const l = infoLokasi(lokasi);
+  return Math.max(8000000, Math.round((l.harga * 0.8) / 500000) * 500000);
+}
+
+/** Sewa satu hari kerja di cabang yang belum milik sendiri. */
+export function sewaHarian(s: SimulasiState): number {
+  return Math.round(SEWA_PER_MENIT * MENIT_BUKA * (s.indeks ?? 1));
+}
+
+export function aksiAngkatManajer(masuk: SimulasiState): HasilAksi {
+  if (masuk.manajer) return gagal(masuk, 'Cabang ini sudah punya manajer.');
+  if (level(masuk) < LEVEL_MANAJER) return gagal(masuk, `Manajer cabang tersedia mulai level ${LEVEL_MANAJER}.`);
+  if (masuk.uang < HARGA_MANAJER) return gagal(masuk, 'Uang tidak cukup untuk merekrut manajer.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_MANAJER;
+  s.biayaDibayar += HARGA_MANAJER;
+  catatKeluar(s, HARGA_MANAJER);
+  s.manajer = true;
+  catat(s, `Manajer cabang ${infoLokasi(s.lokasi).nama} mulai bekerja. Gaji Rp ${GAJI_MANAJER.toLocaleString('id-ID')} per hari.`);
+  return { state: s, pesan: 'Manajer mulai bekerja: menjaga loket, merawat mesin, dan merekrut staf tiap pagi.' };
+}
+
+export function aksiBerhentikanManajer(masuk: SimulasiState): HasilAksi {
+  if (!masuk.manajer) return gagal(masuk, 'Cabang ini belum punya manajer.');
+  const s = structuredClone(masuk);
+  s.manajer = false;
+  catat(s, `Manajer cabang ${infoLokasi(s.lokasi).nama} diberhentikan.`);
+  return { state: s, pesan: 'Manajer diberhentikan.' };
+}
+
+/** Manajer memperbaiki mesin rusak dan menservis mesin yang sangat aus. */
+function manajerRawat(s: SimulasiState): void {
+  for (const m of s.mesin) {
+    if (m.rusak) {
+      const biaya = BIAYA_PERBAIKAN * m.level;
+      if (s.uang < biaya) continue;
+      s.uang -= biaya;
+      s.biayaDibayar += biaya;
+      catatKeluar(s, biaya);
+      m.rusak = false;
+      m.aus = Math.round((m.aus ?? 0) * 0.5);
+      catat(s, `Manajer memanggil teknisi: ${NAMA_MESIN[m.jenis].toLowerCase()} ${m.id} diperbaiki, Rp ${biaya.toLocaleString('id-ID')}.`);
+    } else if (m.pesananId === null && kondisiMesin(m) < 35) {
+      const biaya = biayaServis(m);
+      if (s.uang < biaya * 3) continue;
+      s.uang -= biaya;
+      s.biayaDibayar += biaya;
+      catatKeluar(s, biaya);
+      m.aus = 0;
+      catat(s, `Manajer menservis ${NAMA_MESIN[m.jenis].toLowerCase()} ${m.id}, Rp ${biaya.toLocaleString('id-ID')}.`);
+    }
+  }
+}
+
+/** Pagi hari manajer merekrut staf yang kurang, selama kas cukup aman. */
+function manajerPagi(s: SimulasiState): void {
+  for (const peran of ['laundry', 'antar', 'kasir'] as PeranStaf[]) {
+    while (jumlahStaf(s, peran) < Math.min(butuhStaf(s, peran), maksStaf(s, peran)) && s.uang >= HARGA_REKRUT * 3) {
+      const kunci = peran === 'laundry' ? 'stafLaundry' : peran === 'antar' ? 'stafAntar' : 'stafKasir';
+      s.uang -= HARGA_REKRUT;
+      s.biayaDibayar += HARGA_REKRUT;
+      catatKeluar(s, HARGA_REKRUT);
+      s[kunci] = (s[kunci] ?? 0) + 1;
+      s.sifat[peran].push(sifatAcak(s));
+      if (peran === 'antar') s.kurirBebas.push(s.menit);
+      catat(s, `Manajer merekrut ${NAMA_PERAN[peran].toLowerCase()}.`);
+    }
+  }
+}
+
+export function aksiBeliGedung(masuk: SimulasiState, kredit: boolean): HasilAksi {
+  if (masuk.milik) return gagal(masuk, 'Gedung cabang ini sudah milik sendiri.');
+  if ((masuk.kpr ?? []).some((k) => k.lokasi === masuk.lokasi)) return gagal(masuk, 'Gedung ini masih dicicil.');
+  const harga = hargaGedung(masuk.lokasi);
+  const bayar = kredit ? Math.round(harga * DP_KPR) : harga;
+  if (masuk.uang < bayar) return gagal(masuk, kredit ? `Uang muka ${rupiahKecil(bayar)} belum cukup.` : 'Uang tidak cukup untuk membeli gedung.');
+  const s = structuredClone(masuk);
+  s.uang -= bayar;
+  s.biayaDibayar += bayar;
+  catatKeluar(s, bayar);
+  s.milik = true;
+  const nama = infoLokasi(s.lokasi).nama;
+  if (kredit) {
+    const sisa = Math.round((harga - bayar) * (1 + BUNGA_KPR));
+    const cicilan = Math.ceil(sisa / TENOR_KPR / 1000) * 1000;
+    s.kpr.push({ lokasi: s.lokasi, sisa, cicilan });
+    catat(s, `Gedung ${nama} dibeli dengan KPR. Uang muka Rp ${bayar.toLocaleString('id-ID')}, cicilan Rp ${cicilan.toLocaleString('id-ID')} per hari selama ${TENOR_KPR} hari.`);
+    return { state: s, pesan: `Gedung dibeli dengan KPR. Sewa berhenti, cicilan ${rupiahKecil(cicilan)} per hari.` };
+  }
+  catat(s, `Gedung ${nama} dibeli tunai Rp ${harga.toLocaleString('id-ID')}. Tidak ada sewa lagi.`);
+  return { state: s, pesan: 'Gedung milik sendiri. Sewa berhenti.' };
+}
+
+/** Cicilan KPR semua cabang, dibayar saat tutup. Bila kas kurang, sisanya jadi utang. */
+function bayarKpr(s: SimulasiState): number {
+  let total = 0;
+  for (const k of s.kpr ?? []) {
+    const bayar = Math.min(k.cicilan, k.sisa);
+    k.sisa -= bayar;
+    total += bayar;
+  }
+  if (total > 0) {
+    const tunai = Math.min(Math.max(0, s.uang), total);
+    s.uang -= tunai;
+    s.utang += total - tunai;
+    s.biayaDibayar += tunai;
+    catatKeluar(s, tunai);
+    catat(s, `Cicilan KPR Rp ${total.toLocaleString('id-ID')} dibayar.`);
+  }
+  for (const k of (s.kpr ?? []).filter((x) => x.sisa <= 0)) catat(s, `KPR gedung ${infoLokasi(k.lokasi).nama} lunas.`);
+  s.kpr = (s.kpr ?? []).filter((x) => x.sisa > 0);
+  return total;
+}
+
+export function aksiPasangHijau(masuk: SimulasiState, id: 'surya' | 'hemat' | 'jemur'): HasilAksi {
+  const h = HIJAU.find((x) => x.id === id);
+  if (!h) return gagal(masuk, 'Peralatan tidak dikenal.');
+  if (masuk.hijau[id]) return gagal(masuk, `${h.nama} sudah terpasang.`);
+  if (masuk.uang < h.harga) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= h.harga;
+  s.biayaDibayar += h.harga;
+  catatKeluar(s, h.harga);
+  s.hijau[id] = true;
+  catat(s, `${h.nama} dipasang di cabang ${infoLokasi(s.lokasi).nama}.`);
+  const lengkap = s.hijau.surya && s.hijau.hemat && s.hijau.jemur;
+  return { state: s, pesan: lengkap ? `${h.nama} terpasang. Cabang ini sekarang laundry hijau: pelanggan memberi bintang lebih.` : `${h.nama} terpasang. ${h.ket}` };
+}
+
+/** Cabang dengan semua peralatan hijau mendapat label ramah lingkungan. */
+export function cabangHijau(s: Pick<SimulasiState, 'hijau'>): boolean {
+  return !!s.hijau && s.hijau.surya && s.hijau.hemat && s.hijau.jemur;
+}
+
+export function aksiBeliMobil(masuk: SimulasiState): HasilAksi {
+  if (masuk.kendaraan === 'mobil') return gagal(masuk, 'Cabang ini sudah punya mobil box.');
+  if (masuk.uang < HARGA_MOBIL) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_MOBIL;
+  s.biayaDibayar += HARGA_MOBIL;
+  catatKeluar(s, HARGA_MOBIL);
+  s.kendaraan = 'mobil';
+  catat(s, `Mobil box untuk cabang ${infoLokasi(s.lokasi).nama}. Sekali jalan bisa membawa ${MUATAN_MOBIL} pesanan.`);
+  return { state: s, pesan: `Mobil box siap. Kurir membawa sampai ${MUATAN_MOBIL} pesanan sekali jalan.` };
+}
+
+export function aksiAturOjol(masuk: SimulasiState, nyala: boolean): HasilAksi {
+  const s = structuredClone(masuk);
+  s.ojol = nyala;
+  return { state: s, pesan: nyala ? `Ojek online mengantar pesanan di cabang tanpa kurir, ${rupiahKecil(ONGKIR_OJOL)} per pesanan.` : 'Ojek online tidak dipakai lagi.' };
+}
+
+function bayarBensin(s: SimulasiState): void {
+  const biaya = Math.round(BENSIN[s.kendaraan ?? 'motor'] * (s.indeks ?? 1));
+  s.uang -= biaya;
+  s.biayaDibayar += biaya;
+  catatKeluar(s, biaya);
+}
+
+/** Pajak UMKM 0,5% dari omzet bulan lalu, ditarik otomatis tiap tanggal 1. */
+function tarikPajak(s: SimulasiState): number {
+  const pajak = Math.round(((s.omzetBulan ?? 0) * PAJAK_UMKM) / 100) * 100;
+  s.omzetBulan = 0;
+  if (pajak <= 0) return 0;
+  const tunai = Math.min(Math.max(0, s.uang), pajak);
+  s.uang -= tunai;
+  s.utang += pajak - tunai;
+  s.biayaDibayar += tunai;
+  s.pajakDibayar = (s.pajakDibayar ?? 0) + pajak;
+  catatKeluar(s, tunai);
+  catat(s, `Pajak UMKM 0,5% dari omzet bulan lalu dibayar: Rp ${pajak.toLocaleString('id-ID')}.`);
+  return pajak;
+}
+
+/** Pekerjaan pagi untuk fitur usaha lanjutan. */
+function pagiUsaha(s: SimulasiState): void {
+  const h = hari(s.menit);
+  const kal = kalender(h);
+  if (kal.tanggal === 1 && h > 1) {
+    tarikPajak(s);
+    naikInflasi(s);
+  }
+  for (const c of daftarCabang(s)) {
+    if (c.manajer) diCabang(s, c.lokasi, () => manajerPagi(s));
+  }
+  pagiKota(s);
+}
+
+
+/* ================================================================== */
+/* Ponsel dan kota: chat, media sosial, order online, banjir, inflasi */
+/* ================================================================== */
+
+export const PELUANG_ONLINE = 0.25;
+export const KOMISI_ONLINE = 0.15;
+export const BIAYA_GABUNG_ONLINE = 500000;
+export const PREMI_ASURANSI = 40000;
+export const RAWAN_BANJIR = ['pinggiran', 'sawah', 'perumahan', 'danau', 'perumahan-baru'];
+export const NYAMAN_KUCING = 8;
+export const HARGA_KUCING = 600000;
+
+const PESAN_PUAS: Record<string, string> = {
+  ningsih: 'Mbak, cuciannya wangi banget! Nanti saya ceritain ke ibu-ibu arisan ya.',
+  arif: 'Makasih kak, kemejanya rapi. Dosen pembimbing sampai muji 😄',
+  darto: 'Alhamdulillah batiknya aman. Laundry-mu memang juara.',
+  vina: 'Udah aku post di story ya! Followers-ku pada nanya alamatnya.',
+  slamet: 'Terima kasih, nak. Sarungnya seperti baru lagi.',
+};
+
+const PERMINTAAN_CHAT: Record<string, { kain: string; teks: string }> = {
+  ningsih: { kain: 'Seprai dan sarung bantal', teks: 'Mbak, bisa jemput seprai di rumah? Ada tamu dari kampung besok.' },
+  arif: { kain: 'Kemeja sidang', teks: 'Kak, besok sidang skripsi. Bisa cuci kilat kemeja saya? Diantar ke kos ya.' },
+  darto: { kain: 'Kain batik pameran', teks: 'Assalamualaikum, saya mau titip kain batik untuk pameran. Tolong dijemput.' },
+  vina: { kain: 'Gaun pesta', teks: 'Kak, aku ada endorse besok. Gaunnya tolong dicuci dan diantar ya!' },
+  slamet: { kain: 'Sarung dan peci', teks: 'Nak, cucian kakek sudah menumpuk. Bisa dijemput ke rumah?' },
+};
+
+function kirimChat(s: SimulasiState, dari: string, tokoh: string | null, teks: string, pesanan: PesanChat['pesanan']): void {
+  if (!Array.isArray(s.chat)) s.chat = [];
+  s.idChat = (s.idChat ?? 0) + 1;
+  s.chat.unshift({ id: s.idChat, dari, tokoh, teks, hari: hari(s.menit), dibaca: false, pesanan, status: pesanan ? 'baru' : 'info' });
+  s.chat = s.chat.slice(0, 40);
+}
+
+export function chatBelumDibaca(s: SimulasiState): number {
+  return (s.chat ?? []).filter((c) => !c.dibaca || c.status === 'baru').length;
+}
+
+export function aksiBacaChat(masuk: SimulasiState): HasilAksi {
+  if (!(masuk.chat ?? []).some((c) => !c.dibaca)) return { state: masuk, pesan: '' };
+  const s = structuredClone(masuk);
+  for (const c of s.chat) c.dibaca = true;
+  return { state: s, pesan: '' };
+}
+
+/** Terima permintaan cucian dari chat: pesanan langsung masuk antrean dan diantar. */
+export function aksiJawabChat(masuk: SimulasiState, id: number, terima: boolean): HasilAksi {
+  const c = (masuk.chat ?? []).find((x) => x.id === id);
+  if (!c || !c.pesanan || c.status !== 'baru') return gagal(masuk, 'Pesan ini sudah dijawab.');
+  const s = structuredClone(masuk);
+  const cc = s.chat.find((x) => x.id === id)!;
+  cc.dibaca = true;
+  if (!terima) {
+    cc.status = 'ditolak';
+    kirimChat(s, cc.dari, cc.tokoh, 'Oh, nggak apa-apa. Lain kali ya.', null);
+    return { state: s, pesan: `Permintaan ${cc.dari} ditolak dengan sopan.` };
+  }
+  cc.status = 'diterima';
+  const p = buatPesanan(s);
+  const q = cc.pesanan!;
+  Object.assign(p, {
+    nama: cc.dari, tokoh: cc.tokoh, kain: q.kain, ikon: 'gantungan', kg: q.kg, harga: q.harga, diantar: q.diantar,
+    noda: 1, kilat: false, khusus: null, minLevel: 1, putaranCuci: 1, online: false, langganan: false, member: false,
+    status: 'antrian', tenggat: s.menit + Math.max(300, 160 + q.kg * 20),
+  });
+  s.pesanan.push(p);
+  catat(s, `Pesanan lewat chat dari ${cc.dari}: ${q.kain} ${q.kg} kg, Rp ${q.harga.toLocaleString('id-ID')}.`);
+  kirimChat(s, cc.dari, cc.tokoh, 'Siap, terima kasih! 🙏', null);
+  return { state: s, pesan: `Pesanan ${cc.dari} masuk antrean.` };
+}
+
+/** Media sosial: posting menambah pengikut; pengikut menambah pelanggan. */
+export const POSTING = [
+  { id: 'foto', nama: 'Foto hasil cucian', biaya: 0, dasar: 20, acak: 40, viral: 0.05 },
+  { id: 'promo', nama: 'Iklan promo', biaya: 200000, dasar: 90, acak: 120, viral: 0.08 },
+  { id: 'giveaway', nama: 'Giveaway voucher', biaya: 1000000, dasar: 320, acak: 400, viral: 0.12 },
+] as const;
+
+export function faktorMedsos(s: SimulasiState): number {
+  return 1 + Math.min(0.3, (s.pengikut ?? 0) / 8000);
+}
+
+export function aksiPosting(masuk: SimulasiState, id: string): HasilAksi {
+  const p = POSTING.find((x) => x.id === id);
+  if (!p) return gagal(masuk, 'Jenis posting tidak ada.');
+  const h = hari(masuk.menit);
+  if ((masuk.postingHari ?? {})[id] === h) return gagal(masuk, 'Jenis posting ini sudah dipakai hari ini. Coba lagi besok.');
+  if (masuk.uang < p.biaya) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= p.biaya;
+  if (p.biaya > 0) {
+    s.biayaDibayar += p.biaya;
+    catatKeluar(s, p.biaya);
+  }
+  s.postingHari = { ...(s.postingHari ?? {}), [id]: h };
+  let tambah = Math.round((p.dasar + acak(s) * p.acak) * (0.5 + s.reputasi / 100));
+  const viral = acak(s) < p.viral;
+  if (viral) {
+    tambah *= 3;
+    s.reputasi = jepit(s.reputasi + 2, 0, 100);
+  }
+  s.pengikut = (s.pengikut ?? 0) + tambah;
+  catat(s, `${p.nama} diunggah. Pengikut +${tambah}${viral ? ', viral! Reputasi +2' : ''}.`);
+  return { state: s, pesan: viral ? `Postinganmu viral! Pengikut +${tambah}, reputasi +2.` : `Pengikut +${tambah}. Total ${s.pengikut.toLocaleString('id-ID')}.` };
+}
+
+/** Rating aplikasi order online, 0 bila belum ada ulasan. */
+export function ratingOnline(s: SimulasiState): number {
+  const o = s.online;
+  return o && o.ratingJumlah > 0 ? o.ratingTotal / o.ratingJumlah : 0;
+}
+
+export function faktorOnline(s: SimulasiState): number {
+  if (!s.online?.aktif) return 1;
+  const r = ratingOnline(s);
+  return s.online.ratingJumlah >= 5 && r < 3.5 ? 0.95 : 1.15;
+}
+
+export function aksiGabungOnline(masuk: SimulasiState, gabung: boolean): HasilAksi {
+  if (gabung) {
+    if (masuk.online?.aktif) return gagal(masuk, 'Sudah terdaftar di aplikasi.');
+    if (masuk.uang < BIAYA_GABUNG_ONLINE) return gagal(masuk, 'Uang tidak cukup untuk biaya pendaftaran.');
+  }
+  const s = structuredClone(masuk);
+  if (gabung) {
+    s.uang -= BIAYA_GABUNG_ONLINE;
+    s.biayaDibayar += BIAYA_GABUNG_ONLINE;
+    catatKeluar(s, BIAYA_GABUNG_ONLINE);
+  }
+  s.online = { ...(s.online ?? { ratingTotal: 0, ratingJumlah: 0 }), aktif: gabung };
+  catat(s, gabung ? 'Laundry-mu terdaftar di aplikasi CuciKu. Pesanan online mulai masuk.' : 'Laundry-mu keluar dari aplikasi CuciKu.');
+  return { state: s, pesan: gabung ? 'Terdaftar di CuciKu. Pesanan online kena komisi 15%.' : 'Keluar dari aplikasi order online.' };
+}
+
+export function aksiAturAsuransi(masuk: SimulasiState, nyala: boolean): HasilAksi {
+  const s = structuredClone(masuk);
+  s.asuransi = nyala;
+  return { state: s, pesan: nyala ? `Asuransi aktif, premi ${rupiahKecil(PREMI_ASURANSI)} per cabang per hari.` : 'Asuransi dihentikan.' };
+}
+
+function bayarAsuransi(s: SimulasiState): number {
+  if (!s.asuransi) return 0;
+  const premi = Math.round(PREMI_ASURANSI * s.cabang.length * (s.indeks ?? 1));
+  s.uang -= premi;
+  s.biayaDibayar += premi;
+  catatKeluar(s, premi);
+  return premi;
+}
+
+/** Banjir di musim hujan: satu kawasan rendah tutup sehari, mesin bisa rusak terendam. */
+export function mulaiBanjir(s: SimulasiState): void {
+  // Separuh kejadian mengenai cabang milik pemain di kawasan rawan, supaya asuransi terasa gunanya.
+  const milik = RAWAN_BANJIR.filter((l) => cabangDi(s, l) >= 0);
+  const daftar = milik.length > 0 && acak(s) < 0.5 ? milik : RAWAN_BANJIR;
+  const lokasi = daftar[Math.floor(acak(s) * daftar.length)];
+  s.banjir = { lokasi, sisa: MENIT_BUKA };
+  const nama = infoLokasi(lokasi).nama;
+  const ada = diCabang(s, lokasi, () => {
+    let rusak = 0;
+    let nilai = 0;
+    for (const m of s.mesin) {
+      if (acak(s) >= 0.4) continue;
+      if (m.pesananId !== null) {
+        const p = s.pesanan.find((x) => x.id === m.pesananId);
+        if (p) { p.status = 'antrian'; p.mesinId = null; }
+        lepas(m);
+      }
+      m.rusak = true;
+      rusak += 1;
+      nilai += BIAYA_PERBAIKAN * m.level;
+    }
+    if (rusak > 0 && s.asuransi) {
+      for (const m of s.mesin) m.rusak = false;
+      catat(s, `Banjir merendam ${rusak} mesin. Asuransi menanggung perbaikan Rp ${nilai.toLocaleString('id-ID')}.`);
+    } else if (rusak > 0) {
+      catat(s, `Banjir merendam ${rusak} mesin dan merusaknya. Tanpa asuransi, perbaikan Rp ${nilai.toLocaleString('id-ID')} harus dibayar sendiri.`);
+    }
+  });
+  catat(s, `Banjir melanda ${nama}. ${ada ? 'Cabangmu di sana tutup hari ini.' : 'Untung belum ada cabangmu di sana.'}`);
+}
+
+function naikInflasi(s: SimulasiState): void {
+  const naik = 0.002 + acak(s) * 0.004;
+  s.indeks = Math.round((s.indeks ?? 1) * (1 + naik) * 10000) / 10000;
+  catat(s, `Harga-harga naik ${(naik * 100).toFixed(1).replace('.', ',')}% bulan ini. Tarif cucian, deterjen, gaji, dan tagihan ikut menyesuaikan.`);
+}
+
+/** Inflasi tahunan perkiraan dari indeks: 12 bulan permainan. */
+export function inflasiTahunan(s: SimulasiState): number {
+  const bulan = Math.max(1, Math.floor((hari(s.menit) - 1) / PANJANG_BULAN));
+  return Math.pow(s.indeks ?? 1, 12 / bulan) - 1;
+}
+
+/** Pagi hari di kota: chat pelanggan, pengikut, banjir, dan lomba 17-an. */
+function pagiKota(s: SimulasiState): void {
+  const h = hari(s.menit);
+  const kal = kalender(h);
+  for (const c of s.chat ?? []) if (c.status === 'baru' && c.hari < h - 1) c.status = 'kedaluwarsa';
+  s.pengikut = Math.floor((s.pengikut ?? 0) * 0.99);
+  // Pelanggan unik yang pernah datang sesekali memesan lewat chat.
+  for (const t of TOKOH) {
+    const k = s.tokohKunjungan?.[t.id] ?? 0;
+    if (k <= 0 || acak(s) >= 0.18) continue;
+    const minta = PERMINTAAN_CHAT[t.id];
+    const kg = 2 + Math.floor(acak(s) * 5);
+    const harga = Math.round((kg * 60000 * (s.indeks ?? 1)) / 1000) * 1000;
+    kirimChat(s, t.nama, t.id, minta.teks, { kg, harga, kain: minta.kain, diantar: true });
+  }
+  s.banjir = null;
+  if (kal.musim === 'hujan' && acak(s) < 0.08) mulaiBanjir(s);
+  if (kal.besar?.id === 'agustusan' && kal.tanggal === 17) {
+    if (s.reputasi >= 70) {
+      const hadiah = Math.round(2000000 * (s.indeks ?? 1));
+      s.uang += hadiah;
+      catatMasuk(s, hadiah);
+      s.reputasi = jepit(s.reputasi + 3, 0, 100);
+      catat(s, `Juara lomba kebersihan 17-an antar laundry! Hadiah Rp ${hadiah.toLocaleString('id-ID')} dan reputasi +3.`);
+    } else {
+      s.reputasi = jepit(s.reputasi + 1, 0, 100);
+      catat(s, 'Ikut lomba 17-an antar laundry. Belum juara, tapi warga senang, reputasi +1.');
+    }
+  }
+}
+
+/* ================================================================== */
+/* Mini-game, kustomisasi, kucing toko, dan warisan (prestise)        */
+/* ================================================================== */
+
+/** Gosok noda: skor 0–1 dari mini-game. Skor tinggi mengurangi noda sebelum dicuci. */
+export function aksiGosokNoda(masuk: SimulasiState, id: number, skor: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'antrian' || p.fase !== 0) return gagal(masuk, 'Hanya pesanan yang belum dicuci yang bisa digosok.');
+  if (p.digosok) return gagal(masuk, 'Noda pesanan ini sudah digosok.');
+  if (p.noda <= 0) return gagal(masuk, 'Tidak ada noda.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  q.digosok = true;
+  const kurang = skor >= 0.9 ? 2 : skor >= 0.5 ? 1 : 0;
+  q.noda = Math.max(0, q.noda - kurang);
+  catat(s, kurang > 0 ? `Noda ${q.nama} digosok manual, tinggal ${q.noda}.` : `Noda ${q.nama} terlalu membandel.`);
+  return { state: s, pesan: kurang > 0 ? `Noda berkurang ${kurang}. Sisa noda ${q.noda}.` : 'Gosokan kurang kuat, noda masih sama.' };
+}
+
+/** Lipat rapi: skor 0–1 dari mini-game. Lipatan rapi menambah bintang. */
+export function aksiLipatRapi(masuk: SimulasiState, id: number, skor: number): HasilAksi {
+  const p = masuk.pesanan.find((x) => x.id === id);
+  if (!p || p.status !== 'siap') return gagal(masuk, 'Hanya pesanan yang sudah siap yang bisa dilipat ulang.');
+  if (p.rapi) return gagal(masuk, 'Pesanan ini sudah dilipat rapi.');
+  const s = structuredClone(masuk);
+  const q = s.pesanan.find((x) => x.id === id)!;
+  if (skor >= 0.6) {
+    q.rapi = true;
+    return { state: s, pesan: 'Lipatannya rapi sekali. Pelanggan akan memberi bintang lebih.' };
+  }
+  return { state: s, pesan: 'Lipatannya biasa saja. Coba lagi.' };
+}
+
+/** Pilihan warna toko. */
+export const WARNA_TOKO = {
+  dinding: [0xf1e6d2, 0xdde7ee, 0xe4edd6, 0xf3dbc6, 0xf6d6e0, 0xe0dcf2, 0xfff2c2],
+  lantai: [0xe9dfcd, 0xd8d2c8, 0xc9b49a, 0xbfd3d8, 0xd9c4c4, 0xa9b8a0],
+  seragam: [0x2f8f8a, 0x4d6fa8, 0x8a4d8f, 0x5f8a3a, 0xd65a4a, 0xe0a83c, 0x3a3c44],
+} as const;
+export const HARGA_GANTI_GAYA = 250000;
+
+export function aksiUbahGaya(masuk: SimulasiState, bagian: 'dinding' | 'lantai' | 'seragam', warna: number): HasilAksi {
+  if (!(WARNA_TOKO[bagian] as readonly number[]).includes(warna)) return gagal(masuk, 'Warna tidak tersedia.');
+  if (masuk.gaya?.[bagian] === warna) return gagal(masuk, 'Warna itu sudah dipakai.');
+  if (masuk.uang < HARGA_GANTI_GAYA) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_GANTI_GAYA;
+  s.biayaDibayar += HARGA_GANTI_GAYA;
+  catatKeluar(s, HARGA_GANTI_GAYA);
+  s.gaya = { ...(s.gaya ?? { dinding: null, lantai: null, seragam: null }), [bagian]: warna };
+  const nama = bagian === 'dinding' ? 'Dinding dicat ulang' : bagian === 'lantai' ? 'Lantai diganti' : 'Seragam staf baru';
+  catat(s, `${nama} di cabang ${infoLokasi(s.lokasi).nama}.`);
+  return { state: s, pesan: `${nama}.` };
+}
+
+export function aksiBeliKucing(masuk: SimulasiState): HasilAksi {
+  if (masuk.kucing) return gagal(masuk, 'Cabang ini sudah punya kucing.');
+  if (masuk.uang < HARGA_KUCING) return gagal(masuk, 'Uang tidak cukup.');
+  const s = structuredClone(masuk);
+  s.uang -= HARGA_KUCING;
+  s.biayaDibayar += HARGA_KUCING;
+  catatKeluar(s, HARGA_KUCING);
+  s.kucing = true;
+  catat(s, `Seekor kucing oranye diadopsi di cabang ${infoLokasi(s.lokasi).nama}. Pelanggan betah menunggu.`);
+  return { state: s, pesan: `Kucing toko datang! Kenyamanan +${NYAMAN_KUCING}.` };
+}
+
+/* ---------- Warisan: jual usaha lalu mulai lagi ---------- */
+
+export const LEVEL_JUAL_USAHA = 10;
+export const NILAI_PER_POIN = 10000000;
+export const BONUS_PER_POIN = 0.02;
+export const MAKS_BONUS_WARISAN = 0.6;
+
+/** Tambahan pendapatan dari poin warisan. */
+export function bonusWarisan(s: Pick<SimulasiState, 'warisan'>): number {
+  return Math.min(MAKS_BONUS_WARISAN, (s.warisan?.poin ?? 0) * BONUS_PER_POIN);
+}
+
+/** Nilai seluruh usaha bila dijual: kas, lahan, gedung, investasi, dikurangi utang. */
+export function nilaiUsaha(s: SimulasiState): number {
+  const cabang = daftarCabang(s);
+  const lahan = cabang.reduce((t, c) => t + infoLokasi(c.lokasi).harga * 0.7 + (c.milik ? hargaGedung(c.lokasi) * 0.7 : 0), 0);
+  const mesin = cabang.reduce((t, c) => t + c.mesin.reduce((u, m) => u + HARGA_MESIN[m.jenis] * 0.4 * m.level, 0), 0);
+  const investasi = ringkasanInvestasi(s).nilai;
+  const kpr = (s.kpr ?? []).reduce((t, k) => t + k.sisa, 0);
+  return Math.max(0, Math.round(s.uang + lahan + mesin + investasi - s.pinjaman - s.utang - kpr));
+}
+
+export function poinJualUsaha(s: SimulasiState): number {
+  return Math.floor(nilaiUsaha(s) / NILAI_PER_POIN);
+}
+
+export function syaratJualUsaha(s: SimulasiState): string | null {
+  if (level(s) < LEVEL_JUAL_USAHA) return `Butuh level ${LEVEL_JUAL_USAHA}.`;
+  if (s.cabang.length < 3) return 'Butuh minimal 3 cabang.';
+  if (poinJualUsaha(s) < 1) return `Nilai usaha minimal ${rupiahKecil(NILAI_PER_POIN)}.`;
+  return null;
+}
+
+/** Jual seluruh usaha: mulai dari nol dengan poin warisan yang menambah pendapatan dan modal awal. */
+export function aksiJualUsaha(masuk: SimulasiState): HasilAksi {
+  const alasan = syaratJualUsaha(masuk);
+  if (alasan) return gagal(masuk, alasan);
+  const poin = poinJualUsaha(masuk);
+  const nilai = nilaiUsaha(masuk);
+  const s = buatAwal((masuk.benih ^ 0x5bd1e995) >>> 0);
+  s.profil = structuredClone(masuk.profil);
+  s.warisan = { poin: (masuk.warisan?.poin ?? 0) + poin, kali: (masuk.warisan?.kali ?? 0) + 1 };
+  const modal = Math.min(30000000, s.warisan.poin * 1000000);
+  s.uang += modal;
+  catat(s, `Usaha lama terjual senilai Rp ${nilai.toLocaleString('id-ID')}. Poin warisan +${poin} (total ${s.warisan.poin}): pendapatan +${Math.round(bonusWarisan(s) * 100)}% dan modal tambahan Rp ${modal.toLocaleString('id-ID')}.`);
+  return { state: s, pesan: `Usaha terjual! Mulai lagi dengan ${s.warisan.poin} poin warisan.` };
 }
