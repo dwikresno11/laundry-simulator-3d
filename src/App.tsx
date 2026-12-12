@@ -5,6 +5,7 @@ import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
 import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
+import { ambilJarak, gantiKode, kirimJarak, kodeProgres } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -448,6 +449,8 @@ export default function App() {
   const simLama = useRef<SimulasiState | null>(null);
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
   const [notifTerbuka, setNotifTerbuka] = useState(false);
+  const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
+  const [kodeLain, setKodeLain] = useState('');
   const [ubahProfil, setUbahProfil] = useState(false);
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
   const wadah = useRef<HTMLDivElement | null>(null);
@@ -457,6 +460,43 @@ export default function App() {
   const [pilihLahan, setPilihLahan] = useState<string | null>(null);
   const simTerkini = useRef(sim);
   simTerkini.current = sim;
+
+  // Saat halaman dibuka, ambil progres dari database bila lebih baru dari salinan peramban.
+  useEffect(() => {
+    let batal = false;
+    void (async () => {
+      const jarak = await ambilJarak();
+      if (batal) return;
+      let waktuLokal = 0;
+      try {
+        const t = localStorage.getItem(KUNCI);
+        if (t) waktuLokal = (JSON.parse(t) as { waktuNyata?: number }).waktuNyata ?? 0;
+      } catch { /* simpanan lokal rusak, database yang dipakai */ }
+      if (jarak && jarak.sim.versi === 7 && jarak.diperbarui > waktuLokal) {
+        let x = normalisasi(jarak.sim);
+        const lewat = Date.now() - jarak.diperbarui;
+        const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
+        for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
+        setSim(x);
+        setStatusSinkron('tersinkron');
+      } else {
+        setStatusSinkron((await kirimJarak(simTerkini.current)) ? 'tersinkron' : 'gagal');
+      }
+    })();
+    return () => { batal = true; };
+  }, []);
+
+  // Kirim progres berkala dan saat halaman disembunyikan. Gagal jaringan tidak menghentikan permainan.
+  useEffect(() => {
+    const kirim = () => {
+      void kirimJarak(simTerkini.current).then((ok) => setStatusSinkron(ok ? 'tersinkron' : 'gagal'));
+    };
+    const id = window.setInterval(kirim, 10000);
+    const sembunyi = () => { if (document.visibilityState === 'hidden') kirim(); };
+    document.addEventListener('visibilitychange', sembunyi);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', sembunyi); };
+  }, []);
+
   const [kunciAdegan, setKunciAdegan] = useState(0);
   const [tutorial, setTutorial] = useState<number>(() => {
     const t = localStorage.getItem(KUNCI_TUTORIAL);
@@ -2059,7 +2099,7 @@ export default function App() {
               <button className="tombol kecil" onClick={() => { layarPenuhBrowser(); bukaJendela(null); }}>Ganti</button>
             </div>
             <h3 className="sub-judul">Data</h3>
-            <p className="kecil">Progres tersimpan otomatis di peramban ini. Untuk pindah perangkat atau berjaga-jaga, simpan ke berkas atau salin kode simpanan. Login akun butuh server, jadi belum tersedia.</p>
+            <p className="kecil">Progres tersimpan otomatis di peramban ini dan disinkronkan ke database server. Untuk berjaga-jaga, simpan ke berkas atau salin kode simpanan.</p>
             <div className="baris-setelan">
               <span>Berkas simpanan</span>
               <div className="dua-tombol">
@@ -2084,6 +2124,28 @@ export default function App() {
               <div className="dua-tombol">
                 <button className="tombol kecil" onClick={salinKode}>Salin kode</button>
                 <button className="tombol kecil" onClick={tempelKode}>Tempel kode</button>
+              </div>
+            </div>
+            <h3 className="sub-judul">Progres di database</h3>
+            <p className="kecil">Kode progres: <strong>{kodeProgres()}</strong>. Pakai kode yang sama di perangkat lain untuk melanjutkan. Status: {statusSinkron === 'tersinkron' ? 'tersinkron' : statusSinkron === 'gagal' ? 'gagal tersambung, tetap tersimpan di perangkat' : 'menghubungkan'}.</p>
+            <div className="baris-setelan">
+              <span className="kecil">Kode perangkat lain</span>
+              <div className="dua-tombol">
+                <input className="input" aria-label="Kode progres lain" value={kodeLain} maxLength={32} onChange={(e) => setKodeLain(e.target.value)} placeholder="Masukkan kode" />
+                <button className="tombol kecil" onClick={async () => {
+                  if (!gantiKode(kodeLain)) { setPesan('Kode progres tidak valid.'); window.setTimeout(() => setPesan(null), 6000); return; }
+                  const jarak = await ambilJarak();
+                  if (!jarak || jarak.sim.versi !== 7) { setPesan('Progres dengan kode itu belum ada.'); window.setTimeout(() => setPesan(null), 6000); return; }
+                  let x = normalisasi(jarak.sim);
+                  const lewat = Date.now() - jarak.diperbarui;
+                  const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
+                  for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
+                  setSim(x);
+                  setStatusSinkron('tersinkron');
+                  setPesan('Progres dari database dimuat.');
+                  window.setTimeout(() => setPesan(null), 6000);
+                  setJendela(null);
+                }}>Muat progres</button>
               </div>
             </div>
             <div className="baris-setelan">
