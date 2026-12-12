@@ -465,14 +465,15 @@ export default function App() {
   useEffect(() => {
     let batal = false;
     void (async () => {
-      const jarak = await ambilJarak();
-      if (batal) return;
+      const teksLokal = localStorage.getItem(KUNCI);
       let waktuLokal = 0;
       try {
-        const t = localStorage.getItem(KUNCI);
-        if (t) waktuLokal = (JSON.parse(t) as { waktuNyata?: number }).waktuNyata ?? 0;
+        if (teksLokal) waktuLokal = (JSON.parse(teksLokal) as { waktuNyata?: number }).waktuNyata ?? 0;
       } catch { /* simpanan lokal rusak, database yang dipakai */ }
-      if (jarak && jarak.sim.versi === 7 && jarak.diperbarui > waktuLokal) {
+      const jarak = await ambilJarak();
+      if (batal) return;
+      // Perangkat baru belum punya simpanan lokal, jadi progres database selalu menang.
+      if (jarak && jarak.sim.versi === 7 && (teksLokal === null || jarak.diperbarui > waktuLokal)) {
         let x = normalisasi(jarak.sim);
         const lewat = Date.now() - jarak.diperbarui;
         const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
