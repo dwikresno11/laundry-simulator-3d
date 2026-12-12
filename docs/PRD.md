@@ -62,7 +62,7 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 
 **Target harian.** Satu target per hari: selesai 4–7 pesanan, tanpa telat dengan minimal 3 selesai, rata-rata ulasan ≥ 4 dari minimal 3 ulasan, atau pemasukan Rp 1,2–2,1 juta. Hadiah Rp 300–500 ribu dan reputasi +2.
 
-**Level dan pencapaian.** Level naik tiap 5 pesanan selesai. Enam lencana, bilah XP, profil nama pemilik dan nama laundry, reset dengan konfirmasi.
+**Level dan pencapaian.** Level naik tiap 5 pesanan selesai. 36 pencapaian berikon dengan klaim bonus, bilah XP, profil nama pemilik dan nama laundry, reset dengan konfirmasi.
 
 ## Keputusan sulit dan konsekuensi angkanya
 

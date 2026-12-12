@@ -73,6 +73,11 @@ import {
   aksiMulai,
   aksiNaikLevel,
   aksiPerbaiki,
+  aksiPerbaikiSemua,
+  aksiServisSemua,
+  mesinRusak,
+  mesinPerluServis,
+  urutanLencana,
   aksiTerima,
   aksiTolak,
   buatAwal,
@@ -144,6 +149,7 @@ import {
   hargaAmbilAlih,
   faktorSaingan,
 } from './mesin/simulasi';
+import type { IkonLencana as NamaIkonLencana } from './mesin/simulasi';
 import type { Pemasok } from './mesin/tipe';
 
 const KUNCI = 'laundry:simpan:v8';
@@ -408,6 +414,43 @@ function Intro({ ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, onBatal 
         </section>
       )}
     </div>
+  );
+}
+
+/** Ikon garis untuk tiap pencapaian. */
+function IkonLencana({ nama }: { nama: NamaIkonLencana }) {
+  const isi: Record<NamaIkonLencana, ReactNode> = {
+    keranjang: (<><path d="M4 9h16l-1.6 10.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8L4 9Z" /><path d="M8 9l4-5 4 5M9 13v4M12 13v4M15 13v4" /></>),
+    tumpukan: (<><rect x="4" y="14" width="16" height="5" rx="1.5" /><rect x="5.5" y="9" width="13" height="5" rx="1.5" /><rect x="7" y="4" width="10" height="5" rx="1.5" /></>),
+    piala: (<><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" /></>),
+    bintang: (<path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.5Z" />),
+    hati: (<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10Z" />),
+    orang: (<><circle cx="12" cy="7.5" r="3.5" /><path d="M5 20c.6-4 3.3-6 7-6s6.4 2 7 6" /></>),
+    tim: (<><circle cx="9" cy="8" r="3" /><circle cx="16.5" cy="9" r="2.5" /><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5M14.5 14.2c2.6-.4 5.2.9 5.9 4.8" /></>),
+    motor: (<><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><path d="M6 17h5l3-6h3l1 6M14 11l-2-4H9" /></>),
+    kasir: (<><rect x="4" y="11" width="16" height="9" rx="1.5" /><path d="M7 11V6h7v5M8 15h2M12 15h2M16 15h1" /></>),
+    mesin: (<><rect x="5" y="3" width="14" height="18" rx="2.5" /><circle cx="12" cy="13" r="4.5" /><path d="M8 6.5h3" /></>),
+    gerigi: (<><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>),
+    kartu: (<><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h4" /></>),
+    sofa: (<><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3" /><path d="M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3v-5ZM5 17v2M19 17v2" /></>),
+    dompet: (<><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" /><path d="M4 7l11-3v3M16 13h4" /></>),
+    koin: (<><ellipse cx="12" cy="6.5" rx="7" ry="3" /><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" /></>),
+    toko: (<><path d="M4 10l1.5-5h13L20 10" /><path d="M4 10c0 1.4 1.1 2.5 2.7 2.5S9.3 11.4 9.3 10c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.1 2.5 2.6 2.5S20 11.4 20 10M5.5 12.5V20h13v-7.5M10 20v-4h4v4" /></>),
+    gedung: (<><rect x="4" y="8" width="7" height="12" /><rect x="11" y="3" width="9" height="17" /><path d="M7 11h1M7 14h1M14 7h3M14 10h3M14 13h3M14 16h3" /></>),
+    mahkota: (<><path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13L4 8Z" /><path d="M6 20h12" /></>),
+    parfum: (<><rect x="6" y="9" width="12" height="11" rx="3" /><path d="M10 9V6h4v3M12 3v3M16 4l2-1" /></>),
+    ruangan: (<><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10M10 20v-6h4v6" /></>),
+    pedang: (<><path d="M14.5 4H20v5.5L10 19.5 4.5 14 14.5 4Z" /><path d="M7 21l-4-4M8.5 15.5l2 2" /></>),
+    kontrak: (<><path d="M6 3h9l4 4v14H6V3Z" /><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4" /></>),
+    bendera: (<><path d="M5 21V4" /><path d="M5 4h12l-2.5 4L17 12H5" /></>),
+    buku: (<><path d="M4 5a2 2 0 0 1 2-2h6v17H6a2 2 0 0 0-2 2V5Z" /><path d="M20 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2V5Z" /></>),
+    tangan: (<><path d="M3 12l4-4 4 2 3-2 7 5-4 4-3-2-2 2-4-3-2 1-3-3Z" /><path d="M11 10l3 3" /></>),
+    roket: (<><path d="M12 3c3.5 2 5 5.5 5 9l-2.5 3h-5L7 12c0-3.5 1.5-7 5-9Z" /><circle cx="12" cy="9.5" r="1.8" /><path d="M9.5 15L8 20l4-2 4 2-1.5-5" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {isi[nama]}
+    </svg>
   );
 }
 
@@ -1245,6 +1288,27 @@ export default function App() {
                 </button>
               ))}
             </div>
+            {(() => {
+              const rusak = mesinRusak(sim, subTabMesin);
+              const servis = mesinPerluServis(sim, subTabMesin);
+              if (rusak.length < 2 && servis.length < 2) return null;
+              const biayaRusak = rusak.reduce((t, m) => t + BIAYA_PERBAIKAN * m.level, 0);
+              const biayaServisSemua = servis.reduce((t, m) => t + biayaServis(m), 0);
+              return (
+                <div className="aksi-semua">
+                  {rusak.length >= 2 && (
+                    <button className="tombol-utama kecil" onClick={() => beri('perbaiki', aksiPerbaikiSemua(sim, subTabMesin))}>
+                      Perbaiki semua {rusak.length} {NAMA_MESIN[subTabMesin].toLowerCase()} · {singkat(biayaRusak)}
+                    </button>
+                  )}
+                  {servis.length >= 2 && (
+                    <button className="tombol kecil" onClick={() => beri('perbaiki', aksiServisSemua(sim, subTabMesin))}>
+                      Servis semua {servis.length} {NAMA_MESIN[subTabMesin].toLowerCase()} · {singkat(biayaServisSemua)}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
             <div className="grid-kartu">
               {sim.mesin.filter((m) => m.jenis === subTabMesin).map((m) => {
                 const p = sim.pesanan.find((x) => x.id === m.pesananId);
@@ -1364,8 +1428,8 @@ export default function App() {
               </div>
               <div className="baris">
                 <Ikon nama="koin" />
-                <div className="baris-teks"><strong>Parfum level {sim.parfum}</strong><span className="kecil">+8% per level · {rupiah(HARGA_PARFUM)}</span></div>
-                <button className="tombol-utama kecil" onClick={() => beri('beli', aksiBeliParfum(sim))}>Beli</button>
+                <div className="baris-teks"><strong>Parfum level {sim.parfum}{sim.parfum >= 3 ? ' (maks)' : ''}</strong><span className="kecil">{sim.parfum >= 3 ? 'Sudah level tertinggi, +24% per pesanan' : `+8% per level · ${rupiah(HARGA_PARFUM)}`}</span></div>
+                <button className="tombol-utama kecil" disabled={sim.parfum >= 3} onClick={() => beri('beli', aksiBeliParfum(sim))}>{sim.parfum >= 3 ? 'Maks' : 'Beli'}</button>
               </div>
 
             </section>
@@ -2134,23 +2198,17 @@ export default function App() {
               <div><span className="label">Ulasan</span><strong>{rataBintang(sim) === null ? '-' : rataBintang(sim)!.toFixed(1).replace('.', ',')}</strong></div>
               <div><span className="label">Pelanggan tetap</span><strong>{sim.langganan.length}</strong></div>
             </div>
-            <h3 className="sub-judul">Pencapaian {sim.lencanaDiambil.length}/{LENCANA.length} diklaim</h3>
-            <p className="kecil">Tercapai lalu diklik untuk mengambil bonus uang. Siap diklaim: {lencanaSiap(sim)}.</p>
-            <div className="lencana">
-              {LENCANA.map((l) => {
+            <h3 className="sub-judul">Pencapaian {sim.lencanaDiambil.length}/{LENCANA.length}</h3>
+            <div className="grid-lencana">
+              {urutanLencana(sim).map((l) => {
                 const tercapai = l.cek(sim);
                 const diambil = sim.lencanaDiambil.includes(l.id);
+                const siap = tercapai && !diambil;
                 return (
-                  <div className={`lencana-item${tercapai ? ' tercapai' : ''}${diambil ? ' diambil' : ''}`} key={l.id}>
-                    <span>{l.nama}</span>
-                    <span className="kecil">{rupiah(l.hadiah)}</span>
-                    {diambil ? (
-                      <span className="kecil">Sudah diklaim</span>
-                    ) : tercapai ? (
-                      <button className="tombol-utama kecil" onClick={() => beri('hadiah', aksiKlaimLencana(sim, l.id))}>Klaim bonus</button>
-                    ) : (
-                      <span className="kecil">Belum tercapai</span>
-                    )}
+                  <div className={`ubin-lencana${siap ? ' siap' : ''}${diambil ? ' diambil' : ''}${!tercapai ? ' terkunci' : ''}`} key={l.id} title={l.nama}>
+                    <span className="ikon-lencana"><IkonLencana nama={l.ikon} />{diambil && <span className="centang" aria-label="Sudah diklaim">✓</span>}</span>
+                    <span className="nama-lencana">{l.nama}</span>
+                    {siap && <button className="tombol-utama kecil" onClick={() => beri('hadiah', aksiKlaimLencana(sim, l.id))}>Klaim</button>}
                   </div>
                 );
               })}

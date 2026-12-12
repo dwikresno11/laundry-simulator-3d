@@ -210,22 +210,56 @@ function cekNaikLevel(s: SimulasiState): void {
   }
 }
 
-export const LENCANA: Array<{ id: string; nama: string; hadiah: number; cek: (s: SimulasiState) => boolean }> = [
-  { id: 'pertama', hadiah: 150000, nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
-  { id: 'sepuluh', hadiah: 500000, nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
-  { id: 'reputasi', hadiah: 750000, nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
-  { id: 'staf', hadiah: 300000, nama: 'Punya staf laundry', cek: (s) => s.stafLaundry > 0 },
-  { id: 'kurir', hadiah: 300000, nama: 'Punya staf antar', cek: (s) => s.stafAntar > 0 },
-  { id: 'kasir', hadiah: 400000, nama: 'Punya staf kasir', cek: (s) => (s.stafKasir ?? 0) > 0 },
-  { id: 'mesin', hadiah: 600000, nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
-  { id: 'bintang', hadiah: 900000, nama: 'Rata-rata 4,5 bintang', cek: (s) => s.bintangJumlah >= 10 && s.bintangTotal / s.bintangJumlah >= 4.5 },
-  { id: 'member', hadiah: 800000, nama: 'Punya member', cek: (s) => s.langganan.some((p) => p.memberKg > 0) },
-  { id: 'nyaman', hadiah: 500000, nama: 'Ruang tunggu nyaman', cek: (s) => s.dekorasi.length >= 2 },
-  { id: 'bebas-utang', hadiah: 700000, nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
-  { id: 'cabang', hadiah: 1500000, nama: 'Buka cabang', cek: (s) => (s.cabang?.length ?? 1) >= 2 },
-  { id: 'jaringan', hadiah: 3000000, nama: '4 cabang', cek: (s) => (s.cabang?.length ?? 1) >= 4 },
-  { id: 'raja', hadiah: 5000000, nama: 'Raja laundry kota', cek: (s) => (s.cabang?.length ?? 1) >= LOKASI.length },
+/** Ikon garis untuk tiap pencapaian. */
+export type IkonLencana =
+  | 'keranjang' | 'tumpukan' | 'piala' | 'bintang' | 'hati' | 'orang' | 'tim' | 'motor' | 'kasir'
+  | 'mesin' | 'gerigi' | 'kartu' | 'sofa' | 'dompet' | 'koin' | 'toko' | 'gedung' | 'mahkota'
+  | 'parfum' | 'ruangan' | 'pedang' | 'kontrak' | 'bendera' | 'buku' | 'tangan' | 'roket';
+
+export const LENCANA: Array<{ id: string; nama: string; ikon: IkonLencana; hadiah: number; cek: (s: SimulasiState) => boolean }> = [
+  { id: 'pertama', ikon: 'keranjang', hadiah: 150000, nama: 'Pesanan pertama', cek: (s) => s.selesai >= 1 },
+  { id: 'sepuluh', ikon: 'keranjang', hadiah: 500000, nama: '10 pesanan', cek: (s) => s.selesai >= 10 },
+  { id: 'lima-puluh', ikon: 'tumpukan', hadiah: 1000000, nama: '50 pesanan', cek: (s) => s.selesai >= 50 },
+  { id: 'seratus', ikon: 'tumpukan', hadiah: 2000000, nama: '100 pesanan', cek: (s) => s.selesai >= 100 },
+  { id: 'lima-ratus', ikon: 'piala', hadiah: 5000000, nama: '500 pesanan', cek: (s) => s.selesai >= 500 },
+  { id: 'seribu', ikon: 'piala', hadiah: 10000000, nama: '1.000 pesanan', cek: (s) => s.selesai >= 1000 },
+  { id: 'reputasi', ikon: 'hati', hadiah: 750000, nama: 'Reputasi 80', cek: (s) => s.reputasi >= 80 },
+  { id: 'reputasi-95', ikon: 'hati', hadiah: 2500000, nama: 'Reputasi 95', cek: (s) => s.reputasi >= 95 },
+  { id: 'bintang', ikon: 'bintang', hadiah: 900000, nama: 'Rata-rata 4,5 bintang', cek: (s) => s.bintangJumlah >= 10 && s.bintangTotal / s.bintangJumlah >= 4.5 },
+  { id: 'ulasan-100', ikon: 'bintang', hadiah: 1500000, nama: '100 ulasan', cek: (s) => s.bintangJumlah >= 100 },
+  { id: 'level-5', ikon: 'roket', hadiah: 1000000, nama: 'Level 5', cek: (s) => level(s) >= 5 },
+  { id: 'level-10', ikon: 'roket', hadiah: 3000000, nama: 'Level 10', cek: (s) => level(s) >= 10 },
+  { id: 'level-15', ikon: 'roket', hadiah: 6000000, nama: 'Level 15', cek: (s) => level(s) >= 15 },
+  { id: 'staf', ikon: 'orang', hadiah: 300000, nama: 'Punya staf laundry', cek: (s) => s.stafLaundry > 0 },
+  { id: 'kurir', ikon: 'motor', hadiah: 300000, nama: 'Punya staf antar', cek: (s) => s.stafAntar > 0 },
+  { id: 'kasir', ikon: 'kasir', hadiah: 400000, nama: 'Punya staf kasir', cek: (s) => (s.stafKasir ?? 0) > 0 },
+  { id: 'tim-10', ikon: 'tim', hadiah: 2000000, nama: '10 staf', cek: (s) => totalStafSemua(s) >= 10 },
+  { id: 'mesin', ikon: 'mesin', hadiah: 600000, nama: '5 mesin', cek: (s) => s.mesin.length >= 5 },
+  { id: 'mesin-maks', ikon: 'gerigi', hadiah: 1200000, nama: 'Mesin level 3', cek: (s) => s.mesin.some((m) => m.level >= 3) },
+  { id: 'ruangan-maks', ikon: 'ruangan', hadiah: 2000000, nama: 'Ruangan maksimal', cek: (s) => s.ruangan >= MAKS_RUANGAN },
+  { id: 'parfum-maks', ikon: 'parfum', hadiah: 800000, nama: 'Parfum maksimal', cek: (s) => s.parfum >= 3 },
+  { id: 'member', ikon: 'kartu', hadiah: 800000, nama: 'Punya member', cek: (s) => s.langganan.some((p) => p.memberKg > 0) },
+  { id: 'nyaman', ikon: 'sofa', hadiah: 500000, nama: 'Ruang tunggu nyaman', cek: (s) => s.dekorasi.length >= 2 },
+  { id: 'dekorasi-semua', ikon: 'sofa', hadiah: 1500000, nama: 'Semua dekorasi', cek: (s) => DEKORASI.every((d) => s.dekorasi.includes(d.id)) },
+  { id: 'bebas-utang', ikon: 'dompet', hadiah: 700000, nama: 'Bebas utang', cek: (s) => s.utang === 0 && s.pinjaman === 0 && s.selesai >= 3 },
+  { id: 'kas-10', ikon: 'koin', hadiah: 1000000, nama: 'Kas Rp 10 juta', cek: (s) => s.uang >= 10000000 },
+  { id: 'kas-50', ikon: 'koin', hadiah: 3000000, nama: 'Kas Rp 50 juta', cek: (s) => s.uang >= 50000000 },
+  { id: 'kas-100', ikon: 'koin', hadiah: 6000000, nama: 'Kas Rp 100 juta', cek: (s) => s.uang >= 100000000 },
+  { id: 'teman', ikon: 'tangan', hadiah: 1000000, nama: 'Cerita pelanggan tamat', cek: (s) => Object.values(s.tokohKunjungan ?? {}).some((k) => k >= 4) },
+  { id: 'kontrak', ikon: 'kontrak', hadiah: 1500000, nama: 'Kontrak B2B tuntas', cek: (s) => (s.kontrakSelesai ?? 0) >= 1 },
+  { id: 'saingan', ikon: 'pedang', hadiah: 2000000, nama: 'Kalahkan saingan', cek: (s) => (s.sainganKalah ?? 0) >= 1 },
+  { id: 'cabang', ikon: 'toko', hadiah: 1500000, nama: 'Buka cabang', cek: (s) => (s.cabang?.length ?? 1) >= 2 },
+  { id: 'jaringan', ikon: 'gedung', hadiah: 3000000, nama: '4 cabang', cek: (s) => (s.cabang?.length ?? 1) >= 4 },
+  { id: 'waralaba', ikon: 'bendera', hadiah: 4000000, nama: 'Waralaba pertama', cek: (s) => (s.waralabaTotal ?? 0) >= 1 },
+  { id: 'tamat', ikon: 'buku', hadiah: 5000000, nama: 'Cerita tamat', cek: (s) => (s.misi ?? 0) >= MISI.length },
+  { id: 'raja', ikon: 'mahkota', hadiah: 5000000, nama: 'Raja laundry kota', cek: (s) => (s.cabang?.length ?? 1) >= LOKASI.length },
 ];
+
+/** Pencapaian diurutkan: siap diklaim di depan, lalu yang belum tercapai, yang sudah diklaim paling belakang. */
+export function urutanLencana(s: SimulasiState): typeof LENCANA {
+  const nilai = (l: (typeof LENCANA)[number]) => ((s.lencanaDiambil ?? []).includes(l.id) ? 2 : l.cek(s) ? 0 : 1);
+  return LENCANA.map((l, i) => ({ l, i })).sort((a, b) => nilai(a.l) - nilai(b.l) || a.i - b.i).map((x) => x.l);
+}
 
 /* ---------- Cabang dan jumlah staf ---------- */
 
@@ -1377,6 +1411,67 @@ export function aksiPerbaiki(masuk: SimulasiState, id: number): HasilAksi {
   catatKeluar(s, biaya);
   catat(s, `${NAMA_MESIN[mm.jenis]} nomor ${mm.id} diperbaiki seharga Rp ${biaya.toLocaleString('id-ID')}.`);
   return { state: s, pesan: 'Mesin bisa dipakai lagi.' };
+}
+
+/** Mesin satu jenis di cabang aktif yang rusak. */
+export function mesinRusak(s: SimulasiState, jenis: JenisMesin): Mesin[] {
+  return s.mesin.filter((m) => m.jenis === jenis && m.rusak);
+}
+
+/** Mesin satu jenis yang bisa diservis sekarang: tidak rusak, tidak dipakai, dan sudah aus. */
+export function mesinPerluServis(s: SimulasiState, jenis: JenisMesin): Mesin[] {
+  return s.mesin.filter((m) => m.jenis === jenis && !m.rusak && m.pesananId === null && (m.aus ?? 0) > 0);
+}
+
+/** Perbaiki semua mesin rusak satu jenis. Bila uang kurang, yang termurah diperbaiki lebih dulu. */
+export function aksiPerbaikiSemua(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {
+  const daftar = mesinRusak(masuk, jenis).sort((a, b) => a.level - b.level);
+  if (daftar.length === 0) return gagal(masuk, `Tidak ada ${NAMA_MESIN[jenis].toLowerCase()} yang rusak.`);
+  if (masuk.uang < BIAYA_PERBAIKAN * daftar[0].level) return gagal(masuk, 'Uang tidak cukup untuk perbaikan.');
+  const s = structuredClone(masuk);
+  let total = 0;
+  let jumlah = 0;
+  for (const d of daftar) {
+    const biaya = BIAYA_PERBAIKAN * d.level;
+    if (s.uang < biaya) break;
+    const m = s.mesin.find((x) => x.id === d.id)!;
+    s.uang -= biaya;
+    s.biayaDibayar += biaya;
+    catatKeluar(s, biaya);
+    m.rusak = false;
+    m.aus = Math.round((m.aus ?? 0) * 0.5);
+    total += biaya;
+    jumlah += 1;
+  }
+  const nama = NAMA_MESIN[jenis].toLowerCase();
+  catat(s, `${jumlah} ${nama} diperbaiki sekaligus seharga Rp ${total.toLocaleString('id-ID')}.`);
+  const sisa = daftar.length - jumlah;
+  return { state: s, pesan: sisa > 0 ? `${jumlah} dari ${daftar.length} ${nama} diperbaiki. Uang kurang untuk ${sisa} lagi.` : `${jumlah} ${nama} diperbaiki sekaligus.` };
+}
+
+/** Servis semua mesin satu jenis yang sedang menganggur dan aus. */
+export function aksiServisSemua(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {
+  const daftar = mesinPerluServis(masuk, jenis).sort((a, b) => biayaServis(a) - biayaServis(b));
+  if (daftar.length === 0) return gagal(masuk, `Tidak ada ${NAMA_MESIN[jenis].toLowerCase()} yang perlu diservis.`);
+  if (masuk.uang < biayaServis(daftar[0])) return gagal(masuk, 'Uang tidak cukup untuk servis.');
+  const s = structuredClone(masuk);
+  let total = 0;
+  let jumlah = 0;
+  for (const d of daftar) {
+    const biaya = biayaServis(d);
+    if (s.uang < biaya) break;
+    const m = s.mesin.find((x) => x.id === d.id)!;
+    s.uang -= biaya;
+    s.biayaDibayar += biaya;
+    catatKeluar(s, biaya);
+    m.aus = 0;
+    total += biaya;
+    jumlah += 1;
+  }
+  const nama = NAMA_MESIN[jenis].toLowerCase();
+  catat(s, `${jumlah} ${nama} diservis sekaligus seharga Rp ${total.toLocaleString('id-ID')}.`);
+  const sisa = daftar.length - jumlah;
+  return { state: s, pesan: sisa > 0 ? `${jumlah} dari ${daftar.length} ${nama} diservis. Uang kurang untuk ${sisa} lagi.` : `${jumlah} ${nama} diservis, kondisi kembali 100%.` };
 }
 
 export function aksiBeliMesin(masuk: SimulasiState, jenis: JenisMesin): HasilAksi {

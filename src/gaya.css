@@ -623,3 +623,29 @@ button.chip { cursor: pointer; }
 .pilihan-sinkron { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .pilihan-sinkron .tombol.lebar { flex-direction: column; align-items: flex-start; text-align: left; min-height: 64px; margin: 0; color: var(--tinta); }
 .pilihan-sinkron .tombol.lebar strong { color: var(--biru); }
+
+/* ---------- Perbaiki/servis semua dan ubin pencapaian ---------- */
+.aksi-semua { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.grid-lencana { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
+.ubin-lencana {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 10px 6px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kertas); min-height: 112px;
+}
+.ikon-lencana {
+  position: relative; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: #e9e3d8; color: var(--tinta-3);
+}
+.ikon-lencana svg { width: 26px; height: 26px; }
+.nama-lencana { font-size: 0.72rem; font-weight: 600; line-height: 1.2; color: var(--tinta-2); }
+.ubin-lencana .tombol-utama { min-height: 32px; padding: 4px 14px; margin-top: auto; }
+.ubin-lencana.terkunci { opacity: 0.5; }
+.ubin-lencana.terkunci .ikon-lencana { filter: grayscale(1); }
+.ubin-lencana.siap { border-color: #d9a53b; background: #fdf6e3; box-shadow: 0 0 0 2px rgba(217, 165, 59, 0.25); }
+.ubin-lencana.siap .ikon-lencana { background: #d9a53b; color: #fff; animation: denyut-lencana 1.6s ease-in-out infinite; }
+@keyframes denyut-lencana { 50% { transform: scale(1.08); } }
+.ubin-lencana.diambil .ikon-lencana { background: var(--biru); color: #fff; }
+.centang {
+  position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--benar); color: #fff; font-size: 0.7rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--kertas);
+}

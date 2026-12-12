@@ -117,13 +117,14 @@ Biaya promosi masuk laporan keuangan hari itu.
 
 - Pinjam bank Rp 2 juta, 5 juta, atau 10 juta, maksimal Rp 20 juta. Plafon kredit naik mengikuti level, reputasi, dan jumlah cabang (mulai Rp 2 juta). Reputasi minimal 30 dan utang tagihan harus lunas. Bunga sederhana 0,05 persen per hari dari sisa pokok, sekitar 18,3 persen per tahun, ditagih saat tutup hari dan tidak menambah pokok. Cicilan pokok otomatis sekitar 60 hari, minimal Rp 100 ribu per hari; bila kas kurang, pokok tidak berkurang dan bunga tetap berjalan. Bisa cicil Rp 500 ribu, Rp 1 juta, atau lunasi semua.
 - Profil bisa diedit: nama pemilik dan nama laundry, tampil di kepala halaman.
-- Level naik progresif: 8 pesanan untuk level 2, 24 untuk level 3, 48 untuk level 4, 80 untuk level 5, dan seterusnya. Tiap kenaikan memberi bonus kas 250 ribu kali kuadrat level (level 2 dapat Rp 1 juta, level 3 Rp 2,25 juta), dibayar sekali. Bilah XP ada di profil. Empat belas pencapaian di menu Profil bisa diklik saat tercapai untuk mengambil bonus uang, dari Rp 150 ribu sampai Rp 5 juta.
+- Level naik progresif: 8 pesanan untuk level 2, 24 untuk level 3, 48 untuk level 4, 80 untuk level 5, dan seterusnya. Tiap kenaikan memberi bonus kas 250 ribu kali kuadrat level (level 2 dapat Rp 1 juta, level 3 Rp 2,25 juta), dibayar sekali. Bilah XP ada di profil. Tiga puluh enam pencapaian di menu Profil, tampil sebagai ubin ikon: yang tercapai tapi belum diklaim paling depan dan berdenyut, yang belum tercapai abu-abu, yang sudah diklaim di belakang dengan tanda centang. Klaim memberi bonus uang dari Rp 150 ribu sampai Rp 10 juta.
 - Reset game dengan konfirmasi, mengembalikan uang, mesin, profil, dan pencapaian ke awal.
 
 ## Biaya operasional
 
 - Listrik dan air mengikuti pemakaian alat. Mesin bekerja kena tarif penuh, mesin menganggur cuma Rp 2 per menit, dan air hanya jalan saat mencuci. Sewa 185 per menit berjalan walau tidak ada pesanan, gaji staf ditagih per hari.
 - Tiap 1440 menit permainan tagihan dibayar dari kas. Bila kas kurang, selisihnya jadi utang dan dicicil otomatis saat ada uang.
+- Di tab Mesin, bila dua mesin atau lebih dari satu jenis rusak atau perlu servis, muncul tombol Perbaiki semua dan Servis semua untuk jenis itu. Bila uang kurang, mesin termurah didahulukan. Parfum yang sudah level 3 tidak bisa dibeli lagi.
 - Pembelian deterjen dan perbaikan mesin juga masuk total biaya. Semua rincian ada di tab Laporan.
 
 ## Aset

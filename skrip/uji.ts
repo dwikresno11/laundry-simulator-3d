@@ -664,6 +664,37 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
   const dobelOk = dobel.state === klaim.state;
   cek('pencapaian diklaim sekali', klaimOk && dobelOk, { klaimOk, dobelOk, siap: F.lencanaSiap(klaim.state) });
 
+  // Urutan pencapaian: siap diklaim di depan, sudah diklaim paling belakang.
+  const u = structuredClone(klaim.state);
+  u.selesai = 60; u.uang = 12000000;
+  const urut = F.urutanLencana(u).map((l) => l.id);
+  const siapIds = F.LENCANA.filter((l) => l.cek(u) && !u.lencanaDiambil.includes(l.id)).map((l) => l.id);
+  const depanSiap = urut.slice(0, siapIds.length).every((id) => siapIds.includes(id));
+  const belakangDiambil = urut[urut.length - 1] === 'pertama';
+  const idUnik = new Set(F.LENCANA.map((l) => l.id)).size === F.LENCANA.length;
+  cek('pencapaian siap klaim di depan', depanSiap && belakangDiambil && idUnik && F.LENCANA.length >= 30, { siap: siapIds.length, depan: urut.slice(0, 4), akhir: urut[urut.length - 1], jumlah: F.LENCANA.length });
+
+  // Perbaiki dan servis semua mesin satu jenis sekaligus.
+  const r = F.buatAwal(4242);
+  r.uang = 50000000; r.ruangan = 3;
+  for (let i = 0; i < 2; i += 1) r.mesin.push({ ...structuredClone(r.mesin.find((m) => m.jenis === 'cuci')!), id: 100 + i });
+  for (const m of r.mesin.filter((x) => x.jenis === 'cuci')) { m.rusak = true; m.pesananId = null; }
+  const jmlRusak = F.mesinRusak(r, 'cuci').length;
+  const biayaRusak = F.mesinRusak(r, 'cuci').reduce((t, m) => t + F.BIAYA_PERBAIKAN * m.level, 0);
+  const rp = F.aksiPerbaikiSemua(r, 'cuci').state;
+  const perbaikiOk = jmlRusak === 3 && F.mesinRusak(rp, 'cuci').length === 0 && rp.uang === r.uang - biayaRusak
+    && rp.mesin.filter((m) => m.jenis !== 'cuci').every((m, i) => m.rusak === r.mesin.filter((x) => x.jenis !== 'cuci')[i].rusak);
+  const miskin = structuredClone(r); miskin.uang = F.BIAYA_PERBAIKAN; // cukup untuk satu mesin level 1
+  const sebagian = F.aksiPerbaikiSemua(miskin, 'cuci');
+  const sebagianOk = F.mesinRusak(sebagian.state, 'cuci').length === 2 && /1 dari 3/.test(sebagian.pesan);
+  for (const m of rp.mesin.filter((x) => x.jenis === 'cuci')) m.aus = 60;
+  const sv = F.aksiServisSemua(rp, 'cuci').state;
+  const servisOk = sv.mesin.filter((m) => m.jenis === 'cuci').every((m) => (m.aus ?? 0) === 0) && sv.uang < rp.uang;
+  cek('perbaiki dan servis semua per jenis', perbaikiOk && sebagianOk && servisOk, { jmlRusak, perbaikiOk, sebagianOk, pesan: sebagian.pesan, servisOk });
+
+  const pf = F.buatAwal(77); pf.uang = 10000000; pf.parfum = 3;
+  cek('parfum maksimal tidak bisa dibeli', F.aksiBeliParfum(pf).state === pf, {});
+
   let naikTarget = 0; let sama = 0;
   for (let i = 0; i < 200; i += 1) {
     const a = F.buatAwal(5000 + i); a.target = null;
