@@ -8,7 +8,7 @@ import { Info, Judul, rupiah, singkat } from './ui';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { ambilJarak, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
+import { akunDariToken, ambilJarak, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -483,6 +483,7 @@ export default function App() {
   const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
   const [cidGoogle, setCidGoogle] = useState('');
   const [akunGoogle, setAkunGoogle] = useState(false);
+  const [akunInfo, setAkunInfo] = useState<AkunGoogle | null>(null);
   const wadahGoogle = useRef<HTMLDivElement | null>(null);
   const [ubahProfil, setUbahProfil] = useState(false);
   const [subTabMesin, setSubTabMesin] = useState<JenisMesin>('cuci');
@@ -543,8 +544,9 @@ export default function App() {
 
   const terimaToken = useRef<(t: string) => void>(() => undefined);
   terimaToken.current = (t: string) => {
-    pakaiToken(t, cidRef.current);
+    pakaiToken(t);
     setAkunGoogle(true);
+    setAkunInfo(akunDariToken(t));
     if (!akunTersinkron.current) {
       akunTersinkron.current = true;
       void sinkronAkun();
@@ -556,8 +558,7 @@ export default function App() {
     void konfigurasiGoogle().then((cid) => {
       cidRef.current = cid;
       setCidGoogle(cid);
-      // Pemain yang pernah masuk dimasukkan lagi diam-diam, tanpa harus membuka Pengaturan.
-      if (cid && ingatGoogle()) void masukDiam(cid);
+      // Tidak ada login otomatis: popup Google hanya muncul saat pemain menekan tombolnya.
     });
   }, []);
 
@@ -577,14 +578,11 @@ export default function App() {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
         const keadaan = keadaanSinkron();
         if (keadaan === 'sesi') {
-          // Token habis: coba perbarui diam-diam dulu, baru beri tahu pemain bila gagal.
-          void masukDiam(cidRef.current);
-          window.setTimeout(() => {
-            if (masukGoogle()) return;
-            setAkunGoogle(false);
-            setPesan('Sesi Google habis. Masuk lagi di Pengaturan untuk menyinkron.');
-            window.setTimeout(() => setPesan(null), 6000);
-          }, 15000);
+          // Token habis: jangan panggil Google sendiri. Minta pemain menekan tombol lagi.
+          setAkunGoogle(false);
+          setStatusSinkron('gagal');
+          setPesan('Sesi Google berakhir. Masuk lagi di Pengaturan untuk lanjut menyinkron.');
+          window.setTimeout(() => setPesan(null), 6000);
         } else if (keadaan === 'konflik') {
           void ambilJarak().then((j) => { if (j && j.sim.versi === 7) terapkanJarak(j); });
         }
@@ -2243,12 +2241,17 @@ export default function App() {
             </div>
             <h3 className="sub-judul">Akun dan progres</h3>
             <p className="kecil">Progres tersimpan otomatis lewat akun Google dan disinkronkan ke database server. Tidak ada berkas simpanan, kode simpanan, maupun kode perangkat.</p>
-            <p className="kecil">Status: {akunGoogle ? (statusSinkron === 'gagal' ? 'gagal tersambung, progres tetap di perangkat' : 'tersinkron lewat akun Google') : 'Belum masuk. Progres sementara hanya di perangkat ini.'}</p>
+            <p className="kecil">Status: {akunGoogle ? (statusSinkron === 'gagal' ? 'gagal tersambung, progres tetap di perangkat' : 'tersinkron lewat akun Google') : ingatGoogle() ? 'Sesi Google berakhir. Masuk lagi untuk lanjut menyinkron.' : 'Belum masuk. Progres sementara hanya di perangkat ini.'}</p>
             {cidGoogle ? (
               <div className="baris-setelan">
-                <span className="kecil">{akunGoogle ? 'Akun Google aktif' : 'Masuk dengan Google'}</span>
                 {akunGoogle ? (
-                  <button className="tombol kecil" onClick={() => { keluarGoogle(); akunTersinkron.current = false; setAkunGoogle(false); setStatusSinkron('menunggu'); kabar('Keluar dari akun Google. Progres tetap di perangkat ini sampai masuk lagi.'); }}>Keluar</button>
+                  <div className="akun-terhubung">
+                    {akunInfo?.gambar ? <img className="foto-akun" src={akunInfo.gambar} alt="" referrerPolicy="no-referrer" /> : <span className="foto-akun kosong" aria-hidden="true" />}
+                    <span className="kecil"><strong>{akunInfo?.nama ?? 'Akun Google'}</strong><br />{akunInfo?.email ?? ''}</span>
+                  </div>
+                ) : <span className="kecil">{ingatGoogle() ? 'Masuk lagi dengan Google' : 'Masuk dengan Google'}</span>}
+                {akunGoogle ? (
+                  <button className="tombol kecil" onClick={() => { keluarGoogle(); akunTersinkron.current = false; setAkunGoogle(false); setAkunInfo(null); setStatusSinkron('menunggu'); kabar('Keluar dari akun Google. Progres tetap di perangkat ini sampai masuk lagi.'); }}>Keluar</button>
                 ) : <div className="tombol-google" ref={wadahGoogle} />}
               </div>
             ) : <p className="kecil">Login Google belum dikonfigurasi di server.</p>}

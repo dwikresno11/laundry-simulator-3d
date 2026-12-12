@@ -81,7 +81,6 @@ function apiGoogle(): ApiGoogle | undefined {
 const KUNCI_GOOGLE = 'laundry:google';
 let penerima: ((t: string) => void) | null = null;
 let terpasang = '';
-let pewaktuSegar = 0;
 
 /** Isi token JWT tanpa verifikasi, hanya untuk membaca waktu kedaluwarsa. */
 function kedaluwarsa(t: string): number {
@@ -110,7 +109,7 @@ async function siapkan(cid: string): Promise<ApiGoogle> {
     g.initialize({
       client_id: cid,
       callback: (r: { credential?: string }) => { if (r.credential) penerima?.(r.credential); },
-      auto_select: true,
+      auto_select: false,
       cancel_on_tap_outside: true,
       itp_support: true,
       use_fedcm_for_prompt: true,
@@ -120,15 +119,12 @@ async function siapkan(cid: string): Promise<ApiGoogle> {
   return g;
 }
 
-/** Simpan token di memori, ingat pilihan login, dan jadwalkan penyegaran sebelum kedaluwarsa. */
-export function pakaiToken(t: string | null, cid = terpasang): void {
+/** Simpan token di memori dan ingat pilihan login. Tidak ada penyegaran otomatis. */
+export function pakaiToken(t: string | null): void {
   tokenGoogle = t;
   keadaan = 'siap';
-  window.clearTimeout(pewaktuSegar);
   if (!t) return;
   localStorage.setItem(KUNCI_GOOGLE, '1');
-  const sisa = kedaluwarsa(t) - Date.now();
-  if (sisa > 0 && cid) pewaktuSegar = window.setTimeout(() => { void masukDiam(cid); }, Math.max(30000, sisa - 5 * 60000));
 }
 
 /** Token habis atau hampir habis: anggap belum login supaya permintaan tidak ditolak server. */
@@ -136,18 +132,6 @@ function tokenBerlaku(): boolean {
   if (!tokenGoogle) return false;
   const exp = kedaluwarsa(tokenGoogle);
   return exp === 0 || exp - Date.now() > 30000;
-}
-
-/** Minta token baru tanpa tombol. Bila Google perlu konfirmasi, muncul kotak kecil One Tap. */
-export async function masukDiam(cid: string): Promise<boolean> {
-  if (!cid || !ingatGoogle()) return false;
-  try {
-    const g = await siapkan(cid);
-    g.prompt();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Pasang tombol resmi Google. ID token hanya disimpan di memori, tidak di localStorage. */
@@ -163,6 +147,22 @@ export function keluarGoogle(): void {
   localStorage.removeItem(KUNCI_GOOGLE);
   localStorage.removeItem(KUNCI_STEMPEL_AKUN);
   apiGoogle()?.disableAutoSelect();
+}
+
+export interface AkunGoogle { email: string; nama: string; gambar: string }
+
+/** Baca email dan nama dari isi ID token, hanya untuk ditampilkan. Server tetap yang memverifikasi. */
+export function akunDariToken(t: string): AkunGoogle | null {
+  try {
+    const isi = t.split('.')[1];
+    if (!isi) return null;
+    const dasar = isi.replace(/-/g, '+').replace(/_/g, '/');
+    const j = JSON.parse(decodeURIComponent(escape(atob(dasar)))) as { email?: string; name?: string; picture?: string };
+    if (!j.email) return null;
+    return { email: j.email, nama: j.name ?? j.email, gambar: j.picture ?? '' };
+  } catch {
+    return null;
+  }
 }
 
 export interface ProgresJarak {
