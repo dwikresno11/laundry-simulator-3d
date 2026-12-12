@@ -46,3 +46,10 @@ python3 -c "import sqlite3; c=sqlite3.connect('/var/lib/laundry-progres/progres.
 ```
 
 Cadangkan berkas `.db` beserta `.db-wal` dan `.db-shm` bila memindahkan data.
+
+
+## Papan peringkat
+
+- `GET /papan/<minggu>`: 20 skor tertinggi tantangan minggu itu; `aku` diisi bila membawa token Google yang sah.
+- `POST /papan/<minggu>` dengan `Authorization: Bearer <ID token>` dan `{"skor":N,"nama":"…","laundry":"…"}`: disimpan bila lebih baik dari skor akun itu minggu ini. Minggu berformat `2026-W50`, skor 0 sampai 10^11. Skor tidak diverifikasi ulang di server.
+- Tabel `papan (minggu, kunci, nama, laundry, skor, waktu)` dibuat otomatis saat layanan berjalan. Salin `server/progres.py` ke `/opt/laundry-api/` lalu restart layanan.

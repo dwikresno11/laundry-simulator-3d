@@ -4,9 +4,11 @@ import { Panggung, PratinjauTokoh } from './panggung';
 import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
 import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
 import { Telepon } from './telepon';
+import { Info, Judul, rupiah, singkat } from './ui';
+import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { ambilJarak, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
+import { ambilJarak, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -75,6 +77,15 @@ import {
   aksiMulai,
   aksiNaikLevel,
   aksiPerbaiki,
+  aksiGosokNoda,
+  aksiLipatRapi,
+  IZIN_CABANG,
+  chatBelumDibaca,
+  buatTantangan,
+  mingguIni,
+  skorTantangan,
+  tantanganSelesai,
+  HARI_TANTANGAN,
   aksiPerbaikiSemua,
   aksiServisSemua,
   mesinRusak,
@@ -158,46 +169,7 @@ const KUNCI = 'laundry:simpan:v8';
 const JEDA_DASAR = 1000;
 const MAKS_KEJAR = 240;
 
-function rupiah(n: number): string {
-  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
-}
 
-function singkat(n: number): string {
-  const a = Math.abs(n);
-  const t = n < 0 ? '-' : '';
-  if (a >= 1_000_000) return `${t}Rp ${(a / 1_000_000).toFixed(1).replace('.', ',')}\u00A0jt`;
-  if (a >= 1_000) return `${t}Rp ${Math.round(a / 1_000)}\u00A0rb`;
-  return `${t}Rp ${a}`;
-}
-
-/** Ikon i kecil: penjelasan panjang disembunyikan sampai diketuk. */
-function Info({ children, label = 'Penjelasan' }: { children: ReactNode; label?: string }) {
-  const [buka, setBuka] = useState(false);
-  const ref = useRef<HTMLSpanElement | null>(null);
-  useEffect(() => {
-    if (!buka) return;
-    const tutup = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setBuka(false);
-    };
-    window.addEventListener('pointerdown', tutup);
-    return () => window.removeEventListener('pointerdown', tutup);
-  }, [buka]);
-  return (
-    <span className="info" ref={ref}>
-      <button type="button" className="tombol-info" aria-label={label} aria-expanded={buka} onClick={() => setBuka((x) => !x)}>i</button>
-      {buka && <span className="popup-info" role="note">{children}</span>}
-    </span>
-  );
-}
-
-function Judul({ children, info }: { children: ReactNode; info: ReactNode }) {
-  return (
-    <h2 className="judul-info">
-      {children}
-      <Info label={`Penjelasan ${typeof children === 'string' ? children : ''}`}>{info}</Info>
-    </h2>
-  );
-}
 
 function bintangTeks(n: number): string {
   const b = Math.max(0, Math.min(5, Math.round(n)));
@@ -229,10 +201,14 @@ interface Simpan {
   waktuNyata: number;
 }
 
-function muat(): SimulasiState {
+/** Simpanan tantangan mingguan terpisah supaya usaha utama tidak tertimpa. */
+const KUNCI_TANTANGAN = 'laundry:simpan:tantangan';
+
+function muat(kunci?: string): SimulasiState {
   const kosong = buatAwal(Date.now() >>> 0);
   try {
-    const t = localStorage.getItem(KUNCI);
+    const pakai = kunci ?? (localStorage.getItem(KUNCI_TANTANGAN) ? KUNCI_TANTANGAN : KUNCI);
+    const t = localStorage.getItem(pakai);
     if (!t) return kosong;
     const d = JSON.parse(t) as Simpan;
     if (!d.sim || d.sim.versi !== 7) return kosong;
@@ -501,6 +477,7 @@ export default function App() {
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
   const [notifTerbuka, setNotifTerbuka] = useState(false);
   const [teleponTerbuka, setTeleponTerbuka] = useState(false);
+  const [miniGame, setMiniGame] = useState<{ jenis: 'gosok' | 'lipat'; id: number } | null>(null);
   // Hari berita pasar terakhir yang sudah dibaca, untuk lencana berita baru di tombol ponsel.
   const [beritaDibaca, setBeritaDibaca] = useState(() => Number(localStorage.getItem('laundry:berita-dibaca') ?? 0) || 0);
   const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
@@ -541,6 +518,7 @@ export default function App() {
 
   /** Setelah masuk: gabungkan progres akun dan perangkat tanpa diam-diam menimpa salah satunya. */
   const sinkronAkun = async () => {
+    if (simTerkini.current.tantangan) return;
     const j = await ambilJarak();
     const lokal = simTerkini.current;
     if (!masukGoogle()) return;
@@ -593,7 +571,8 @@ export default function App() {
   // Kirim progres berkala dan saat halaman disembunyikan. Gagal jaringan tidak menghentikan permainan.
   useEffect(() => {
     const kirim = () => {
-      if (!ingatGoogle()) return;
+      // Permainan tantangan tidak pernah dikirim sebagai progres akun.
+      if (!ingatGoogle() || simTerkini.current.tantangan) return;
       void kirimJarak(simTerkini.current, stempelJarak()).then((ok) => {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
         const keadaan = keadaanSinkron();
@@ -655,8 +634,35 @@ export default function App() {
   }, [sim, tutorial, modeKota]);
 
   useEffect(() => {
-    localStorage.setItem(KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
+    localStorage.setItem(sim.tantangan ? KUNCI_TANTANGAN : KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
   }, [sim]);
+
+  const mulaiTantangan = () => {
+    if (sim.tantangan) return;
+    localStorage.setItem(KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
+    const baru = buatTantangan(mingguIni(), sim.profil);
+    localStorage.setItem(KUNCI_TANTANGAN, JSON.stringify({ sim: baru, waktuNyata: Date.now() }));
+    setSim(baru);
+    setTeleponTerbuka(false);
+    setKunciAdegan((k) => k + 1);
+    kabar(`Tantangan ${baru.tantangan!.minggu} dimulai. ${HARI_TANTANGAN} hari, skor = nilai usaha. Usaha utamamu aman tersimpan.`, 8000);
+  };
+
+  const keluarTantangan = () => {
+    localStorage.removeItem(KUNCI_TANTANGAN);
+    const utama = muat(KUNCI);
+    setSim(utama);
+    setKunciAdegan((k) => k + 1);
+    kabar('Kembali ke usaha utama.');
+  };
+
+  const [kirimanSkor, setKirimanSkor] = useState<'belum' | 'mengirim' | 'terkirim' | 'gagal' | 'login'>('belum');
+  const kirimSkorTantangan = async () => {
+    if (!sim.tantangan) return;
+    setKirimanSkor('mengirim');
+    const h = await kirimSkor(sim.tantangan.minggu, skorTantangan(sim), sim.profil.nama, sim.profil.laundry);
+    setKirimanSkor(h === 'sesi' ? 'login' : h ? 'terkirim' : 'gagal');
+  };
 
   useEffect(() => {
     if (!wadah.current) return;
@@ -674,6 +680,8 @@ export default function App() {
       onPilihMesin: (id) => { setPilihPesanan(null); setPilihMesin(id); },
       onPilihPesanan: (id) => { setPilihMesin(null); setPilihPesanan(id); },
       gayaPemilik: karakterDari(simTerkini.current.profil.karakter).gaya,
+      gaya: simTerkini.current.gaya,
+      kucing: simTerkini.current.kucing,
     });
     panggung.current = p;
     // Peramban baru mengizinkan suara setelah ada sentuhan pertama di halaman.
@@ -685,7 +693,7 @@ export default function App() {
       panggung.current = null;
     };
     // Adegan dibangun ulang saat pindah cabang supaya tokoh dan mesin cabang lama tidak ikut terbawa.
-  }, [sim.cabangAktif, modeKota, kunciAdegan, sim.profil.karakter]);
+  }, [sim.cabangAktif, modeKota, kunciAdegan, sim.profil.karakter, JSON.stringify(sim.gaya), sim.kucing]);
 
   useEffect(() => {
     panggung.current?.perbarui(sim);
@@ -791,7 +799,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka;
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
 
   useEffect(() => {
     if (jeda) return;
@@ -905,6 +913,21 @@ export default function App() {
       judul: `${sim.tawaranInvestor.length} tawaran investor menunggu`,
       ket: 'Jawab sebelum masa berlakunya habis.',
       label: 'Lihat keuangan', aksi: keMenu('keuangan'),
+    });
+  }
+  if (chatBelumDibaca(sim) > 0) {
+    notifikasi.push({
+      id: 'chat', penting: false,
+      judul: `${chatBelumDibaca(sim)} pesan pelanggan`,
+      ket: 'Pelanggan langganan mengirim pesan atau minta cuciannya dijemput. Buka aplikasi Pesan di ponsel.',
+      label: 'Buka ponsel', aksi: () => { setNotifTerbuka(false); setTeleponTerbuka(true); },
+    });
+  }
+  if (sim.banjir && cabangDi(sim, sim.banjir.lokasi) >= 0) {
+    notifikasi.push({
+      id: 'banjir', penting: true,
+      judul: `Banjir di ${infoLokasi(sim.banjir.lokasi).nama}`,
+      ket: sim.asuransi ? 'Cabangmu di sana tutup hari ini. Kerusakan mesin ditanggung asuransi.' : 'Cabangmu di sana tutup hari ini. Mesin yang terendam perlu diperbaiki.',
     });
   }
   if (lencanaSiap(sim) > 0) {
@@ -1050,6 +1073,9 @@ export default function App() {
                       </div>
                     )}
                     <div className="dua-tombol">
+                      {p.fase === 0 && p.noda > 0 && !p.digosok && (
+                        <button className="tombol kecil" onClick={() => setMiniGame({ jenis: 'gosok', id: p.id })}>Gosok noda</button>
+                      )}
                       <button className="tombol kecil" onClick={() => beri('tolak', aksiBatal(sim, p.id))}>
                         Batalkan pesanan
                       </button>
@@ -1093,7 +1119,10 @@ export default function App() {
                     <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                     <span className="kecil">{rupiah(p.harga)} · tenggat {waktu(p.tenggat)} · {p.diantar ? 'diantar ke rumah' : 'menunggu di loket'}</span>
                   </div>
-                  <button className="tombol-utama kecil" onClick={() => beri('klik', aksiAntar(sim, p.id))}>{p.diantar ? 'Antar' : 'Serahkan'}</button>
+                  <div className="dua-tombol">
+                    {!p.rapi && <button className="tombol kecil" onClick={() => setMiniGame({ jenis: 'lipat', id: p.id })}>Lipat rapi</button>}
+                    <button className="tombol-utama kecil" onClick={() => beri('klik', aksiAntar(sim, p.id))}>{p.diantar ? 'Antar' : 'Serahkan'}</button>
+                  </div>
                 </div>
               ))}
             </section>
@@ -1350,6 +1379,7 @@ export default function App() {
                 );
               })}
             </section>
+            <SeksiToko sim={sim} beri={beri} />
             <section className="kartu">
               <Judul info="Beli bangunan baru untuk membuka cabang. Tiap cabang punya mesin, ruangan, staf, dan dekorasi sendiri, sedangkan uang, reputasi, dan level dipakai bersama. Cabang yang tidak sedang dibuka tetap berjalan bila stafnya cukup.">Cabang</Judul>
               <button className="tombol lebar" onClick={() => bukaKota(true)}><IkonUI nama="peta" /> Lihat peta kota</button>
@@ -1372,8 +1402,8 @@ export default function App() {
                     {punya ? (
                       <button className="tombol kecil" disabled={aktif} onClick={() => beri('tab', aksiPindahCabang(sim, indeks))}>{aktif ? 'Aktif' : 'Kunjungi'}</button>
                     ) : (
-                      <button className="tombol-utama kecil" disabled={terkunci || sim.uang < l.harga} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
-                        Beli {singkat(l.harga)}
+                      <button className="tombol-utama kecil" disabled={terkunci || sim.uang < l.harga + IZIN_CABANG} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
+                        Beli {singkat(l.harga + IZIN_CABANG)}
                       </button>
                     )}
                   </div>
@@ -1540,6 +1570,7 @@ export default function App() {
                 </div>
               ))}
             </section>
+            <SeksiBisnis sim={sim} beri={beri} />
           </>
           );
         })()}
@@ -1615,6 +1646,7 @@ export default function App() {
                 <p className="kecil">Royalti waralaba hari ini sekitar {rupiah(sim.waralaba.reduce((t, w) => t + royaltiHariIni(sim, w), 0))}, masuk saat tutup.</p>
               )}
             </section>
+            <SeksiKeuangan sim={sim} />
             <section className="kartu">
               <Judul info={`Investor menyetor modal tanpa bunga, lalu mendapat bagian laba harian selama kontrak. Hari rugi mereka tidak dapat apa-apa, tiga hari rugi beruntun mereka menarik diri. Bagian dibatasi dua kali modal. Tawaran hanya datang mulai level ${LEVEL_INVESTOR}, reputasi 60, tanpa utang, dan pinjaman tidak lebih dari separuh plafon. Maksimal ${MAKS_INVESTOR} investor dan total ${MAKS_PERSEN_INVESTOR}% laba.`}>Investor</Judul>
               {sim.tawaranInvestor.length === 0 && sim.investor.length === 0 && (
@@ -1830,6 +1862,7 @@ export default function App() {
               </button>
             );
           })()}
+          {sim.banjir && <span className="chip acara" title={`Banjir di ${infoLokasi(sim.banjir.lokasi).nama} hari ini.`}>Banjir · {infoLokasi(sim.banjir.lokasi).nama}</span>}
           {sim.viral > 0 && <span className="chip viral">Viral · {Math.ceil(sim.viral / 60)} jam</span>}
           {sim.acara && <span className="chip acara">{NAMA_ACARA[sim.acara.id]} · {sim.acara.sisa} mnt</span>}
           {rataBintang(sim) !== null && <span className="chip bintang-hud">★ {rataBintang(sim)!.toFixed(1).replace('.', ',')}</span>}
@@ -1850,7 +1883,7 @@ export default function App() {
 
       <div className="tombol-samping">
         {(() => {
-          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length;
+          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length + chatBelumDibaca(sim);
           return (
             <button className="tombol-bulat tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); tutupSemuaMenu(); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg>
@@ -2041,7 +2074,7 @@ export default function App() {
         );
       })()}
 
-      {sim.laporanTerakhir && (() => {
+      {sim.laporanTerakhir && !(sim.tantangan && tantanganSelesai(sim)) && (() => {
         const l = sim.laporanTerakhir!;
         return (
           <>
@@ -2231,10 +2264,55 @@ export default function App() {
         </>
       )}
 
+      {sim.tantangan && (
+        <div className="pita-tantangan" role="status">
+          <span>Tantangan {sim.tantangan.minggu} · hari {Math.min(HARI_TANTANGAN, hari(sim.menit))}/{HARI_TANTANGAN} · skor {singkat(skorTantangan(sim))}</span>
+          {!tantanganSelesai(sim) && <button className="tombol mini" onClick={() => { if (window.confirm('Keluar dari tantangan? Progres tantangan ini hilang.')) keluarTantangan(); }}>Keluar</button>}
+        </div>
+      )}
+
+      {sim.tantangan && tantanganSelesai(sim) && (
+        <>
+          <div className="tirai" />
+          <section className="panel-mesin hasil-tantangan" aria-label="Hasil tantangan">
+            <p className="label">Tantangan {sim.tantangan.minggu} selesai</p>
+            <h2>Skor {rupiah(skorTantangan(sim))}</h2>
+            <p className="ket">Nilai usaha setelah {HARI_TANTANGAN} hari: kas, lahan, mesin, dan investasi dikurangi utang. Semua pemain minggu ini memulai dari keadaan yang sama.</p>
+            {kirimanSkor === 'terkirim' ? <p className="kecil">Skor terkirim ke papan peringkat. Lihat peringkatmu di aplikasi Peringkat di ponsel.</p>
+              : kirimanSkor === 'login' ? <p className="kecil kurang">Masuk dengan Google di Pengaturan untuk mengirim skor.</p>
+                : kirimanSkor === 'gagal' ? <p className="kecil kurang">Gagal mengirim skor. Coba lagi.</p> : null}
+            <div className="dua-tombol">
+              <button className="tombol-utama" disabled={kirimanSkor === 'mengirim' || kirimanSkor === 'terkirim'} onClick={() => void kirimSkorTantangan()}>
+                {kirimanSkor === 'mengirim' ? 'Mengirim…' : kirimanSkor === 'terkirim' ? 'Terkirim' : 'Kirim ke papan peringkat'}
+              </button>
+              <button className="tombol" onClick={() => { setKirimanSkor('belum'); keluarTantangan(); }}>Kembali ke usaha utama</button>
+            </div>
+          </section>
+        </>
+      )}
+
+      {miniGame && (() => {
+        const p = sim.pesanan.find((x) => x.id === miniGame.id);
+        if (!p) return null;
+        return (
+          <MiniGame
+            jenis={miniGame.jenis}
+            pesanan={p}
+            onBatal={() => setMiniGame(null)}
+            onSelesai={(skor) => {
+              setMiniGame(null);
+              beri(skor >= 0.5 ? 'hadiah' : 'klik', miniGame.jenis === 'gosok' ? aksiGosokNoda(sim, p.id, skor) : aksiLipatRapi(sim, p.id, skor));
+            }}
+          />
+        );
+      })()}
+
       {teleponTerbuka && (
         <Telepon
           sim={sim}
           beri={beri}
+          terapkan={(x) => setSim(x)}
+          onMulaiTantangan={mulaiTantangan}
           onTutup={() => { suara.aksi('tab'); setTeleponTerbuka(false); }}
           onKeuangan={() => { setTeleponTerbuka(false); if (modeKota) bukaKota(false); keMenuSisi('keuangan'); suara.aksi('tab'); }}
           onPeta={() => { setTeleponTerbuka(false); bukaKota(true); }}
@@ -2305,7 +2383,7 @@ export default function App() {
         const c = indeks >= 0 ? daftarCabang(sim)[indeks] : null;
         const aktif = indeks === sim.cabangAktif;
         const terkunci = level(sim) < l.minLevel;
-        const kurang = sim.uang < l.harga;
+        const kurang = sim.uang < l.harga + IZIN_CABANG;
         return (
           <section className="kartu-lahan" aria-label={`Lahan ${l.nama}`}>
             <button className="tutup-menu" onClick={() => setPilihLahan(null)} aria-label="Tutup"><IkonUI nama="tutup" /></button>
@@ -2346,10 +2424,11 @@ export default function App() {
             ) : sim.saingan.some((x) => x.lokasi === l.id) ? null : (
               <>
                 <button className="tombol-utama" disabled={terkunci || kurang} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
-                  Beli lahan dan buka cabang · {singkat(l.harga)}
+                  Beli lahan dan buka cabang · {singkat(l.harga + IZIN_CABANG)}
                 </button>
+                <p className="kecil">Termasuk izin usaha {singkat(IZIN_CABANG)}.</p>
                 {(terkunci || kurang) && (
-                  <p className="kecil kurang">{terkunci ? `Butuh level ${l.minLevel} (sekarang level ${level(sim)}).` : `Uang kurang ${singkat(l.harga - sim.uang)}.`}</p>
+                  <p className="kecil kurang">{terkunci ? `Butuh level ${l.minLevel} (sekarang level ${level(sim)}).` : `Uang kurang ${singkat(l.harga + IZIN_CABANG - sim.uang)}.`}</p>
                 )}
               </>
             )}

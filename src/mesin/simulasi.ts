@@ -635,6 +635,7 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     asuransi: false,
     indeks: 1,
     warisan: { poin: 0, kali: 0 },
+    tantangan: null,
   };
   s.mesin = mesinAwal(s);
   for (let i = 0; i < 3; i += 1) s.pesanan.push(buatPesanan(s));
@@ -3617,4 +3618,47 @@ export function aksiJualUsaha(masuk: SimulasiState): HasilAksi {
   s.uang += modal;
   catat(s, `Usaha lama terjual senilai Rp ${nilai.toLocaleString('id-ID')}. Poin warisan +${poin} (total ${s.warisan.poin}): pendapatan +${Math.round(bonusWarisan(s) * 100)}% dan modal tambahan Rp ${modal.toLocaleString('id-ID')}.`);
   return { state: s, pesan: `Usaha terjual! Mulai lagi dengan ${s.warisan.poin} poin warisan.` };
+}
+
+
+/* ---------- Tantangan mingguan ---------- */
+
+export const HARI_TANTANGAN = 3;
+
+/** Minggu ISO 8601 untuk waktu itu, misalnya 2026-W50. Sama untuk semua pemain di minggu yang sama. */
+export function mingguIni(waktu = Date.now()): string {
+  const d = new Date(waktu);
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const hariIso = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - hariIso);
+  const awalTahun = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const minggu = Math.ceil(((t.getTime() - awalTahun.getTime()) / 86400000 + 1) / 7);
+  return `${t.getUTCFullYear()}-W${String(minggu).padStart(2, '0')}`;
+}
+
+function benihMinggu(minggu: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < minggu.length; i += 1) {
+    h ^= minggu.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Permainan tantangan: semua pemain mulai dari keadaan dan kejadian acak yang sama. */
+export function buatTantangan(minggu: string, profil: SimulasiState['profil']): SimulasiState {
+  const s = buatAwal(benihMinggu(minggu));
+  s.profil = structuredClone(profil);
+  s.tantangan = { minggu };
+  catat(s, `Tantangan ${minggu}: kembangkan laundry selama ${HARI_TANTANGAN} hari. Skor = nilai usaha saat toko tutup hari ke-${HARI_TANTANGAN}.`);
+  return s;
+}
+
+export function skorTantangan(s: SimulasiState): number {
+  return nilaiUsaha(s);
+}
+
+/** Tantangan selesai saat laporan hari terakhir muncul. */
+export function tantanganSelesai(s: SimulasiState): boolean {
+  return !!s.tantangan && (s.laporanTerakhir?.hari ?? 0) >= HARI_TANTANGAN;
 }

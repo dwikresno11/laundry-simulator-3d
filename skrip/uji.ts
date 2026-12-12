@@ -1309,3 +1309,19 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const warisan = jual.warisan.poin >= 20 && jual.warisan.kali === 1 && jual.cabang.length === 1 && jual.selesai === 0 && F.bonusWarisan(jual) > 0.3;
   cek('mini-game, gaya, kucing, warisan', gosokOk && bintangRapi && gayaOk && kucingOk && belum && warisan, { gosokOk, bintangRapi, gayaOk, kucingOk, belum, warisan, poin: jual.warisan.poin });
 }
+{
+  // Tantangan mingguan: minggu ISO, semua pemain mulai dari keadaan yang sama, selesai di hari ke-3.
+  const w = F.mingguIni(Date.UTC(2026, 11, 12));
+  const iso = w === '2026-W50' && F.mingguIni(Date.UTC(2021, 0, 3)) === '2020-W53';
+  const a = F.buatTantangan(w, { nama: 'A', laundry: 'A' });
+  const b = F.buatTantangan(w, { nama: 'B', laundry: 'B' });
+  const sama = a.benih === b.benih && JSON.stringify(a.pesanan) === JSON.stringify(b.pesanan) && a.tantangan?.minggu === w;
+  const beda = F.buatTantangan('2026-W51', a.profil).benih !== a.benih;
+  let s = a;
+  for (let d = 0; d < F.HARI_TANTANGAN && !F.tantanganSelesai(s); d += 1) {
+    for (let i = 0; i < 1500 && !s.laporanTerakhir; i += 1) s = F.menitBerikut(s);
+    if (!F.tantanganSelesai(s)) s = F.aksiTutupLaporan(s).state;
+  }
+  const selesai = F.tantanganSelesai(s) && s.laporanTerakhir?.hari === F.HARI_TANTANGAN && F.skorTantangan(s) === F.nilaiUsaha(s);
+  cek('tantangan mingguan', iso && sama && beda && selesai, { w, iso, sama, beda, selesai, skor: F.skorTantangan(s) });
+}

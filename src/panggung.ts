@@ -20,6 +20,9 @@ interface Opsi {
   onPilihPesanan?: (id: number) => void;
   /** Tampilan pemilik sesuai karakter yang dipilih pemain. */
   gayaPemilik?: GayaTokoh;
+  /** Warna pilihan pemain untuk cabang ini. */
+  gaya?: { dinding: number | null; lantai: number | null; seragam: number | null };
+  kucing?: boolean;
 }
 
 type V3 = THREE.Vector3;
@@ -158,11 +161,13 @@ function persegiBulat(c: CanvasRenderingContext2D, x: number, y: number, w: numb
   c.closePath();
 }
 
-function teksturLantai(): THREE.CanvasTexture {
+function teksturLantai(warna: number | null = null): THREE.CanvasTexture {
   const [c, g] = kanvas(256, 256);
+  const a = warna === null ? WARNA.lantaiA : `#${warna.toString(16).padStart(6, '0')}`;
+  const b = warna === null ? WARNA.lantaiB : `#${new THREE.Color(warna).multiplyScalar(0.92).getHexString()}`;
   for (let i = 0; i < 4; i += 1) {
     for (let j = 0; j < 4; j += 1) {
-      g.fillStyle = (i + j) % 2 === 0 ? WARNA.lantaiA : WARNA.lantaiB;
+      g.fillStyle = (i + j) % 2 === 0 ? a : b;
       g.fillRect(i * 64, j * 64, 64, 64);
     }
   }
@@ -562,6 +567,7 @@ export class Panggung {
   private titikSantai = -1;
   private stafList: Pekerja[] = [];
   private bahanDinding = bahan(WARNA.dinding);
+  private kucing: { grup: THREE.Group; ekor: THREE.Mesh; tuju: V3; tunggu: number } | null = null;
   private lokasi = '';
   private kurirList: Pekerja[] = [];
   private kasir: Pekerja | null = null;
@@ -693,6 +699,7 @@ export class Panggung {
       0,
     );
     this.pemilik.tokoh.taruh(RUMAH_PEMILIK, 0);
+    if (this.opsi.kucing) this.buatKucing();
 
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', this.mulaiKlik);
@@ -755,7 +762,7 @@ export class Panggung {
     // Lantai berpetak dan alas luar.
     const lantai = new THREE.Mesh(
       new THREE.BoxGeometry(14.8, 0.2, 12.2),
-      new THREE.MeshStandardMaterial({ map: teksturLantai(), roughness: 0.75 }),
+      new THREE.MeshStandardMaterial({ map: teksturLantai(this.opsi.gaya?.lantai ?? null), roughness: 0.75 }),
     );
     lantai.receiveShadow = true;
     t(lantai, 0.3, -0.1, 0.95);
@@ -1502,7 +1509,7 @@ export class Panggung {
 
   private sinkronStaf(sim: SimulasiState): void {
     this.sinkronDaftar(this.stafList, sim.stafLaundry, 'laundry', (i) => ({
-      gaya: { baju: WARNA_STAF[i % WARNA_STAF.length], celana: 0x23262b, kulit: KULIT[(2 + i) % KULIT.length], rambut: RAMBUT[(2 + i) % RAMBUT.length], topi: WARNA_STAF[i % WARNA_STAF.length], celemek: WARNA.krim },
+      gaya: { baju: this.opsi.gaya?.seragam ?? WARNA_STAF[i % WARNA_STAF.length], celana: 0x23262b, kulit: KULIT[(2 + i) % KULIT.length], rambut: RAMBUT[(2 + i) % RAMBUT.length], topi: this.opsi.gaya?.seragam ?? WARNA_STAF[i % WARNA_STAF.length], celemek: WARNA.krim },
       rumah: v(RUMAH_STAF.x, RUMAH_STAF.z - i * 1.05),
       arah: Math.PI / 2,
     }));
@@ -2030,12 +2037,80 @@ export class Panggung {
     this.teks.push({ sprite: s.sprite, umur: 0 });
   }
 
+  /* ---------------- kucing toko ---------------- */
+
+  private static TITIK_KUCING = [v(-5.4, 6.4), v(-3.4, 6.6), v(-1.3, 6.3), v(0.6, 6.6), v(-2.2, 3.4), v(-4.4, 3.5)];
+
+  private buatKucing(): void {
+    const g = new THREE.Group();
+    const oranye = bahan(0xe0882c, { roughness: 0.8 });
+    const putih = bahan(0xf7efe2);
+    const badan = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.32, 4, 8), oranye);
+    badan.rotation.z = Math.PI / 2;
+    badan.position.y = 0.2;
+    badan.castShadow = true;
+    const dada = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), putih);
+    dada.position.set(0.2, 0.17, 0);
+    const kepala = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), oranye);
+    kepala.position.set(0.3, 0.33, 0);
+    for (const z of [-0.06, 0.06]) {
+      const telinga = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), oranye);
+      telinga.position.set(0.3, 0.46, z);
+      const mata = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 4), bahan(0x1a1a1a));
+      mata.position.set(0.41, 0.35, z * 0.75);
+      g.add(telinga, mata);
+    }
+    for (const [x, z] of [[0.15, -0.07], [0.15, 0.07], [-0.15, -0.07], [-0.15, 0.07]]) {
+      const kaki = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 6), putih);
+      kaki.position.set(x, 0.07, z);
+      g.add(kaki);
+    }
+    const ekor = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.32, 6), oranye);
+    ekor.geometry.translate(0, 0.16, 0);
+    ekor.position.set(-0.25, 0.25, 0);
+    ekor.rotation.z = 0.6;
+    g.add(badan, dada, kepala, ekor);
+    const awal = Panggung.TITIK_KUCING[0];
+    g.position.set(awal.x, 0, awal.z);
+    g.scale.setScalar(1.4);
+    this.scene.add(g);
+    this.kucing = { grup: g, ekor, tuju: Panggung.TITIK_KUCING[1].clone(), tunggu: 2 };
+  }
+
+  /** Kucing berjalan pelan ke titik acak di ruang tunggu, lalu duduk sebentar mengibaskan ekor. */
+  private gerakKucing(dt: number, t: number): void {
+    const k = this.kucing;
+    if (!k) return;
+    k.ekor.rotation.x = Math.sin(t * 3) * 0.5;
+    if (k.tunggu > 0) {
+      k.tunggu -= dt;
+      if (k.tunggu <= 0) {
+        const daftar = Panggung.TITIK_KUCING;
+        k.tuju = daftar[Math.floor(Math.random() * daftar.length)].clone();
+      }
+      return;
+    }
+    const p = k.grup.position;
+    const dx = k.tuju.x - p.x;
+    const dz = k.tuju.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.05) {
+      k.tunggu = 3 + Math.random() * 6;
+      return;
+    }
+    const langkah = Math.min(d, 0.55 * dt);
+    p.x += (dx / d) * langkah;
+    p.z += (dz / d) * langkah;
+    p.y = Math.abs(Math.sin(t * 9)) * 0.02;
+    k.grup.rotation.y = Math.atan2(-dz, dx);
+  }
+
   /* ---------------- sinkron utama ---------------- */
 
   perbarui(sim: SimulasiState): void {
     if ((sim.lokasi ?? 'pusat') !== this.lokasi) {
       this.lokasi = sim.lokasi ?? 'pusat';
-      this.bahanDinding.color.setHex(WARNA_LOKASI[this.lokasi] ?? WARNA.dinding);
+      this.bahanDinding.color.setHex(this.opsi.gaya?.dinding ?? WARNA_LOKASI[this.lokasi] ?? WARNA.dinding);
     }
     this.cuaca = sim.cuaca ?? 'cerah';
     this.padam = sim.acara?.id === 'padam';
@@ -2196,6 +2271,7 @@ export class Panggung {
     const t = this.jam.elapsedTime;
     const menitHalus = this.menitSim + Math.min(1, (performance.now() - this.waktuUpdate) / 1000);
     this.aturCahaya(menitHalus);
+    this.gerakKucing(dt, t);
 
     if (this.perluHover) {
       this.perluHover = false;

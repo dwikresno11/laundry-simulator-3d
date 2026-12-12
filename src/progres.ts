@@ -231,3 +231,45 @@ export async function kirimJarak(sim: SimulasiState, sejak?: number): Promise<bo
     return false;
   }
 }
+
+
+/* ---------- Papan peringkat tantangan mingguan ---------- */
+
+export interface PapanPeringkat {
+  minggu: string;
+  teratas: Array<{ nama: string; laundry: string; skor: number; aku: boolean }>;
+  aku: { skor: number; peringkat: number } | null;
+}
+
+const PAPAN = `${import.meta.env.BASE_URL}api/papan/`;
+
+/** Papan peringkat minggu itu. Bila sudah login, peringkat sendiri ikut dikirim. */
+export async function ambilPapan(minggu: string): Promise<PapanPeringkat | null> {
+  try {
+    const header: Record<string, string> = {};
+    if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
+    const r = await fetch(PAPAN + minggu, { headers: header, cache: 'no-store' });
+    if (!r.ok) return null;
+    return (await r.json()) as PapanPeringkat;
+  } catch {
+    return null;
+  }
+}
+
+/** Kirim skor tantangan. Butuh login Google; server hanya menyimpan skor terbaik. */
+export async function kirimSkor(minggu: string, skor: number, nama: string, laundry: string): Promise<PapanPeringkat | 'sesi' | null> {
+  if (!tokenBerlaku()) return 'sesi';
+  try {
+    const r = await fetch(PAPAN + minggu, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenGoogle}` },
+      body: JSON.stringify({ skor: Math.round(skor), nama, laundry }),
+      cache: 'no-store',
+    });
+    if (r.status === 401) return 'sesi';
+    if (!r.ok) return null;
+    return (await r.json()) as PapanPeringkat;
+  } catch {
+    return null;
+  }
+}

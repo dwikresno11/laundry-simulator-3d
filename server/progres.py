@@ -14,6 +14,7 @@ Tidak ada jalur kode perangkat, berkas simpanan, maupun kode simpanan.
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +25,8 @@ from jwt import PyJWKClient
 DB = os.environ.get("LAUNDRY_DB", "/var/lib/laundry-progres/progres.db")
 PORT = int(os.environ.get("LAUNDRY_PORT", "4180"))
 BATAS_ISI = 512 * 1024
+MINGGU = re.compile(r"^\d{4}-W\d{2}$")
+MAKS_SKOR = 100_000_000_000
 JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 _jwks = None
 
@@ -41,6 +44,18 @@ def koneksi():
              data TEXT NOT NULL,
              versi INTEGER NOT NULL,
              diperbarui INTEGER NOT NULL
+           )"""
+    )
+    # Papan peringkat tantangan mingguan: satu skor terbaik per akun per minggu.
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS papan (
+             minggu TEXT NOT NULL,
+             kunci TEXT NOT NULL,
+             nama TEXT NOT NULL,
+             laundry TEXT NOT NULL,
+             skor INTEGER NOT NULL,
+             waktu INTEGER NOT NULL,
+             PRIMARY KEY (minggu, kunci)
            )"""
     )
     return con
@@ -107,6 +122,49 @@ def tulis_progres(kode, sim, versi, sejak=None):
     return sekarang, False
 
 
+def simpan_skor(minggu, kunci, nama, laundry, skor):
+    """Simpan skor bila lebih baik dari skor akun itu minggu ini. Kembalikan skor terbaik."""
+    sekarang = int(time.time() * 1000)
+    with koneksi() as con:
+        lama = con.execute("SELECT skor FROM papan WHERE minggu = ? AND kunci = ?", (minggu, kunci)).fetchone()
+        if lama and lama[0] >= skor:
+            con.execute("UPDATE papan SET nama = ?, laundry = ? WHERE minggu = ? AND kunci = ?", (nama, laundry, minggu, kunci))
+            return lama[0]
+        con.execute(
+            """INSERT INTO papan (minggu, kunci, nama, laundry, skor, waktu) VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(minggu, kunci) DO UPDATE SET nama=excluded.nama, laundry=excluded.laundry,
+                 skor=excluded.skor, waktu=excluded.waktu""",
+            (minggu, kunci, nama, laundry, skor, sekarang),
+        )
+    return skor
+
+
+def baca_papan(minggu, kunci=None):
+    with koneksi() as con:
+        teratas = con.execute(
+            "SELECT nama, laundry, skor, kunci FROM papan WHERE minggu = ? ORDER BY skor DESC, waktu ASC LIMIT 20",
+            (minggu,),
+        ).fetchall()
+        punyaku = None
+        if kunci:
+            baris = con.execute("SELECT skor FROM papan WHERE minggu = ? AND kunci = ?", (minggu, kunci)).fetchone()
+            if baris:
+                peringkat = con.execute(
+                    "SELECT count(*) FROM papan WHERE minggu = ? AND skor > ?", (minggu, baris[0])
+                ).fetchone()[0] + 1
+                punyaku = {"skor": baris[0], "peringkat": peringkat}
+    return {
+        "minggu": minggu,
+        "teratas": [{"nama": n, "laundry": l, "skor": sk, "aku": bool(kunci) and k == kunci} for n, l, sk, k in teratas],
+        "aku": punyaku,
+    }
+
+
+def teks_aman(nilai, batas, cadangan):
+    teks = str(nilai or "").strip()[:batas]
+    return "".join(ch for ch in teks if ch.isprintable()) or cadangan
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LaundryProgres/1.0"
 
@@ -143,6 +201,20 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/konfigurasi":
             self._kirim(200, {"clientId": client_id()})
             return
+        if self.path.startswith("/papan/"):
+            minggu = self.path[len("/papan/"):]
+            if not MINGGU.match(minggu):
+                self._kirim(400, {"error": "Minggu tidak dikenal."})
+                return
+            kunci = None
+            kepala = self.headers.get("Authorization", "")
+            if kepala.startswith("Bearer "):
+                try:
+                    kunci = kunci_google(kepala[7:].strip())
+                except Exception:
+                    kunci = None
+            self._kirim(200, baca_papan(minggu, kunci))
+            return
         if self.path == "/progres/aku":
             kode = baca_akun(self)
             if kode is None:
@@ -154,6 +226,32 @@ class Handler(BaseHTTPRequestHandler):
             self._kirim(200, {"data": json.loads(baris[0]), "diperbarui": baris[1], "versi": baris[2]})
             return
         self._kirim(404, {"error": "Jalur tidak ada."})
+
+    def do_POST(self):
+        if not self.path.startswith("/papan/"):
+            self._kirim(404, {"error": "Jalur tidak ada."})
+            return
+        minggu = self.path[len("/papan/"):]
+        if not MINGGU.match(minggu):
+            self._kirim(400, {"error": "Minggu tidak dikenal."})
+            return
+        kunci = baca_akun(self)
+        if kunci is None:
+            return
+        muatan = self._muatan()
+        if muatan is None:
+            return
+        try:
+            skor = int(muatan["skor"])
+            if skor < 0 or skor > MAKS_SKOR:
+                raise ValueError("skor")
+        except (ValueError, KeyError, TypeError):
+            self._kirim(400, {"error": "Skor tidak wajar."})
+            return
+        nama = teks_aman(muatan.get("nama"), 24, "Pemilik")
+        laundry = teks_aman(muatan.get("laundry"), 30, "Laundry")
+        terbaik = simpan_skor(minggu, kunci, nama, laundry, skor)
+        self._kirim(200, {"ok": True, "terbaik": terbaik, **baca_papan(minggu, kunci)})
 
     def do_PUT(self):
         if self.path != "/progres/aku":

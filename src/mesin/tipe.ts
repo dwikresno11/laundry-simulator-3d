@@ -294,6 +294,8 @@ export interface SimulasiState {
   /** Indeks harga karena inflasi, mulai 1. */
   indeks: number;
   warisan: { poin: number; kali: number };
+  /** Terisi bila state ini permainan tantangan mingguan, bukan usaha utama. */
+  tantangan: { minggu: string } | null;
 }
 
 /** Investor menyetor modal dan menerima persentase laba harian selama beberapa hari. */

@@ -102,6 +102,27 @@ Biaya promosi masuk laporan keuangan hari itu.
 - **Berita pasar** tiap pagi; sesekali satu saham atau koin melompat tajam karena kabar baik atau buruk.
 - Aplikasi menampilkan total investasi, untung/rugi belum dan sudah dicairkan, grafik harga, dan perkiraan isi pembelian (lot, unit, atau pecahan koin). Uang investasi tidak dihitung sebagai pemasukan atau pengeluaran toko.
 
+## Usaha lanjutan
+
+- **Manajer cabang** (level 5, rekrut Rp 1 juta, gaji Rp 600 ribu/hari): menjaga loket bila tidak ada kasir, memanggil teknisi untuk mesin rusak, menservis mesin yang sangat aus, dan tiap pagi merekrut staf yang kurang. Cabang yang jarang dibuka tetap jalan.
+- **Gedung milik sendiri**: beli tunai atau KPR (uang muka 20%, sisa plus bunga 12% dicicil 30 hari saat tutup). Gedung milik sendiri bebas sewa.
+- **Laundry hijau**: panel surya (listrik −40%), mesin hemat air (air −45%), jemuran matahari (pengering tanpa listrik saat cerah). Ketiganya membuat pelanggan memberi bintang lebih.
+- **Armada antar**: mobil box membawa 3 pesanan sekali jalan, bensin per perjalanan. Ojek online mengantar di cabang tanpa kurir, Rp 15 ribu per pesanan.
+- **Pajak UMKM 0,5%** dari omzet pesanan ditarik tiap tanggal 1, dan izin usaha Rp 750 ribu tiap membuka cabang.
+- **Banjir dan asuransi**: di musim hujan kawasan rendah (pinggiran, sawah, perumahan, danau, perumahan baru) bisa banjir. Cabang yang terendam tutup sehari dan mesinnya bisa rusak; asuransi (Rp 40 ribu per cabang per hari) menanggung perbaikan.
+- **Inflasi**: tiap tanggal 1 harga naik 0,2–0,6%. Tarif cucian, deterjen, gaji, sewa, dan tagihan ikut menyesuaikan.
+- **Hari khusus**: Bulan Ramadan (pesanan mukena dan sajadah) dan Pekan lomba 17-an (lomba kebersihan antar laundry, reputasi 70 ke atas menang hadiah) bergiliran tiap tiga bulan.
+- **Mini-game**: gosok noda membandel dengan mengetuk cepat selama 5 detik (noda berkurang 1–2) dan lipat rapi dengan menekan tepat di zona hijau (bintang lebih).
+- **Gaya toko**: warna dinding, lantai, dan seragam staf per cabang, terlihat di adegan 3D. **Kucing toko** oranye berkeliaran di ruang tunggu dan menambah kenyamanan.
+- **Jual usaha (warisan)**: mulai level 10 dengan 3 cabang, jual seluruh jaringan untuk poin warisan (1 poin per Rp 10 juta nilai usaha). Tiap poin menambah pendapatan 2% (maksimal 60%) dan modal awal Rp 1 juta (maksimal Rp 30 juta) di permainan berikutnya.
+
+## Aplikasi ponsel baru
+
+- **Pesan**: pelanggan unik mengirim terima kasih dan sesekali minta cuciannya dijemput; terima untuk langsung memasukkan pesanan ke antrean.
+- **Instaklik**: posting foto (gratis), iklan promo, atau giveaway sekali sehari per jenis untuk menambah pengikut. Pengikut menambah pelanggan sampai 30% dan berkurang 1% per hari; sesekali postingan viral.
+- **CuciKu Mitra**: daftar aplikasi order online. Pelanggan +15%, pesanan online selalu diantar, komisi 15%, dan rating aplikasi dari bintang pelanggan online.
+- **Peringkat**: tantangan mingguan 3 hari yang dimulai dari nol dengan keadaan dan kejadian acak yang sama untuk semua pemain (benih dari minggu ISO). Skor = nilai usaha saat tutup hari ke-3. Usaha utama disimpan terpisah, tidak disinkronkan selama tantangan, dan kembali setelah selesai. Skor dikirim ke papan peringkat lewat login Google; server menyimpan skor terbaik tiap akun per minggu.
+
 ## Peta kota
 
 - Kota kecil yang hijau: alun-alun dengan air mancur dan beringin, SD dan SMP berpagar dengan tiang bendera, kompleks olahraga dengan lapangan sepak bola, lintasan lari, dan tribun, serta banyak ruang terbuka hijau, taman bermain, gazebo, dan lapangan basket atau bulu tangkis. Gedung lebih rendah dan mobil lebih sedikit.
