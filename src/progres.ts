@@ -7,6 +7,11 @@ let tokenGoogle: string | null = null;
 let keadaan: 'siap' | 'konflik' | 'sesi' | 'gagal' = 'siap';
 let stempel = 0;
 let sesiPersisten = false;
+let alasanTerakhir = '';
+
+export function alasanSesi(): string {
+  return alasanTerakhir;
+}
 let janjiGis: Promise<void> | null = null;
 /** Stempel terakhir progres akun yang dikenal perangkat ini, untuk tahu apakah perangkat lain memajukannya. */
 const KUNCI_STEMPEL_AKUN = 'laundry:google-stempel';
@@ -204,7 +209,13 @@ export function tandaiSinkronAkun(): void {
 export async function ambilJarak(): Promise<ProgresJarak | null | undefined> {
   try {
     const r = await minta();
-    if (r.status === 401) { tokenGoogle = null; keadaan = 'sesi'; return undefined; }
+    if (r.status === 401) {
+      tokenGoogle = null;
+      sesiPersisten = false;
+      keadaan = 'sesi';
+      try { alasanTerakhir = ((await r.json()) as { alasan?: string }).alasan ?? ''; } catch { alasanTerakhir = ''; }
+      return undefined;
+    }
     if (r.status === 404) return null;
     if (!r.ok) { keadaan = 'gagal'; return undefined; }
     const d = (await r.json()) as { data?: { sim?: SimulasiState }; diperbarui?: number };
@@ -222,8 +233,8 @@ export async function ambilJarak(): Promise<ProgresJarak | null | undefined> {
  * Tukar ID token Google dengan sesi perangkat (cookie HttpOnly).
  * Setelah ini sinkron tetap jalan walau halaman dimuat ulang, tanpa popup Google.
  */
-export async function buatSesi(): Promise<boolean> {
-  if (!tokenBerlaku()) return false;
+export async function buatSesi(): Promise<string> {
+  if (!tokenBerlaku()) { alasanTerakhir = 'token kosong'; return alasanTerakhir; }
   try {
     const r = await fetch(DASAR + 'sesi', {
       method: 'POST',
@@ -231,11 +242,16 @@ export async function buatSesi(): Promise<boolean> {
       credentials: 'include',
       cache: 'no-store',
     });
-    if (!r.ok) return false;
+    if (!r.ok) {
+      try { alasanTerakhir = ((await r.json()) as { alasan?: string }).alasan ?? `HTTP ${r.status}`; } catch { alasanTerakhir = `HTTP ${r.status}`; }
+      return alasanTerakhir;
+    }
     sesiPersisten = true;
-    return true;
-  } catch {
-    return false;
+    alasanTerakhir = '';
+    return '';
+  } catch (e) {
+    alasanTerakhir = 'jaringan';
+    return alasanTerakhir;
   }
 }
 

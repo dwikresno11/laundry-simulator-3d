@@ -8,7 +8,7 @@ import { Info, Judul, rupiah, singkat } from './ui';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { akunDariToken, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
+import { akunDariToken, alasanSesi, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -516,6 +516,7 @@ export default function App() {
   const [pilihSinkron, setPilihSinkron] = useState<ProgresJarak | null>(null);
   // Selama pemain memilih progres, kiriman berkala ditahan agar tidak menimpa akun.
   const tahanKirim = useRef(false);
+  const stateSesiGagal = useRef('');
   const akunBaruRef = useRef<string>('');
 
   const kabar = (teks: string, lama = 6000) => {
@@ -545,7 +546,11 @@ export default function App() {
     const j = await ambilJarak();
     if (j === undefined) {
       setStatusSinkron('gagal');
-      kabar('Server progres tidak terjangkau. Progres tetap di perangkat ini.');
+      if (keadaanSinkron() === 'sesi') {
+        kabar(`Login Google ditolak server (${alasanSesi() || 'token tidak valid'}). Coba masuk sekali lagi.`, 9000);
+      } else {
+        kabar('Server progres tidak terjangkau. Progres tetap di perangkat ini.');
+      }
       return;
     }
     const lokal = simTerkini.current;
@@ -619,8 +624,9 @@ export default function App() {
     if (akunTersinkron.current) return;
     akunTersinkron.current = true;
     // Tukar token dengan sesi perangkat dulu supaya sinkron tetap jalan setelah muat ulang.
-    void buatSesi().then((ok) => {
-      if (!ok) kabar('Sesi perangkat gagal dibuat. Progres tetap tersimpan selama halaman ini terbuka.');
+    void buatSesi().then((alasan) => {
+      stateSesiGagal.current = alasan;
+      if (alasan) kabar(`Sesi perangkat gagal dibuat (${alasan}).`, 8000);
       void sinkronAkun(akunLama);
     });
   };
@@ -654,6 +660,7 @@ export default function App() {
     const kirim = () => {
       // Permainan tantangan tidak pernah dikirim sebagai progres akun.
       if (tahanKirim.current) return;
+      if (keadaanSinkron() === 'sesi') return;
       if ((!ingatGoogle() && !masukGoogle()) || simTerkini.current.tantangan) return;
       void kirimJarak(simTerkini.current, stempelJarak()).then((ok) => {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);

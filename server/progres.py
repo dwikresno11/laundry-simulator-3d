@@ -82,18 +82,41 @@ def kunci_google(token):
     global _jwks
     if _jwks is None:
         _jwks = PyJWKClient(JWKS_URL, lifespan=3600)
-    kunci = _jwks.get_signing_key_from_jwt(token).key
-    isi = jwt.decode(
-        token,
-        kunci,
-        algorithms=["RS256"],
-        audience=cid,
-        issuer=["https://accounts.google.com", "accounts.google.com"],
-        options={"require": ["exp", "aud", "iss", "sub"]},
-        # Jam VPS bisa meleset beberapa detik dari jam Google; tanpa toleransi
-        # token baru bisa ditolak "belum berlaku" (iat) atau kedaluwarsa terlalu cepat.
-        leeway=60,
-    )
+    try:
+        kunci = _jwks.get_signing_key_from_jwt(token).key
+    except Exception as e:
+        print("token: kunci publik gagal:", type(e).__name__, str(e)[:160], flush=True)
+        raise
+    try:
+        isi = jwt.decode(
+            token,
+            kunci,
+            algorithms=["RS256"],
+            audience=cid,
+            # Issuer diperiksa manual di bawah: PyJWT 2.7 di sistem hanya menerima
+            # satu string, bukan daftar, sehingga daftar selalu ditolak.
+            options={"require": ["exp", "aud", "sub"], "verify_iss": False},
+            # Jam VPS bisa meleset beberapa detik dari jam Google; tanpa toleransi
+            # token baru bisa ditolak "belum berlaku" (iat) atau kedaluwarsa terlalu cepat.
+            leeway=60,
+        )
+        if isi.get("iss") not in ("https://accounts.google.com", "accounts.google.com"):
+            raise jwt.InvalidIssuerError("Invalid issuer")
+    except Exception as e:
+        bagian = {}
+        try:
+            bagian = jwt.decode(token, options={"verify_signature": False})
+        except Exception:
+            pass
+        print(
+            "token ditolak:", type(e).__name__, str(e)[:160],
+            "| aud:", str(bagian.get("aud"))[:80],
+            "| iss:", bagian.get("iss"),
+            "| exp:", bagian.get("exp"),
+            "| sekarang:", int(time.time()),
+            flush=True,
+        )
+        raise
     return "g-" + hashlib.sha256(isi["sub"].encode("utf-8")).hexdigest()[:24]
 
 
@@ -128,15 +151,16 @@ def kode_sesi(handler):
 def baca_akun(handler):
     """Kunci progres dari bearer token Google atau cookie sesi; 401 bila tidak ada."""
     kepala = handler.headers.get("Authorization", "")
+    alasan = "tanpa token"
     if kepala.startswith("Bearer "):
         try:
             return kunci_google(kepala[7:].strip())
-        except Exception:
-            pass
+        except Exception as e:
+            alasan = type(e).__name__
     kode = kode_sesi(handler)
     if kode:
         return kode
-    handler._kirim(401, {"error": "Perlu login Google."})
+    handler._kirim(401, {"error": "Perlu login Google.", "alasan": alasan})
     return None
 
 
@@ -283,8 +307,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 kode = kunci_google(kepala[7:].strip())
-            except Exception:
-                self._kirim(401, {"error": "Token Google tidak valid atau kedaluwarsa."})
+            except Exception as e:
+                self._kirim(401, {"error": "Token Google tidak valid atau kedaluwarsa.", "alasan": type(e).__name__})
                 return
             token, kedaluwarsa = buat_sesi(kode)
             cookie = (
