@@ -6,6 +6,7 @@ import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from '.
 import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
+import { notifikasiDidukung, notifikasiNyala, nyalakanNotifikasi, periksaNotifikasi } from './notifikasi';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
 import { akhiranSlot, ambilHadiah, slotAktif, akunDariToken, alasanSesi, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
@@ -76,6 +77,9 @@ import {
   aksiBeliParfum,
   aksiMulai,
   aksiNaikLevel,
+  aksiNaikMaksSemua,
+  mesinBisaNaik,
+  biayaNaikMaks,
   aksiPerbaiki,
   aksiGosokNoda,
   aksiTerimaHadiah,
@@ -491,6 +495,13 @@ export default function App() {
   const [jendela, setJendela] = useState<'profil' | 'pengaturan' | null>(null);
   const [notifTerbuka, setNotifTerbuka] = useState(false);
   const [teleponTerbuka, setTeleponTerbuka] = useState(false);
+  const [notifPerangkat, setNotifPerangkat] = useState(() => notifikasiNyala());
+  const simNotif = useRef<SimulasiState | null>(null);
+  // Notifikasi perangkat untuk kejadian penting saat game di latar.
+  useEffect(() => {
+    periksaNotifikasi(simNotif.current, sim);
+    simNotif.current = sim;
+  }, [sim]);
   const [miniGame, setMiniGame] = useState<{ jenis: 'gosok' | 'lipat'; id: number } | null>(null);
   // Hari berita pasar terakhir yang sudah dibaca, untuk lencana berita baru di tombol ponsel.
   const [beritaDibaca, setBeritaDibaca] = useState(() => Number(localStorage.getItem('laundry:berita-dibaca') ?? 0) || 0);
@@ -1295,7 +1306,9 @@ export default function App() {
             {(() => {
               const rusak = mesinRusak(sim, subTabMesin);
               const servis = mesinPerluServis(sim, subTabMesin);
-              if (rusak.length < 2 && servis.length < 2) return null;
+              const naik = mesinBisaNaik(sim, subTabMesin);
+              const semuaNaik = mesinBisaNaik(sim);
+              if (rusak.length < 2 && servis.length < 2 && naik.length === 0 && semuaNaik.length === 0) return null;
               const biayaRusak = rusak.reduce((t, m) => t + BIAYA_PERBAIKAN * m.level, 0);
               const biayaServisSemua = servis.reduce((t, m) => t + biayaServis(m), 0);
               return (
@@ -1308,6 +1321,16 @@ export default function App() {
                   {servis.length >= 2 && (
                     <button className="tombol kecil" onClick={() => beri('perbaiki', aksiServisSemua(sim, subTabMesin))}>
                       Servis semua {servis.length} {NAMA_MESIN[subTabMesin].toLowerCase()} · {singkat(biayaServisSemua)}
+                    </button>
+                  )}
+                  {naik.length > 0 && (
+                    <button className="tombol kecil" disabled={sim.uang < BIAYA_NAIK_LEVEL} onClick={() => beri('beli', aksiNaikMaksSemua(sim, subTabMesin))}>
+                      Maks semua {NAMA_MESIN[subTabMesin].toLowerCase()} · {singkat(biayaNaikMaks(naik))}
+                    </button>
+                  )}
+                  {semuaNaik.length > naik.length && (
+                    <button className="tombol kecil" disabled={sim.uang < BIAYA_NAIK_LEVEL} onClick={() => beri('beli', aksiNaikMaksSemua(sim))}>
+                      Maks semua mesin · {singkat(biayaNaikMaks(semuaNaik))}
                     </button>
                   )}
                 </div>
@@ -2377,6 +2400,11 @@ export default function App() {
               <span>Volume</span>
               <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { const v = Number(e.target.value); setVolume(v); suara.setVolume(v); }} />
             </label>
+            <h3 className="sub-judul">Notifikasi</h3>
+            <div className="baris-setelan">
+              <span>Notifikasi perangkat<span className="kecil blok">Mesin selesai, komplain, pesan pelanggan, banjir, dan toko tutup saat game di latar.</span></span>
+              <button className={`sakelar${notifPerangkat ? ' nyala' : ''}`} role="switch" aria-checked={notifPerangkat} aria-label="Notifikasi perangkat" disabled={!notifikasiDidukung()} onClick={() => { void nyalakanNotifikasi(!notifPerangkat).then((ok) => { setNotifPerangkat(ok); if (!ok && !notifPerangkat) kabar('Izin notifikasi ditolak browser.'); }); }}><span /></button>
+            </div>
             <h3 className="sub-judul">Tampilan</h3>
             <div className="baris-setelan">
               <span>Kamera</span>

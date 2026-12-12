@@ -1648,6 +1648,50 @@ export function aksiNaikLevel(masuk: SimulasiState, id: number): HasilAksi {
   return { state: s, pesan: 'Mesin lebih cepat dan muat lebih banyak.' };
 }
 
+/** Mesin menganggur yang belum level maksimal; tanpa jenis berarti semua jenis. */
+export function mesinBisaNaik(s: SimulasiState, jenis?: JenisMesin): Mesin[] {
+  return s.mesin.filter((m) => (!jenis || m.jenis === jenis) && !m.rusak && m.pesananId === null && m.level < 3);
+}
+
+/** Biaya menaikkan mesin-mesin itu sampai level maksimal. */
+export function biayaNaikMaks(daftar: Mesin[]): number {
+  return daftar.reduce((t, m) => {
+    let b = 0;
+    for (let l = m.level; l < 3; l++) b += BIAYA_NAIK_LEVEL * l;
+    return t + b;
+  }, 0);
+}
+
+/** Naikkan semua mesin (satu jenis atau semua) sampai level maksimal. Bila uang kurang, tahap termurah lebih dulu agar merata. */
+export function aksiNaikMaksSemua(masuk: SimulasiState, jenis?: JenisMesin): HasilAksi {
+  const daftar = mesinBisaNaik(masuk, jenis);
+  if (daftar.length === 0) return gagal(masuk, 'Semua mesin yang menganggur sudah level maksimal.');
+  const termurah = Math.min(...daftar.map((m) => BIAYA_NAIK_LEVEL * m.level));
+  if (masuk.uang < termurah) return gagal(masuk, 'Uang tidak cukup untuk naik level.');
+  const s = structuredClone(masuk);
+  let total = 0;
+  let tahap = 0;
+  for (;;) {
+    const calon = mesinBisaNaik(s, jenis).sort((a, b) => a.level - b.level || a.id - b.id)[0];
+    if (!calon) break;
+    const biaya = BIAYA_NAIK_LEVEL * calon.level;
+    if (s.uang < biaya) break;
+    s.uang -= biaya;
+    catatKeluar(s, biaya);
+    calon.level += 1;
+    calon.kapasitas += 2;
+    total += biaya;
+    tahap += 1;
+  }
+  const sisa = mesinBisaNaik(s, jenis).length;
+  const nama = jenis ? NAMA_MESIN[jenis].toLowerCase() : 'mesin';
+  catat(s, `${tahap} kali naik level ${nama} sekaligus seharga Rp ${total.toLocaleString('id-ID')}.`);
+  return {
+    state: s,
+    pesan: sisa > 0 ? `${tahap} kali naik level. Uang kurang untuk ${sisa} ${nama} lagi.` : `Semua ${nama} yang menganggur kini level maksimal.`,
+  };
+}
+
 export const BATAS_STOK_DETERJEN = 1;
 
 /** Kasir mengecek stok deterjen dan memesan lima takaran saat hampir habis, asal uang masih cukup longgar. */

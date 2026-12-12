@@ -1477,3 +1477,17 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const komplain = t.komplain.length === 0;
   cek('tugas manajer', kopi && deterjen && air && komplain, { kopi, deterjen, air, komplain });
 }
+{
+  // Naik level semua mesin ke maksimal sekaligus; uang terbatas dibagi merata dari tahap termurah.
+  let s = F.buatAwal(9898);
+  s.uang = 100_000_000;
+  const biaya = F.biayaNaikMaks(F.mesinBisaNaik(s));
+  const awal = s.uang;
+  s = F.aksiNaikMaksSemua(s).state;
+  const semuaMaks = s.mesin.every((m) => m.level === 3) && awal - s.uang === biaya;
+  let t = F.buatAwal(9898);
+  t.uang = F.BIAYA_NAIK_LEVEL * t.mesin.length;
+  t = F.aksiNaikMaksSemua(t, 'cuci').state;
+  const perJenis = t.mesin.filter((m) => m.jenis !== 'cuci').every((m) => m.level === 1) && t.mesin.filter((m) => m.jenis === 'cuci').every((m) => m.level > 1);
+  cek('naik level semua ke maks', semuaMaks && perJenis, { semuaMaks, perJenis, biaya });
+}

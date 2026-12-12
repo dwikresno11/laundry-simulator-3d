@@ -914,3 +914,4 @@ button.chip { cursor: pointer; }
 .isi-app { padding: 4px 12px 24px; }
 @media (max-height: 640px) { .jam-hp strong { font-size: 2.6rem; } }
 .kode-aset.jenis-properti { background: #8a6a2f; }
+.kecil.blok { display: block; margin-top: 2px; }
