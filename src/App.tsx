@@ -6,7 +6,7 @@ import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from '.
 import { Telepon } from './telepon';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { ambilJarak, aturPenerimaToken, gantiKode, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, kodeProgres, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
+import { ambilJarak, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukDiam, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -504,7 +504,6 @@ export default function App() {
   // Hari berita pasar terakhir yang sudah dibaca, untuk lencana berita baru di tombol ponsel.
   const [beritaDibaca, setBeritaDibaca] = useState(() => Number(localStorage.getItem('laundry:berita-dibaca') ?? 0) || 0);
   const [statusSinkron, setStatusSinkron] = useState<'menunggu' | 'tersinkron' | 'gagal'>('menunggu');
-  const [kodeLain, setKodeLain] = useState('');
   const [cidGoogle, setCidGoogle] = useState('');
   const [akunGoogle, setAkunGoogle] = useState(false);
   const wadahGoogle = useRef<HTMLDivElement | null>(null);
@@ -591,35 +590,10 @@ export default function App() {
     });
   }, [jendela, cidGoogle, akunGoogle]);
 
-  // Saat halaman dibuka, ambil progres dari database bila lebih baru dari salinan peramban.
-  useEffect(() => {
-    let batal = false;
-    void (async () => {
-      const teksLokal = localStorage.getItem(KUNCI);
-      let waktuLokal = 0;
-      try {
-        if (teksLokal) waktuLokal = (JSON.parse(teksLokal) as { waktuNyata?: number }).waktuNyata ?? 0;
-      } catch { /* simpanan lokal rusak, database yang dipakai */ }
-      const jarak = await ambilJarak();
-      if (batal) return;
-      // Perangkat baru belum punya simpanan lokal, jadi progres database selalu menang.
-      if (jarak && jarak.sim.versi === 7 && (teksLokal === null || jarak.diperbarui > waktuLokal)) {
-        let x = normalisasi(jarak.sim);
-        const lewat = Date.now() - jarak.diperbarui;
-        const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
-        for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
-        setSim(x);
-        setStatusSinkron('tersinkron');
-      } else {
-        setStatusSinkron((await kirimJarak(simTerkini.current)) ? 'tersinkron' : 'gagal');
-      }
-    })();
-    return () => { batal = true; };
-  }, []);
-
   // Kirim progres berkala dan saat halaman disembunyikan. Gagal jaringan tidak menghentikan permainan.
   useEffect(() => {
     const kirim = () => {
+      if (!ingatGoogle()) return;
       void kirimJarak(simTerkini.current, stempelJarak()).then((ok) => {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
         const keadaan = keadaanSinkron();
@@ -649,7 +623,6 @@ export default function App() {
     if (t !== null) return Number(t);
     return sim.selesai === 0 ? 0 : -1;
   });
-  const berkasMuat = useRef<HTMLInputElement | null>(null);
   // Intro cerita: angka langkah awal, null bila tertutup. Mode ganti hanya membuka pilihan karakter.
   // Layar pembuka dengan logo, tampil tiap kali halaman dibuka.
   const [splash, setSplash] = useState<'muat' | 'siap' | 'keluar' | null>('muat');
@@ -680,68 +653,6 @@ export default function App() {
       setTutorial(akhir ? -1 : tutorial + 1);
     }
   }, [sim, tutorial, modeKota]);
-
-  /** Memasang simpanan dari berkas atau kode, lalu membangun ulang adegan. */
-  const pasangSimpanan = (teks: string): boolean => {
-    try {
-      const d = JSON.parse(teks) as Partial<Simpan> & { versi?: number };
-      const mentah = (d.sim ?? d) as SimulasiState;
-      if (!mentah || mentah.versi !== 7) throw new Error('versi');
-      const baru = normalisasi(structuredClone(mentah));
-      setSim(baru);
-      setNamaProfil(baru.profil.nama);
-      setLaundryProfil(baru.profil.laundry);
-      setKunciAdegan((k) => k + 1);
-      setPesan(`Simpanan ${baru.profil.laundry} dimuat. Hari ${hari(baru.menit)}, kas ${rupiah(baru.uang)}.`);
-      window.setTimeout(() => setPesan(null), 6000);
-      return true;
-    } catch {
-      setPesan('Simpanan tidak bisa dibaca. Pastikan berkas atau kodenya dari game ini.');
-      window.setTimeout(() => setPesan(null), 6000);
-      return false;
-    }
-  };
-
-  const kodeSimpanan = () => {
-    const json = JSON.stringify({ sim, waktuNyata: Date.now() });
-    return btoa(unescape(encodeURIComponent(json)));
-  };
-
-  const unduhSimpanan = () => {
-    const isi = JSON.stringify({ sim, waktuNyata: Date.now() });
-    const url = URL.createObjectURL(new Blob([isi], { type: 'application/json' }));
-    const a = document.createElement('a');
-    const nama = sim.profil.laundry.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'laundry';
-    a.href = url;
-    a.download = `${nama}-hari-${hari(sim.menit)}.json`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setPesan('Berkas simpanan diunduh.');
-    window.setTimeout(() => setPesan(null), 4000);
-  };
-
-  const salinKode = async () => {
-    const kode = kodeSimpanan();
-    try {
-      await navigator.clipboard.writeText(kode);
-      setPesan(`Kode simpanan disalin (${Math.round(kode.length / 1024)} KB). Tempel di perangkat lain lewat Pengaturan.`);
-    } catch {
-      window.prompt('Salin kode simpanan ini:', kode);
-    }
-    window.setTimeout(() => setPesan(null), 6000);
-  };
-
-  const tempelKode = () => {
-    const kode = window.prompt('Tempel kode simpanan. Progres sekarang akan diganti.');
-    if (!kode) return;
-    try {
-      const teks = decodeURIComponent(escape(atob(kode.trim())));
-      if (pasangSimpanan(teks)) setJendela(null);
-    } catch {
-      setPesan('Kode simpanan tidak valid.');
-      window.setTimeout(() => setPesan(null), 6000);
-    }
-  };
 
   useEffect(() => {
     localStorage.setItem(KUNCI, JSON.stringify({ sim, waktuNyata: Date.now() }));
@@ -2297,64 +2208,17 @@ export default function App() {
               <span>Layar penuh</span>
               <button className="tombol kecil" onClick={() => { layarPenuhBrowser(); bukaJendela(null); }}>Ganti</button>
             </div>
-            <h3 className="sub-judul">Data</h3>
-            <p className="kecil">Progres tersimpan otomatis di peramban ini dan disinkronkan ke database server. Untuk berjaga-jaga, simpan ke berkas atau salin kode simpanan.</p>
-            <div className="baris-setelan">
-              <span>Berkas simpanan</span>
-              <div className="dua-tombol">
-                <button className="tombol kecil" onClick={unduhSimpanan}>Simpan ke berkas</button>
-                <button className="tombol kecil" onClick={() => berkasMuat.current?.click()}>Muat dari berkas</button>
-              </div>
-              <input
-                ref={berkasMuat}
-                type="file"
-                accept="application/json,.json"
-                hidden
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!f) return;
-                  if (pasangSimpanan(await f.text())) setJendela(null);
-                }}
-              />
-            </div>
-            <div className="baris-setelan">
-              <span>Kode simpanan</span>
-              <div className="dua-tombol">
-                <button className="tombol kecil" onClick={salinKode}>Salin kode</button>
-                <button className="tombol kecil" onClick={tempelKode}>Tempel kode</button>
-              </div>
-            </div>
-            <h3 className="sub-judul">Progres di database</h3>
-            <p className="kecil">Kode progres: <strong>{kodeProgres()}</strong>. Pakai kode yang sama di perangkat lain untuk melanjutkan. Status: {akunGoogle ? 'tersinkron lewat akun Google' : statusSinkron === 'tersinkron' ? 'tersinkron' : statusSinkron === 'gagal' ? 'gagal tersambung, tetap tersimpan di perangkat' : 'menghubungkan'}.</p>
+            <h3 className="sub-judul">Akun dan progres</h3>
+            <p className="kecil">Progres tersimpan otomatis lewat akun Google dan disinkronkan ke database server. Tidak ada berkas simpanan, kode simpanan, maupun kode perangkat.</p>
+            <p className="kecil">Status: {akunGoogle ? (statusSinkron === 'gagal' ? 'gagal tersambung, progres tetap di perangkat' : 'tersinkron lewat akun Google') : 'Belum masuk. Progres sementara hanya di perangkat ini.'}</p>
             {cidGoogle ? (
               <div className="baris-setelan">
                 <span className="kecil">{akunGoogle ? 'Akun Google aktif' : 'Masuk dengan Google'}</span>
                 {akunGoogle ? (
-                  <button className="tombol kecil" onClick={() => { keluarGoogle(); akunTersinkron.current = false; setAkunGoogle(false); kabar('Keluar dari akun Google. Progres memakai kode perangkat lagi.'); }}>Keluar</button>
+                  <button className="tombol kecil" onClick={() => { keluarGoogle(); akunTersinkron.current = false; setAkunGoogle(false); setStatusSinkron('menunggu'); kabar('Keluar dari akun Google. Progres tetap di perangkat ini sampai masuk lagi.'); }}>Keluar</button>
                 ) : <div className="tombol-google" ref={wadahGoogle} />}
               </div>
-            ) : <p className="kecil">Login Google belum dikonfigurasi di server. Mode kode progres tetap jalan.</p>}
-            <div className="baris-setelan">
-              <span className="kecil">Kode perangkat lain</span>
-              <div className="dua-tombol">
-                <input className="input" aria-label="Kode progres lain" value={kodeLain} maxLength={32} onChange={(e) => setKodeLain(e.target.value)} placeholder="Masukkan kode" />
-                <button className="tombol kecil" onClick={async () => {
-                  if (!gantiKode(kodeLain)) { setPesan('Kode progres tidak valid.'); window.setTimeout(() => setPesan(null), 6000); return; }
-                  const jarak = await ambilJarak();
-                  if (!jarak || jarak.sim.versi !== 7) { setPesan('Progres dengan kode itu belum ada.'); window.setTimeout(() => setPesan(null), 6000); return; }
-                  let x = normalisasi(jarak.sim);
-                  const lewat = Date.now() - jarak.diperbarui;
-                  const langkah = Math.min(MAKS_KEJAR, Math.max(0, Math.floor(lewat / JEDA_DASAR)));
-                  for (let i = 0; i < langkah; i += 1) x = menitBerikut(x);
-                  setSim(x);
-                  setStatusSinkron('tersinkron');
-                  setPesan('Progres dari database dimuat.');
-                  window.setTimeout(() => setPesan(null), 6000);
-                  setJendela(null);
-                }}>Muat progres</button>
-              </div>
-            </div>
+            ) : <p className="kecil">Login Google belum dikonfigurasi di server.</p>}
             <div className="baris-setelan">
               <span>Tutorial</span>
               <button className="tombol kecil" onClick={() => { setTutorial(0); setJendela(null); }}>Ulangi tutorial</button>

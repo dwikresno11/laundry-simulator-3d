@@ -6,11 +6,10 @@ Layanan kecil (Python stdlib, plus PyJWT/cryptography yang sudah ada di sistem) 
 
 - `GET /sehat` → `{"ok":true,"progres":N,"google":false}`, jumlah baris dan status konfigurasi Google.
 - `GET /konfigurasi` → `{"clientId":""}`, Client ID Google untuk frontend. Kosong berarti login nonaktif.
-- `GET /progres/<kode>` → `{"data":{"sim":...,"waktuNyata":...},"diperbarui":<ms>,"versi":7}`, atau 404.
-- `PUT /progres/<kode>` dengan `{"sim":{...}}` → `{"ok":true,"diperbarui":<ms>}`, atau 400 bila bentuknya salah, 413 bila lebih dari 512 KB.
-- `GET|PUT /progres/aku` sama seperti di atas, tapi wajib `Authorization: Bearer <ID token Google>`, 401 bila token tidak valid atau kedaluwarsa. `PUT` bisa membawa `sejak`; bila progres di server lebih baru, balas 409 supaya klien menarik ulang.
+- `GET /progres/aku` → `{"data":{"sim":...,"waktuNyata":...},"diperbarui":<ms>,"versi":7}` atau 404.
+- `PUT /progres/aku` dengan `{"sim":{...},"sejak":<ms>}` → `{"ok":true,"diperbarui":<ms>}`; 400 bila bentuknya salah, 413 bila lebih dari 512 KB, 409 bila ada progres lebih baru.
 
-Kode harus `^[a-z0-9]{6,32}$`. Isi `sim.versi` wajib ada dan berupa angka positif. Tidak ada CORS. Jalur kode acak tidak berautentikasi: siapa pun yang tahu kode bisa membaca dan menimpa progres itu. Jalur akun memverifikasi ID token lewat sertifikat publik Google (`https://www.googleapis.com/oauth2/v3/certs`), memeriksa `aud`, `iss`, `exp`, dan `sub`; kunci progresnya `g-` ditambah 24 karakter pertama SHA-256 dari `sub`, jadi email dan identitas asli tidak disimpan. Tidak ada client secret di server.
+Isi `sim.versi` wajib ada dan berupa angka positif. Tidak ada CORS. Setiap permintaan progres wajib `Authorization: Bearer`; verifikasi ID token lewat sertifikat publik Google (`https://www.googleapis.com/oauth2/v3/certs`), memeriksa `aud`, `iss`, `exp`, dan `sub`; kunci progresnya `g-` ditambah 24 karakter pertama SHA-256 dari `sub`, jadi email dan identitas asli tidak disimpan. Tidak ada client secret di server.
 
 ## Menjalankan
 

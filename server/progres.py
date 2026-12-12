@@ -4,18 +4,16 @@ Tanpa dependensi luar: Python stdlib ditambah PyJWT/cryptography yang sudah ada
 di sistem. Dijalankan systemd, hanya mendengar di 127.0.0.1, dan dijangkau lewat
 nginx pada /laundry3d/api/.
 
-Dua cara menyimpan:
-1. Kode acak per perangkat (tamu), /progres/<kode>.
-2. Akun Google, /progres/aku dengan header Authorization: Bearer <ID token>.
-   ID token diverifikasi memakai sertifikat publik Google. Kunci progresnya
-   adalah hash dari `sub`, jadi email dan identitas asli tidak disimpan.
-   Jalur ini nonaktif sampai LAUNDRY_GOOGLE_CLIENT_ID diisi.
+Satu cara menyimpan: akun Google lewat /progres/aku dengan header
+Authorization: Bearer <ID token>. ID token diverifikasi memakai sertifikat
+publik Google. Kunci progresnya adalah hash dari `sub`, jadi email dan identitas
+asli tidak disimpan. Nonaktif sampai LAUNDRY_GOOGLE_CLIENT_ID diisi.
+Tidak ada jalur kode perangkat, berkas simpanan, maupun kode simpanan.
 """
 
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,7 +23,6 @@ from jwt import PyJWKClient
 
 DB = os.environ.get("LAUNDRY_DB", "/var/lib/laundry-progres/progres.db")
 PORT = int(os.environ.get("LAUNDRY_PORT", "4180"))
-KODE = re.compile(r"^[a-z0-9]{6,32}$")
 BATAS_ISI = 512 * 1024
 JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 _jwks = None
@@ -156,28 +153,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._kirim(200, {"data": json.loads(baris[0]), "diperbarui": baris[1], "versi": baris[2]})
             return
-        m = re.fullmatch(r"/progres/([a-z0-9]{6,32})", self.path)
-        if not m:
-            self._kirim(404, {"error": "Jalur tidak ada."})
-            return
-        baris = baca_progres(m.group(1))
-        if not baris:
-            self._kirim(404, {"error": "Progres belum ada."})
-            return
-        self._kirim(200, {"data": json.loads(baris[0]), "diperbarui": baris[1], "versi": baris[2]})
+        self._kirim(404, {"error": "Jalur tidak ada."})
 
     def do_PUT(self):
-        akun = self.path == "/progres/aku"
-        if akun:
-            kode = baca_akun(self)
-            if kode is None:
-                return
-        else:
-            m = re.fullmatch(r"/progres/([a-z0-9]{6,32})", self.path)
-            if not m:
-                self._kirim(404, {"error": "Jalur tidak ada."})
-                return
-            kode = m.group(1)
+        if self.path != "/progres/aku":
+            self._kirim(404, {"error": "Jalur tidak ada."})
+            return
+        kode = baca_akun(self)
+        if kode is None:
+            return
         muatan = self._muatan()
         if muatan is None:
             return
@@ -189,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError):
             self._kirim(400, {"error": "Bentuk progres tidak dikenal."})
             return
-        sejak = muatan.get("sejak") if akun else None
+        sejak = muatan.get("sejak")
         diperbarui, konflik = tulis_progres(kode, sim, versi, sejak)
         if konflik:
             self._kirim(409, {"error": "Ada progres lebih baru.", "diperbarui": diperbarui})

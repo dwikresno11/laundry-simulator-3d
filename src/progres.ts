@@ -1,9 +1,7 @@
 import type { SimulasiState } from './mesin/tipe';
 
-const KUNCI_KODE = 'laundry:kode-progres';
 const DASAR = `${import.meta.env.BASE_URL}api/progres/`;
 const KONFIGURASI = `${import.meta.env.BASE_URL}api/konfigurasi`;
-const POLA = /^[a-z0-9]{6,32}$/;
 
 let tokenGoogle: string | null = null;
 let keadaan: 'siap' | 'konflik' | 'sesi' | 'gagal' = 'siap';
@@ -18,27 +16,6 @@ export function stempelAkunLokal(): number {
 
 function catatStempelAkun(): void {
   if (tokenBerlaku() && stempel > 0) localStorage.setItem(KUNCI_STEMPEL_AKUN, String(stempel));
-}
-
-/** Kode acak untuk satu progres, disimpan di perangkat. Bukan akun dan bukan kata sandi. */
-export function kodeProgres(): string {
-  let k = localStorage.getItem(KUNCI_KODE);
-  if (!k || !POLA.test(k)) {
-    k = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-    localStorage.setItem(KUNCI_KODE, k);
-  }
-  return k;
-}
-
-export function sahKode(k: string): boolean {
-  return POLA.test(k.trim());
-}
-
-export function gantiKode(k: string): boolean {
-  const bersih = k.trim();
-  if (!sahKode(bersih)) return false;
-  localStorage.setItem(KUNCI_KODE, bersih);
-  return true;
 }
 
 export function masukGoogle(): boolean {
@@ -193,14 +170,13 @@ export interface ProgresJarak {
   diperbarui: number;
 }
 
-async function minta(opsi?: RequestInit, jalur?: string): Promise<Response> {
+async function minta(opsi?: RequestInit): Promise<Response> {
   const pengendali = new AbortController();
   const waktu = window.setTimeout(() => pengendali.abort(), 6000);
   const header: Record<string, string> = {};
-  const akun = tokenBerlaku();
-  if (akun) header.Authorization = `Bearer ${tokenGoogle}`;
+  if (tokenBerlaku()) header.Authorization = `Bearer ${tokenGoogle}`;
   try {
-    return await fetch(DASAR + (jalur ?? (akun ? 'aku' : kodeProgres())), {
+    return await fetch(DASAR + 'aku', {
       ...opsi,
       headers: { ...header, ...((opsi?.headers as Record<string, string>) ?? {}) },
       signal: pengendali.signal,

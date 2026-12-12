@@ -4,7 +4,7 @@ Versi 1.0 · 11 Desember 2026 · Status: terbit di https://gamekusuka.my.id/laun
 
 ## Asumsi
 
-Dokumen ini menjelaskan keadaan permainan yang sudah berjalan, bukan rencana masa depan. Satu pemain mengelola satu toko laundry kecil, tanpa akun, tanpa server, dan tanpa data yang dikirim keluar. Progres tersimpan di `localStorage` peramban dan disinkronkan ke SQLite di server lewat API kecil tanpa akun, memakai kode progres per perangkat. Bila server tak terjangkau, permainan tetap berjalan dari salinan lokal. Login Google lewat OAuth Client ID tersendiri tersedia sebagai jalur opsional, nonaktif sampai dikonfigurasi di server, dan tidak memakai project Firebase Katoliku. Waktu berjalan otomatis dengan perbandingan 1 detik nyata sama dengan 1 menit permainan. Angka yang ditulis di sini mengikat ke konstanta di `src/mesin/simulasi.ts`; bila keduanya berbeda, kode yang dipakai sebagai kebenaran sampai dokumen diperbarui.
+Dokumen ini menjelaskan keadaan permainan yang sudah berjalan, bukan rencana masa depan. Satu pemain mengelola satu toko laundry kecil. Progres tersimpan di `localStorage` peramban dan disinkronkan ke SQLite di server hanya lewat akun Google, memakai OAuth Client ID tersendiri yang tidak memakai project Firebase Katoliku; identitas yang disimpan server hanyalah hash dari `sub`. Bila server tak terjangkau atau pemain belum masuk, permainan tetap berjalan dari salinan lokal. Tidak ada berkas simpanan, kode simpanan, maupun kode perangkat. Waktu berjalan otomatis dengan perbandingan 1 detik nyata sama dengan 1 menit permainan. Angka yang ditulis di sini mengikat ke konstanta di `src/mesin/simulasi.ts`; bila keduanya berbeda, kode yang dipakai sebagai kebenaran sampai dokumen diperbarui.
 
 ## Model bisnis
 
@@ -107,5 +107,5 @@ Satu hari buka = 840 menit permainan = 14 menit nyata. Uang, reputasi, level, da
 - Akun login dan simpanan di server (ditunda).
 - Genset untuk listrik padam.
 - Kurir antar-jemput dengan radius dan ongkos bensin.
-- Beberapa slot simpanan atau sinkronisasi otomatis antar perangkat (sekarang manual lewat berkas atau kode simpanan).
+- Beberapa slot simpanan selain satu progres per akun Google.
 - Apakah laporan harian perlu diekspor ke berkas.
