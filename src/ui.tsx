@@ -1,3 +1,4 @@
+import { rupiahSingkat } from './angka';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /* Komponen dan format kecil yang dipakai bersama oleh menu-menu permainan. */
@@ -7,11 +8,7 @@ export function rupiah(n: number): string {
 }
 
 export function singkat(n: number): string {
-  const a = Math.abs(n);
-  const t = n < 0 ? '-' : '';
-  if (a >= 1_000_000) return `${t}Rp ${(a / 1_000_000).toFixed(1).replace('.', ',')}\u00A0jt`;
-  if (a >= 1_000) return `${t}Rp ${Math.round(a / 1_000)}\u00A0rb`;
-  return `${t}Rp ${a}`;
+  return rupiahSingkat(n);
 }
 
 /** Ikon i kecil: penjelasan panjang disembunyikan sampai diketuk. */

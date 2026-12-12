@@ -2603,7 +2603,7 @@ export default function App() {
         </aside>
       )}
 
-              {sim.cabang.length > 1 && !(tutorial >= 0 && tutorial < TUTORIAL.length) && (() => {
+              {sim.cabang.length > 1 && tab === null && tabKiri === null && !jeda && pilihLahan === null && !(tutorial >= 0 && tutorial < TUTORIAL.length) && (() => {
           const n = sim.cabang.length;
           const i = sim.cabangAktif;
           const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));

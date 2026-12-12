@@ -1,3 +1,4 @@
+import { rupiahSingkat } from './angka';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HasilAksi, JenisAset, SimulasiState } from './mesin/tipe';
 import {
@@ -60,12 +61,7 @@ function rupiah(n: number): string {
 }
 
 function singkat(n: number): string {
-  const a = Math.abs(n);
-  const t = n < 0 ? '-' : '';
-  if (a >= 1_000_000_000) return `${t}Rp ${(a / 1_000_000_000).toFixed(2).replace('.', ',')} M`;
-  if (a >= 1_000_000) return `${t}Rp ${(a / 1_000_000).toFixed(1).replace('.', ',')} jt`;
-  if (a >= 1_000) return `${t}Rp ${Math.round(a / 1_000)} rb`;
-  return `${t}Rp ${Math.round(a)}`;
+  return rupiahSingkat(n);
 }
 
 function persen(n: number): string {

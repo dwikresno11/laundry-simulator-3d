@@ -1,3 +1,4 @@
+import { angkaSingkat } from './angka';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { SimulasiState } from './mesin/tipe';
@@ -132,6 +133,11 @@ function pusatPetak(bx: number, bz: number, petak: number): THREE.Vector3 {
 
 export function posisiLahan(l: Lokasi): THREE.Vector3 {
   return pusatPetak(l.blok[0], l.blok[1], l.petak);
+}
+
+/** Harga di peta memakai satuan yang sama dengan seluruh permainan. */
+function hargaPeta(n: number): string {
+  return `Rp ${angkaSingkat(n)}`;
 }
 
 const WARNA_DINDING = [0xf1e6d2, 0xe8d2b0, 0xd9c7a6, 0xc9d6d0, 0xe5c7b8, 0xf2ddc0, 0xcfd8e3, 0xe0d5c0];
@@ -1520,8 +1526,8 @@ export class PetaKota {
     const teks = punya || terkunci || rival ? '#ffffff' : '#221d19';
     c.font = '600 40px system-ui, sans-serif';
     const baris2 = punya ? (aktif ? 'Cabang aktif' : 'Cabangmu · ketuk untuk masuk')
-      : rival ? `${rival} · alih Rp ${(hargaAmbilAlih(d.l.id) / 1e6).toLocaleString('id-ID')} jt`
-        : terkunci ? `Terkunci · butuh level ${d.l.minLevel}` : `Dijual · Rp ${(d.l.harga / 1e6).toLocaleString('id-ID')} jt`;
+      : rival ? `${rival} · alih ${hargaPeta(hargaAmbilAlih(d.l.id))}`
+        : terkunci ? `Terkunci · butuh level ${d.l.minLevel}` : `Dijual · ${hargaPeta(d.l.harga)}`;
     c.font = '500 30px system-ui, sans-serif';
     const lebar = Math.min(500, Math.max(c.measureText(baris2).width, (() => { c.font = '600 40px system-ui, sans-serif'; return c.measureText(d.l.nama).width; })()) + 52);
     const x = (512 - lebar) / 2;
@@ -1562,7 +1568,7 @@ export class PetaKota {
     c.fillText('DIJUAL', 128, 62);
     c.font = '600 28px system-ui, sans-serif';
     c.fillStyle = terkunci ? '#ece6dc' : '#221d19';
-    c.fillText(`Rp ${(d.l.harga / 1e6).toLocaleString('id-ID')} jt`, 128, 118);
+    c.fillText(hargaPeta(d.l.harga), 128, 118);
     d.papan.tekstur.needsUpdate = true;
   }
 

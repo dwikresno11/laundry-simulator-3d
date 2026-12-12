@@ -1,3 +1,4 @@
+import { angkaSingkat } from './angka';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Cuaca, JenisMesin, Mesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
@@ -139,9 +140,7 @@ function sudutLerp(a: number, b: number, t: number): number {
 }
 
 function singkat(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.', ',')} jt`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)} rb`;
-  return `${n}`;
+  return angkaSingkat(n);
 }
 
 function kanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
