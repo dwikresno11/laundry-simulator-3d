@@ -870,3 +870,12 @@ button.chip { cursor: pointer; }
 .baris-papan:nth-child(-n+3) .nomor-papan { background: #f3c35b; }
 .grid-app { grid-template-columns: repeat(4, 1fr); }
 .isi-app > .tombol-hp { flex: 0 0 auto; }
+
+/* Pengalih cabang di atas dok: panel menu dipendekkan supaya tombol pindah cabang tetap terlihat. */
+.layar-game.ada-cabang .panel-menu {
+  bottom: calc(138px + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 138px - 128px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+}
+@media (min-width: 900px) {
+  .layar-game.ada-cabang .panel-menu { max-height: none; }
+}

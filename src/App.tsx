@@ -1914,7 +1914,7 @@ export default function App() {
   );
 
   return (
-    <div className="layar-game">
+    <div className={`layar-game${sim.cabang.length > 1 ? ' ada-cabang' : ''}`}>
       <div className="panggung3d" ref={wadah} aria-label={modeKota ? 'Peta kota tiga dimensi' : 'Adegan laundry tiga dimensi'} />
 
       <header className="hud-game">
@@ -2603,7 +2603,7 @@ export default function App() {
         </aside>
       )}
 
-              {sim.cabang.length > 1 && tab === null && tabKiri === null && !jeda && pilihLahan === null && !(tutorial >= 0 && tutorial < TUTORIAL.length) && (() => {
+      {sim.cabang.length > 1 && !jeda && pilihLahan === null && !(tutorial >= 0 && tutorial < TUTORIAL.length) && (() => {
           const n = sim.cabang.length;
           const i = sim.cabangAktif;
           const pindah = (arah: number) => beri('tab', aksiPindahCabang(sim, (i + arah + n) % n));
