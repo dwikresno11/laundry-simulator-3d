@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TAHAP } from './mesin/tipe';
 import { Panggung, PratinjauTokoh } from './panggung';
 import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
+import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
@@ -281,23 +282,6 @@ const TUTORIAL: Array<{ judul: string; teks: string; selesai: (s: SimulasiState)
 
 
 const KUNCI_INTRO = 'laundry:intro';
-const JUMLAH_SLIDE = 3;
-
-/** Ilustrasi garis sederhana untuk tiap adegan intro. */
-function GambarIntro({ nama }: { nama: 'surat' | 'pesangon' | 'ide' | 'toko' }) {
-  const isi: Record<string, ReactNode> = {
-    surat: (<><rect x="10" y="18" width="44" height="32" rx="3" /><path d="M10 21l22 16 22-16" /><path d="M40 8l10 6M24 8l-10 6" opacity="0.5" /><circle cx="46" cy="44" r="7" /><path d="M43 41l6 6M49 41l-6 6" /></>),
-    pesangon: (<><ellipse cx="24" cy="44" rx="14" ry="5" /><path d="M10 44v-6c0 3 6 5 14 5s14-2 14-5v6" /><ellipse cx="24" cy="32" rx="14" ry="5" /><path d="M10 32v-6c0 3 6 5 14 5s14-2 14-5v6" /><ellipse cx="24" cy="26" rx="14" ry="5" /><rect x="40" y="14" width="16" height="24" rx="2" /><path d="M44 20h8M44 25h8M44 30h5" /></>),
-    ide: (<><rect x="10" y="20" width="30" height="36" rx="4" /><circle cx="25" cy="40" r="10" /><path d="M14 26h6" /><path d="M20 42c3 2 7 2 10 0" /><path d="M48 22a8 8 0 1 0-8-8c0 3 2 5 3 6v4h10v-4c1-1 3-3 3-6" transform="translate(0 4)" /><path d="M45 32h6" /><path d="M48 2v3M58 8l-2 2M38 8l2 2" /></>),
-    toko: (<><path d="M8 26l5-14h38l5 14" /><path d="M8 26c0 4 4 6 8 6s8-2 8-6c0 4 4 6 8 6s8-2 8-6c0 4 4 6 8 6s8-2 8-6" /><path d="M12 32v24h40V32" /><rect x="18" y="38" width="12" height="18" /><rect x="35" y="38" width="12" height="10" rx="1" /><circle cx="41" cy="43" r="3" /></>),
-  };
-  return (
-    <svg className="gambar-intro" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {isi[nama]}
-    </svg>
-  );
-}
-
 /** Tokoh 3D yang berputar pelan di layar pilih karakter. */
 function Pratinjau({ gaya }: { gaya: GayaTokoh }) {
   const wadah = useRef<HTMLDivElement | null>(null);
@@ -318,8 +302,7 @@ function warnaCss(n: number): string {
   return `#${n.toString(16).padStart(6, '0')}`;
 }
 
-function Intro({ awal, ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, onBatal }: {
-  awal: number;
+function Intro({ ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, onBatal }: {
   ganti: boolean;
   karakterAwal?: string;
   namaAwal?: string;
@@ -327,46 +310,20 @@ function Intro({ awal, ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, on
   onSelesai: (karakter: string, nama: string, laundry: string) => void;
   onBatal?: () => void;
 }) {
-  const [langkah, setLangkah] = useState(awal);
+  // Langkah 0 pilih karakter, 1–3 halaman komik, 4 hari pertama.
+  const [langkah, setLangkah] = useState(0);
   const [pilih, setPilih] = useState(karakterDari(karakterAwal).id);
   const [nama, setNama] = useState(namaAwal ?? karakterDari(karakterAwal).nama);
   const [namaDiubah, setNamaDiubah] = useState(ganti);
   const [laundry, setLaundry] = useState(laundryAwal ?? 'Laundry Bersih');
   const k = karakterDari(pilih);
   const maju = () => { suara.aktifkan(); suara.aksi('klik'); setLangkah((x) => x + 1); };
-
-  const slide: Array<{ gambar: 'surat' | 'pesangon' | 'ide'; label: string; judul: string; teks: string }> = [
-    {
-      gambar: 'surat', label: 'Senin pagi · ruang HRD', judul: 'Satu lembar surat',
-      teks: 'Isinya singkat: "efisiensi perusahaan". Bertahun-tahun bekerja, dan hari ini kamu resmi kena PHK. Tidak ada pesta perpisahan, hanya kardus berisi barang-barang dari meja.',
-    },
-    {
-      gambar: 'pesangon', label: 'Seminggu kemudian', judul: 'Sisa pesangon Rp 5 juta',
-      teks: 'Lamaran kerja tak berbalas. Tabungan menipis. Uang pesangon cukup untuk bertahan beberapa bulan, atau untuk memulai sesuatu yang benar-benar milikmu sendiri.',
-    },
-    {
-      gambar: 'ide', label: 'Sore hari · gang kontrakan', judul: 'Sebuah ide',
-      teks: 'Tetangga mengeluh: laundry terdekat jauh, mahal, dan sering telat. Anak kos, karyawan, ibu-ibu sibuk, semua butuh baju bersih. Kamu menatap tumpukan cucianmu sendiri dan tersenyum.',
-    },
-  ];
+  const data: DataKomik = { gaya: k.gaya, nama: nama.trim() || k.nama, asal: k.asal, lama: k.lama, laundry };
+  const akhir = JUMLAH_HALAMAN_KOMIK + 1;
 
   return (
-    <div className="intro" role="dialog" aria-modal="true" aria-label="Cerita pembuka">
-      {langkah < JUMLAH_SLIDE && (
-        <section className="intro-slide" key={langkah}>
-          <GambarIntro nama={slide[langkah].gambar} />
-          <span className="intro-label">{slide[langkah].label}</span>
-          <h1>{slide[langkah].judul}</h1>
-          <p>{slide[langkah].teks}</p>
-          <div className="intro-bawah">
-            <div className="intro-titik">{slide.map((_, i) => <span key={i} className={i <= langkah ? 'terisi' : ''} />)}</div>
-            <button className="tombol-intro sekunder" onClick={() => setLangkah(JUMLAH_SLIDE)}>Lewati</button>
-            <button className="tombol-intro" onClick={maju}>Lanjut</button>
-          </div>
-        </section>
-      )}
-
-      {langkah === JUMLAH_SLIDE && (
+    <div className={`intro${langkah === 0 ? ' mode-pilih' : ''}`} role="dialog" aria-modal="true" aria-label="Cerita pembuka">
+      {langkah === 0 && (
         <section className="intro-pilih" key="pilih">
           <span className="intro-label">{ganti ? 'Ganti karakter' : 'Siapa kamu?'}</span>
           <h1>Pilih karakter</h1>
@@ -403,11 +360,8 @@ function Intro({ awal, ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, on
               </label>
               <div className="intro-bawah">
                 {ganti && onBatal && <button className="tombol-intro sekunder" onClick={onBatal}>Batal</button>}
-                <button
-                  className="tombol-intro"
-                  onClick={() => { if (ganti) onSelesai(pilih, nama, laundry); else maju(); }}
-                >
-                  {ganti ? 'Simpan' : 'Lanjut'}
+                <button className="tombol-intro" onClick={() => { if (ganti) onSelesai(pilih, nama, laundry); else maju(); }}>
+                  {ganti ? 'Simpan' : 'Mulai cerita'}
                 </button>
               </div>
             </div>
@@ -415,19 +369,23 @@ function Intro({ awal, ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, on
         </section>
       )}
 
-      {langkah === JUMLAH_SLIDE + 1 && (
-        <section className="intro-slide" key="mulai">
-          <GambarIntro nama="toko" />
-          <span className="intro-label">Hari pertama · pusat kota</span>
-          <h1>{laundry.trim() || 'Laundry Bersih'}</h1>
-          <p>
-            {nama.trim() || k.nama}, mantan {k.asal} selama {k.lama}, menyewa ruko kecil di pusat kota.
-            Tiga mesin bekas, satu meja kasir, dan papan nama yang masih bau cat. Pelanggan pertama sudah menunggu di depan pintu.
-          </p>
-          <p className="kutipan">“{k.kutipan}”</p>
-          <div className="intro-bawah">
-            <button className="tombol-intro sekunder" onClick={() => setLangkah(JUMLAH_SLIDE)}>Kembali</button>
-            <button className="tombol-intro" onClick={() => { suara.aktifkan(); onSelesai(pilih, nama, laundry); }}>Buka toko</button>
+      {langkah > 0 && (
+        <section className="komik" key={`komik-${langkah}`}>
+          <DefsKomik />
+          <HalamanKomik halaman={langkah - 1} d={data} />
+          <div className="intro-bawah komik-bawah">
+            {langkah < akhir ? (
+              <>
+                <div className="intro-titik">{Array.from({ length: JUMLAH_HALAMAN_KOMIK }, (_, i) => <span key={i} className={i < langkah ? 'terisi' : ''} />)}</div>
+                <button className="tombol-intro sekunder" onClick={() => setLangkah(akhir)}>Lewati</button>
+                <button className="tombol-intro" onClick={maju}>Lanjut</button>
+              </>
+            ) : (
+              <>
+                <button className="tombol-intro sekunder" onClick={() => setLangkah(0)}>Ganti karakter</button>
+                <button className="tombol-intro" onClick={() => { suara.aktifkan(); onSelesai(pilih, nama, laundry); }}>Buka toko</button>
+              </>
+            )}
           </div>
         </section>
       )}
@@ -2016,7 +1974,7 @@ export default function App() {
             ) : (
               <div className="dua-tombol">
                 <button className="tombol kecil" onClick={() => setUbahProfil(true)}>Ubah nama</button>
-                <button className="tombol kecil" onClick={() => { setJendela(null); setIntro({ awal: JUMLAH_SLIDE, ganti: true }); }}>Ganti karakter</button>
+                <button className="tombol kecil" onClick={() => { setJendela(null); setIntro({ awal: 0, ganti: true }); }}>Ganti karakter</button>
               </div>
             )}
             <div className="ringkasan profil-statistik">
@@ -2235,7 +2193,6 @@ export default function App() {
 
       {intro && !splash && (
         <Intro
-          awal={intro.awal}
           ganti={intro.ganti}
           karakterAwal={sim.profil.karakter}
           namaAwal={intro.ganti ? sim.profil.nama : undefined}
