@@ -8,7 +8,7 @@ import { Info, Judul, rupiah, singkat } from './ui';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { PetaKota } from './peta';
 import { suara, type EfekAksi } from './suara';
-import { akunDariToken, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle } from './progres';
+import { akunDariToken, ambilJarak, buatSesi, cekSesi, hapusSesi, kirimSkor, aturPenerimaToken, ingatGoogle, keadaanSinkron, keluarGoogle, kirimJarak, konfigurasiGoogle, masukGoogle, pakaiToken, pasangTombolGoogle, stempelAkunLokal, stempelJarak, tandaiSinkronAkun, type AkunGoogle, type ProgresJarak } from './progres';
 import type { JenisMesin, PeranStaf, Pesanan, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_NAIK_LEVEL,
@@ -513,6 +513,10 @@ export default function App() {
   const akunTersinkron = useRef(false);
   // Pesan sesi habis hanya sekali, bukan tiap kiriman 10 detik.
   const sesiHabis = useRef(false);
+  const [pilihSinkron, setPilihSinkron] = useState<ProgresJarak | null>(null);
+  // Selama pemain memilih progres, kiriman berkala ditahan agar tidak menimpa akun.
+  const tahanKirim = useRef(false);
+  const akunBaruRef = useRef<string>('');
 
   const kabar = (teks: string, lama = 6000) => {
     setPesan(teks);
@@ -536,7 +540,7 @@ export default function App() {
    * perangkat lain langsung memakai progres akun dan memuat ulang halaman.
    * Perangkat yang progresnya lebih baru justru mengunggah progresnya.
    */
-  const sinkronAkun = async () => {
+  const sinkronAkun = async (akunLama = '') => {
     if (simTerkini.current.tantangan) return;
     const j = await ambilJarak();
     if (j === undefined) {
@@ -561,15 +565,43 @@ export default function App() {
       setStatusSinkron('tersinkron');
       return;
     }
+    const gantiAkun = Boolean(akunLama) && akunLama !== akunBaruRef.current;
     const stempel = stempelAkunLokal();
-    if (stempel === 0 || j.diperbarui > stempel) {
+    // Akun baru dimajukan perangkat lain (atau ini akun berbeda): ada konflik.
+    const akunMaju = gantiAkun || stempel === 0 || j.diperbarui > stempel;
+    // Perangkat yang belum sinkron dengan akun ini tapi progresnya sudah berarti:
+    // jangan menimpa, tanya dulu. Perangkat yang sudah sinkron dan lebih baru
+    // cukup mengunggah progresnya tanpa dialog.
+    if (!akunMaju) {
+      if (await kirimJarak(lokal)) setStatusSinkron('tersinkron');
+      return;
+    }
+    const perangkatBaru = lokal.selesai === 0 && lokal.menit < 120;
+    if (perangkatBaru) {
       kabar('Memuat progres akun Google...', 4000);
       muatAkunDanUlang(j);
       return;
     }
-    if (await kirimJarak(lokal)) {
+    // Progres perangkat sudah berarti: pemain yang memilih, bukan kode.
+    tahanKirim.current = true;
+    setJendela(null);
+    setPilihSinkron(j);
+    return;
+  };
+
+  const pakaiProgresAkun = (j: ProgresJarak) => {
+    tahanKirim.current = false;
+    muatAkunDanUlang(j);
+  };
+
+  const pakaiProgresPerangkat = async () => {
+    tahanKirim.current = false;
+    setPilihSinkron(null);
+    if (await kirimJarak(simTerkini.current)) {
       setStatusSinkron('tersinkron');
       kabar('Progres perangkat ini disimpan ke akun Google.');
+    } else {
+      kabar('Gagal menyimpan ke akun, coba lagi nanti.');
     }
   };
 
@@ -580,6 +612,8 @@ export default function App() {
     pakaiToken(t);
     setAkunGoogle(true);
     const info = akunDariToken(t);
+    const akunLama = akunTersimpan()?.email ?? '';
+    akunBaruRef.current = info?.email ?? '';
     setAkunInfo(info);
     if (info) localStorage.setItem(KUNCI_AKUN, JSON.stringify(info));
     if (akunTersinkron.current) return;
@@ -587,7 +621,7 @@ export default function App() {
     // Tukar token dengan sesi perangkat dulu supaya sinkron tetap jalan setelah muat ulang.
     void buatSesi().then((ok) => {
       if (!ok) kabar('Sesi perangkat gagal dibuat. Progres tetap tersimpan selama halaman ini terbuka.');
-      void sinkronAkun();
+      void sinkronAkun(akunLama);
     });
   };
 
@@ -600,7 +634,7 @@ export default function App() {
       if (!(await cekSesi())) return;
       setAkunGoogle(true);
       const info = akunTersimpan();
-      if (info) setAkunInfo(info);
+      if (info) { setAkunInfo(info); akunBaruRef.current = info.email; }
       if (!akunTersinkron.current) {
         akunTersinkron.current = true;
         void sinkronAkun();
@@ -619,6 +653,7 @@ export default function App() {
   useEffect(() => {
     const kirim = () => {
       // Permainan tantangan tidak pernah dikirim sebagai progres akun.
+      if (tahanKirim.current) return;
       if ((!ingatGoogle() && !masukGoogle()) || simTerkini.current.tantangan) return;
       void kirimJarak(simTerkini.current, stempelJarak()).then((ok) => {
         setStatusSinkron((lama) => ok ? 'tersinkron' : keadaanSinkron() === 'gagal' ? 'gagal' : lama);
@@ -845,7 +880,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
+  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
 
   useEffect(() => {
     if (jeda) return;
@@ -2375,6 +2410,30 @@ export default function App() {
           }}
         />
       )}
+
+      {pilihSinkron && (() => {
+        const ringkas = (x: SimulasiState) => `${x.profil.laundry} · hari ${hari(x.menit)} · level ${level(x)} · ${rupiah(x.uang)} · ${x.cabang.length} cabang`;
+        return (
+          <>
+            <div className="tirai" />
+            <section className="panel-mesin" aria-label="Pilih progres">
+              <div className="panel-kepala"><h2>Pilih progres yang dipakai</h2></div>
+              <p className="ket">Akun {akunInfo?.email ?? 'Google'} sudah punya progres, dan progres di perangkat ini berbeda. Yang tidak dipilih akan ditimpa.</p>
+              <div className="pilihan-sinkron">
+                <button className="tombol lebar" onClick={() => pakaiProgresAkun(pilihSinkron)}>
+                  <strong>Progres akun Google</strong>
+                  <span className="kecil">{ringkas(normalisasi(structuredClone(pilihSinkron.sim)))}</span>
+                </button>
+                <button className="tombol lebar" onClick={() => void pakaiProgresPerangkat()}>
+                  <strong>Progres perangkat ini</strong>
+                  <span className="kecil">{ringkas(sim)}</span>
+                </button>
+              </div>
+              <p className="kecil">Memilih progres perangkat akan menimpanya ke akun Google. Pilihan ini tidak bisa dibatalkan.</p>
+            </section>
+          </>
+        );
+      })()}
 
       {konfirmasiReset && (
         <>
