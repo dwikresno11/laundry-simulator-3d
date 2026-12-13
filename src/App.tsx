@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TAHAP } from './mesin/tipe';
 import { Panggung, PratinjauTokoh } from './panggung';
 import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
@@ -6,7 +6,7 @@ import { DefsKomik, HalamanKomik, HalamanLiburan, JUMLAH_HALAMAN_KOMIK, JUMLAH_H
 import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiLiburan, SeksiOperasional, SeksiSemangat } from './operasional';
-import { SeksiKota } from './kota';
+import { PilihKotaPeta, SeksiKota, SeksiKotaBaru } from './kota';
 import { AksiPesanan, ReplayHari, SeksiJemuran, SeksiProduksi, TagRantai } from './rantai';
 import { RiwayatUpdate, VERSI } from './riwayat';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
@@ -23,7 +23,6 @@ import {
   BIAYA_PERBAIKAN,
   HARGA_MESIN,
   HARGA_PARFUM,
-  HARGA_REKRUT,
   IKON_MESIN,
   NAMA_MESIN,
   aksiAntar,
@@ -85,6 +84,11 @@ import {
   aksiNaikLevel,
   aksiNaikMaksSemua,
   aksiAturEventMusim,
+  hargaMesin,
+  hargaRekrut,
+  kotaDari,
+  kotaTerbuka,
+  infoKota,
   aksiSelesaiAdeganLiburan,
   TUJUAN_LIBURAN,
   aksiAngkatJemuran,
@@ -570,6 +574,7 @@ export default function App() {
   const peta = useRef<PetaKota | null>(null);
   const [modeKota, setModeKota] = useState(false);
   const [pilihLahan, setPilihLahan] = useState<string | null>(null);
+  const [kotaPeta, setKotaPeta] = useState('asri');
   const simTerkini = useRef(sim);
   simTerkini.current = sim;
 
@@ -911,6 +916,7 @@ export default function App() {
           kabar(`${f.nama}. ${f.ket}`, 7000);
         },
         onInfo: (teks) => { suara.aksi('klik'); kabar(teks, 5000); },
+        kota: kotaPeta,
       });
       peta.current = k;
       return () => {
@@ -924,6 +930,7 @@ export default function App() {
       gayaPemilik: karakterDari(simTerkini.current.profil.karakter).gaya,
       gaya: simTerkini.current.gaya,
       kucing: simTerkini.current.kucing,
+      mewah: Math.max(0, ['asri', 'permata', 'mahkota'].indexOf(kotaDari(simTerkini.current.lokasi))),
     });
     panggung.current = p;
     // Peramban baru mengizinkan suara setelah ada sentuhan pertama di halaman.
@@ -935,7 +942,7 @@ export default function App() {
       panggung.current = null;
     };
     // Adegan dibangun ulang saat pindah cabang supaya tokoh dan mesin cabang lama tidak ikut terbawa.
-  }, [sim.cabangAktif, modeKota, kunciAdegan, sim.profil.karakter, JSON.stringify(sim.gaya), sim.kucing]);
+  }, [sim.cabangAktif, modeKota, kotaPeta, kunciAdegan, sim.profil.karakter, JSON.stringify(sim.gaya), sim.kucing]);
 
   useEffect(() => {
     panggung.current?.perbarui(sim);
@@ -961,7 +968,14 @@ export default function App() {
     setTab(null);
     setTabKiri(null);
     setPilihLahan(buka ? lahan : null);
+    if (buka) setKotaPeta(kotaDari(lahan ?? sim.lokasi));
     setModeKota(buka);
+  };
+
+  const lihatKota = (k: string) => {
+    if (!modeKota) bukaKota(true);
+    setPilihLahan(null);
+    setKotaPeta(k);
   };
 
   // Suara dari perubahan keadaan: naik level, telat, ulasan, kejadian, dan tutup hari.
@@ -1525,12 +1539,12 @@ export default function App() {
                   <Ikon nama={IKON_MESIN[jenis]} />
                   <div className="baris-teks">
                     <strong>{NAMA_MESIN[jenis]}</strong>
-                    <span className="kecil">{rupiah(HARGA_MESIN[jenis])}</span>
+                    <span className="kecil">{rupiah(hargaMesin(sim, jenis))}</span>
                   </div>
                   <button
                     className="tombol-utama kecil"
                     onClick={() => beri('beli', aksiBeliMesin(sim, jenis))}
-                    disabled={jumlahJenis(sim, jenis) >= kapasitasJenis(sim) || sim.mesin.length >= kapasitasRuangan(sim) || sim.uang < HARGA_MESIN[jenis]}
+                    disabled={jumlahJenis(sim, jenis) >= kapasitasJenis(sim) || sim.mesin.length >= kapasitasRuangan(sim) || sim.uang < hargaMesin(sim, jenis)}
                   >
                     Beli
                   </button>
@@ -1652,7 +1666,7 @@ export default function App() {
               })}
             </section>
             <section className="kartu">
-              <Judul info={`Rekrut ${rupiah(HARGA_REKRUT)} per orang, gaji ${rupiah(GAJI_HARIAN)} per hari dibayar saat tutup. Satu staf laundry mengurus ${MESIN_PER_STAF} mesin sekaligus. Batas staf naik seiring level ruangan. Bila staf cukup, pemilik bisa santai.`}>Rekrut staf</Judul>
+              <Judul info={`Rekrut ${rupiah(hargaRekrut(sim))} per orang, gaji ${rupiah(Math.round(GAJI_HARIAN * infoKota(kotaDari(sim.lokasi)).faktor))} per hari dibayar saat tutup. Satu staf laundry mengurus ${MESIN_PER_STAF} mesin sekaligus. Batas staf naik seiring level ruangan. Bila staf cukup, pemilik bisa santai.`}>Rekrut staf</Judul>
               {([
                 ['laundry', 'setrika', 'Staf laundry', 'Cuci, kering, setrika otomatis'],
                 ['antar', 'pelanggan', 'Staf antar', `Antar pesanan, ${WAKTU_ANTAR} menit per perjalanan`],
@@ -1668,8 +1682,8 @@ export default function App() {
                       <strong>{nama} · {ada}/{maks}</strong>
                       <span className={`kecil${ada < butuh ? ' kurang' : ''}`}>{ada < butuh ? `Butuh ${butuh} · ` : ''}{ket}</span>
                     </div>
-                    <button className="tombol-utama kecil" disabled={ada >= maks || sim.uang < HARGA_REKRUT} onClick={() => beri('beli', aksiRekrut(sim, peran))}>
-                      {ada >= maks ? 'Penuh' : `Rekrut ${singkat(HARGA_REKRUT)}`}
+                    <button className="tombol-utama kecil" disabled={ada >= maks || sim.uang < hargaRekrut(sim)} onClick={() => beri('beli', aksiRekrut(sim, peran))}>
+                      {ada >= maks ? 'Penuh' : `Rekrut ${singkat(hargaRekrut(sim))}`}
                     </button>
                   </div>
                 );
@@ -1683,14 +1697,16 @@ export default function App() {
             <section className="kartu">
               <Judul info="Beli bangunan baru untuk membuka cabang. Tiap cabang punya mesin, ruangan, staf, dan dekorasi sendiri, sedangkan uang, reputasi, dan level dipakai bersama. Cabang yang tidak sedang dibuka tetap berjalan bila stafnya cukup.">Cabang</Judul>
               <button className="tombol lebar" onClick={() => bukaKota(true)}><IkonUI nama="peta" /> Lihat peta kota</button>
-              {LOKASI.map((l) => {
+              {LOKASI.filter((l) => kotaTerbuka(sim, l.kota)).map((l, i, semua) => {
                 const indeks = cabangDi(sim, l.id);
                 const punya = indeks >= 0;
                 const c = punya ? daftarCabang(sim)[indeks] : null;
                 const aktif = indeks === sim.cabangAktif;
                 const terkunci = level(sim) < l.minLevel;
                 return (
-                  <div className="baris" key={l.id}>
+                  <Fragment key={l.id}>
+                  {(i === 0 || semua[i - 1].kota !== l.kota) && <h3 className="sub-judul">{infoKota(l.kota).nama}</h3>}
+                  <div className="baris">
                     <div className="baris-teks">
                       <strong>{l.nama}{aktif ? ' · di sini' : ''}</strong>
                       <span className="kecil">
@@ -1707,9 +1723,11 @@ export default function App() {
                       </button>
                     )}
                   </div>
+                  </Fragment>
                 );
               })}
             </section>
+            <SeksiKotaBaru sim={sim} beri={beri} lihat={lihatKota} />
           </>
         )}
 
@@ -2765,12 +2783,16 @@ export default function App() {
         </>
       )}
 
+      {modeKota && tab === null && tabKiri === null && !jeda && (
+        <PilihKotaPeta sim={sim} kota={kotaPeta} pilih={(k) => { suara.aksi('tab'); setPilihLahan(null); setKotaPeta(k); }} beri={beri} />
+      )}
+
       {modeKota && pilihLahan && tab === null && tabKiri === null && (() => {
         const l = infoLokasi(pilihLahan);
         const indeks = cabangDi(sim, l.id);
         const c = indeks >= 0 ? daftarCabang(sim)[indeks] : null;
         const aktif = indeks === sim.cabangAktif;
-        const terkunci = level(sim) < l.minLevel;
+        const terkunci = level(sim) < l.minLevel || !kotaTerbuka(sim, l.kota);
         const kurang = sim.uang < l.harga + IZIN_CABANG;
         return (
           <section className="kartu-lahan" aria-label={`Lahan ${l.nama}`}>

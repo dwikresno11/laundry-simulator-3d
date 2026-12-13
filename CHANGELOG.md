@@ -2,6 +2,13 @@
 
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
+## 1.5 · 13 Desember 2026 · Kota baru yang mewah
+- Dua kota baru: Kota Permata (level 15, nilai usaha Rp 300 juta, izin Rp 50 juta) dan Kota Mahkota (level 22, nilai usaha Rp 1,5 miliar, izin Rp 250 juta).
+- Di kota mewah semuanya berlipat (Permata ×2, Mahkota ×3,5): harga lahan, mesin, rekrut staf, upgrade ruangan, sewa, gaji, listrik, air, dan juga bayaran pelanggan.
+- Peta kota mewah: gedung kaca tinggi, menara berpuncak emas di Mahkota, pohon palem, tiang lampu emas, lapangan golf, dan kapal pesiar di marina. Pilih kota di atas peta; kota terkunci menampilkan syaratnya.
+- Cabang di kota mewah berlantai marmer, lampu gantung emas, karpet merah, dan pot emas.
+- Menu Toko › Kota: status tiap kota, syarat, dan tombol buka kota. Daftar cabang dikelompokkan per kota.
+
 ## 1.4 · 13 Desember 2026 · Liburan bersama
 - Jadwalkan liburan di menu Toko: pilih tujuan (pulang kampung, Puncak, pantai, Bali) dan harinya, paling jauh 30 hari ke depan.
 - Di hari H semua cabang tutup sehari: pesanan ditunda tanpa denda, tidak ada tagihan, staf kembali dengan energi penuh dan semangat naik. Pantai dan Bali juga menambah reputasi.

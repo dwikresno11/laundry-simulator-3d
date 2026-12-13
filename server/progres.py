@@ -13,6 +13,7 @@ Tidak ada jalur kode perangkat, berkas simpanan, maupun kode simpanan.
 
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -45,6 +46,12 @@ HARGA_LAHAN = {
     "danau": 36_000_000, "taman": 40_000_000, "bandara": 45_000_000, "perumahan-baru": 50_000_000,
     "alun": 60_000_000,
 }
+# Kota mewah memakai tata letak lahan yang sama dengan harga berlipat, sama seperti LOKASI di simulasi.ts.
+for _kota, _faktor in (("permata", 2), ("mahkota", 3.5)):
+    for _id, _harga in list(HARGA_LAHAN.items()):
+        if "-" in _id and _id.split("-")[0] in ("permata", "mahkota"):
+            continue
+        HARGA_LAHAN[f"{_kota}-{_id}"] = int(math.floor(max(_harga, 10_000_000) * _faktor * 3 / 1_000_000 + 0.5)) * 1_000_000
 HARGA_MESIN = {"cuci": 1_800_000, "kering": 1_500_000, "setrika": 900_000}
 _jwks = None
 

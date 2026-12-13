@@ -349,6 +349,8 @@ export interface SimulasiState {
   /** Adegan liburan yang belum ditonton pemain. */
   adeganLiburan: { hari: number; tujuan: string; staf: number; semangat: number } | null;
   jumlahLiburan: number;
+  /** Kota yang izin usahanya sudah terbit. */
+  kotaTerbuka: string[];
   /** Jejak tiap jam hari ini untuk replay hari. */
   jejak: JejakJam[];
   /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */

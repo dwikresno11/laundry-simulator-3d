@@ -25,6 +25,8 @@ interface Opsi {
   /** Warna pilihan pemain untuk cabang ini. */
   gaya?: { dinding: number | null; lantai: number | null; seragam: number | null };
   kucing?: boolean;
+  /** Kemewahan cabang: 0 kota awal, 1 Kota Permata, 2 Kota Mahkota. */
+  mewah?: number;
 }
 
 type V3 = THREE.Vector3;
@@ -768,7 +770,11 @@ export class Panggung {
     // Lantai berpetak dan alas luar.
     const lantai = new THREE.Mesh(
       new THREE.BoxGeometry(14.8, 0.2, 12.2),
-      new THREE.MeshStandardMaterial({ map: teksturLantai(this.opsi.gaya?.lantai ?? null), roughness: 0.75 }),
+      new THREE.MeshStandardMaterial({
+        map: teksturLantai(this.opsi.gaya?.lantai ?? (this.opsi.mewah ? (this.opsi.mewah === 2 ? 0xf2e6c9 : 0xeeece6) : null)),
+        roughness: this.opsi.mewah ? 0.25 : 0.75,
+        metalness: this.opsi.mewah ? 0.1 : 0,
+      }),
     );
     lantai.receiveShadow = true;
     t(lantai, 0.3, -0.1, 0.95);
@@ -778,12 +784,14 @@ export class Panggung {
 
     // Dinding belakang dan kiri, dengan pintu masuk di dinding kiri. Satu bahan supaya warnanya bisa ganti per cabang.
     t(kotak(14.8, 3.3, 0.2, this.bahanDinding), 0.3, 1.65, -5.2);
-    t(kotak(14.8, 0.32, 0.24, WARNA.navy), 0.3, 0.16, -5.2);
+    const lis = this.opsi.mewah ? bahan(0xc9a227, { metalness: 0.7, roughness: 0.3 }) : WARNA.navy;
+    t(kotak(14.8, 0.32, 0.24, lis), 0.3, 0.16, -5.2);
     t(kotak(14.8, 0.1, 0.26, WARNA.kayuGelap), 0.3, 3.3, -5.2);
     const ujungPintu = KORIDOR - 0.65;
     const panjangA = ujungPintu - -5.3;
     t(kotak(0.2, 3.3, panjangA, this.bahanDinding), -7.1, 1.65, -5.3 + panjangA / 2);
-    t(kotak(0.24, 0.32, panjangA, WARNA.navy), -7.1, 0.16, -5.3 + panjangA / 2);
+    t(kotak(0.24, 0.32, panjangA, lis), -7.1, 0.16, -5.3 + panjangA / 2);
+    if (this.opsi.mewah) this.bangunMewah();
     const awalB = KORIDOR + 0.65;
     const panjangB = 7.05 - awalB;
     t(kotak(0.2, 3.3, panjangB, this.bahanDinding), -7.1, 1.65, awalB + panjangB / 2);
@@ -1185,6 +1193,47 @@ export class Panggung {
       g.visible = false;
       this.musiman.set(id, g);
       this.scene.add(g);
+    }
+  }
+
+  /** Cabang di kota mewah: lampu gantung emas, karpet merah, dan pot emas. */
+  private bangunMewah(): void {
+    const emas = bahan(0xd4af37, { metalness: 0.8, roughness: 0.25 });
+    const kristal = bahan(0xfff6d8, { emissive: 0xffe4a0, emissiveIntensity: 0.8, transparent: true, opacity: 0.9 });
+    for (const [x, z] of [[-2.5, 0.5], [3, 0.5]] as const) {
+      const g = new THREE.Group();
+      const tali = silinder(0.02, 0.02, 0.6, emas, 6);
+      tali.position.y = 0.3;
+      const cincin = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 24), emas);
+      cincin.rotation.x = Math.PI / 2;
+      g.add(tali, cincin);
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        const lampu = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), kristal);
+        lampu.rotation.x = Math.PI;
+        lampu.position.set(Math.cos(a) * 0.45, -0.12, Math.sin(a) * 0.45);
+        g.add(lampu);
+      }
+      const inti = bola(0.12, kristal, 10);
+      inti.position.y = -0.15;
+      g.add(inti);
+      g.position.set(x, 3.0, z);
+      this.scene.add(g);
+    }
+    const karpet = kotak(5.2, 0.02, 1.3, bahan(this.opsi.mewah === 2 ? 0x8a1622 : 0xa3242b, { roughness: 0.9 }));
+    karpet.castShadow = false;
+    karpet.position.set(-4.4, 0.02, KORIDOR);
+    const tepiKarpet = kotak(5.2, 0.021, 1.42, emas);
+    tepiKarpet.castShadow = false;
+    tepiKarpet.position.set(-4.4, 0.015, KORIDOR);
+    this.scene.add(tepiKarpet, karpet);
+    for (const [x, z] of [[-6.5, 4.6], [-6.5, 6.8], [6.8, -4.6]] as const) {
+      const pot = silinder(0.24, 0.18, 0.45, emas, 12);
+      pot.position.set(x, 0.22, z);
+      const daun = bola(0.36, bahan(0x3f8a3a), 10);
+      daun.scale.set(1, 1.4, 1);
+      daun.position.set(x, 0.85, z);
+      this.scene.add(pot, daun);
     }
   }
 
@@ -2333,7 +2382,7 @@ export class Panggung {
   perbarui(sim: SimulasiState): void {
     if ((sim.lokasi ?? 'pusat') !== this.lokasi) {
       this.lokasi = sim.lokasi ?? 'pusat';
-      this.bahanDinding.color.setHex(this.opsi.gaya?.dinding ?? WARNA_LOKASI[this.lokasi] ?? WARNA.dinding);
+      this.bahanDinding.color.setHex(this.opsi.gaya?.dinding ?? WARNA_LOKASI[this.lokasi] ?? (this.opsi.mewah === 2 ? 0xf3e7cf : this.opsi.mewah ? 0xf1eee8 : WARNA.dinding));
     }
     this.cuaca = sim.cuaca ?? 'cerah';
     this.padam = sim.acara?.id === 'padam';

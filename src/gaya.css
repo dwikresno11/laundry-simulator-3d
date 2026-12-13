@@ -987,3 +987,22 @@ html.kurangi-gerak .komik-melaju { animation: none; }
 .pilih-tujuan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
 .kartu-tujuan { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--garis); background: var(--kertas-2); cursor: pointer; font: inherit; color: inherit; }
 .kartu-tujuan.aktif { border-color: var(--biru); box-shadow: inset 0 0 0 1px var(--biru); background: #eef3f9; }
+
+/* ---------- Kota baru ---------- */
+.kartu-kota { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--garis); }
+.kartu-kota:first-of-type { border-top: 0; }
+.kartu-kota.terbuka strong { color: var(--benar); }
+.syarat-kota { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.syarat-kota span, .syarat-kota li { color: var(--salah); }
+.syarat-kota .ok { color: var(--benar); }
+.syarat-kota .ok::before { content: '✓ '; }
+.syarat-kota.daftar { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 4px; font-size: 14px; }
+.pilih-kota { position: fixed; top: calc(118px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 92vw; }
+.pilih-kota .chip { cursor: pointer; font-weight: 600; }
+.pilih-kota .chip.aktif { background: var(--biru); color: #fffdf8; border-color: var(--biru); }
+.kartu-kota-peta {
+  position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6;
+  width: min(420px, 92vw); background: var(--kertas-2); border: 1px solid var(--garis); border-radius: 16px; padding: 16px 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+}
+.kartu-kota-peta h2 { margin: 2px 0 4px; font-family: var(--serif); }

@@ -593,16 +593,17 @@ function cek(nama: string, ok: boolean, info: unknown = ''): void {
 
 // Peta kota: tiap lahan punya petak sendiri, dan lahan baru bisa dibeli sebagai cabang.
 {
-  const petak = new Set(F.LOKASI.map((l) => `${l.blok[0]},${l.blok[1]},${l.petak}`));
-  const unik = petak.size === F.LOKASI.length;
+  const ASRI = F.LOKASI.filter((l) => l.kota === 'asri');
+  const petak = new Set(ASRI.map((l) => `${l.blok[0]},${l.blok[1]},${l.petak}`));
+  const unik = petak.size === ASRI.length;
   const dalamKota = F.LOKASI.every((l) => Math.abs(l.blok[0]) <= 2 && Math.abs(l.blok[1]) <= 2 && l.petak >= 0 && l.petak <= 3);
   let s = F.buatAwal(1919);
   s.uang = 600_000_000;
   s.selesai = 1000;
   const kosong = F.cabangDi(s, 'kantor') === -1 && F.cabangDi(s, 'pusat') === 0;
-  for (const l of F.LOKASI) if (l.id !== 'pusat') s = F.aksiBeliCabang(s, l.id).state;
-  const terakhir = F.LOKASI[F.LOKASI.length - 1].id;
-  const semua = s.cabang.length === F.LOKASI.length && F.cabangDi(s, terakhir) === s.cabangAktif;
+  for (const l of ASRI) if (l.id !== 'pusat') s = F.aksiBeliCabang(s, l.id).state;
+  const terakhir = ASRI[ASRI.length - 1].id;
+  const semua = s.cabang.length === ASRI.length && F.cabangDi(s, terakhir) === s.cabangAktif;
   cek('peta kota dan lahan', unik && dalamKota && kosong && semua, { unik, dalamKota, kosong, semua, cabang: s.cabang.length });
   // Tiap lahan baru dikunci level, bukan hanya uang.
   const kaya = F.buatAwal(1920); kaya.uang = 600_000_000;
@@ -1619,4 +1620,28 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const batal = F.aksiBatalLiburan(F.aksiJadwalLiburan({ ...s, uang: 1e8 }, F.hari(s.menit) + 3, 'bali').state);
   cek('liburan bersama', tolakHariIni && tolakTgl1 && bayar && lompat && semangat && aman && s.adeganLiburan === null && batal.state.liburan === null,
     { tolakHariIni, tolakTgl1, bayar, lompat, semangat, aman, q: q && [q.status, q.tenggat], menit: s.menit, telat: [telatAwal, s.telat] });
+}
+{
+  // Kota baru: syarat level, nilai usaha, dan izin; harga dan pendapatan berlipat di kota mewah.
+  let s = F.buatAwal(70707);
+  const total = F.LOKASI.length === 51 && F.infoLokasi('permata-pusat').harga === 60_000_000 && F.infoLokasi('mahkota-alun').harga === 630_000_000;
+  const tolakLevel = F.aksiBukaKota(s, 'permata').state === s;
+  s.selesai = 99999;
+  s.uang = 100_000_000;
+  const tolakAset = !!F.alasanTolakKota(s, 'permata') && F.nilaiUsaha(s) < 300_000_000;
+  s.uang = 400_000_000;
+  const tolakBeli = F.aksiBeliCabang(s, 'permata-pusat').state === s;
+  s = F.aksiBukaKota(s, 'permata').state;
+  const terbuka = F.kotaTerbuka(s, 'permata') && s.uang === 350_000_000;
+  const mesinAsri = F.hargaMesin(s, 'cuci');
+  s = F.aksiBeliCabang(s, 'permata-pusat').state;
+  const pindah = s.lokasi === 'permata-pusat' && F.hargaMesin(s, 'cuci') === mesinAsri * 2 && F.hargaRekrut(s) === F.HARGA_REKRUT * 2;
+  const jauh = !F.dekatFasilitas('permata-pusat', 'gudang') && F.kotaDari('mahkota-kampus') === 'mahkota' && F.idDasar('mahkota-kampus') === 'kampus';
+  let mahal = false;
+  for (let i = 0; i < 400 && !mahal; i += 1) {
+    s = F.menitBerikut(s);
+    const p = s.pesanan.find((x) => x.status === 'tawaran');
+    if (p && p.harga >= 2 * 2 * 10000) mahal = true;
+  }
+  cek('kota baru', total && tolakLevel && tolakAset && tolakBeli && terbuka && pindah && jauh && mahal, { total, tolakLevel, tolakAset, tolakBeli, terbuka, pindah, jauh, mahal });
 }

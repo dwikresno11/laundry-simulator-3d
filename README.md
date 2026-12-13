@@ -233,6 +233,10 @@ Dari 1 Desember sampai 6 Januari (tanggal perangkat): pohon Natal berhias, kado,
 
 Menu Toko › Liburan bersama: pilih tujuan dan hari (mulai besok, paling jauh 30 hari, bukan tanggal 1). Di hari H semua cabang tutup sehari, pesanan ditunda tanpa denda, staf kembali segar, dan muncul cutscene komik liburan. Tidak tersedia saat tantangan mingguan.
 
+## Kota baru
+
+Kota Permata (level 15, nilai usaha ≥ Rp 300 juta, izin Rp 50 juta) dan Kota Mahkota (level 22, nilai usaha ≥ Rp 1,5 miliar, izin Rp 250 juta). Di kota mewah harga lahan, mesin, staf, upgrade, sewa, gaji, listrik, air, dan bayaran pelanggan dikali ×2 dan ×3,5. Lahan kota mewah memakai tata letak yang sama dengan id berawalan `permata-` atau `mahkota-`; harga lahannya juga ada di `server/progres.py` untuk menghitung ulang nilai usaha.
+
 ## Riwayat update
 
 Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.

@@ -1,6 +1,13 @@
 import type { HasilAksi, SimulasiState } from './mesin/tipe';
 import {
   FAKTOR_BILLBOARD,
+  KOTA,
+  aksiBukaKota,
+  alasanTolakKota,
+  infoKota,
+  kotaDari,
+  kotaTerbuka,
+  nilaiUsaha,
   FAKTOR_HALTE,
   FAKTOR_PASAR_MALAM,
   FAKTOR_TOL,
@@ -89,5 +96,78 @@ export function SeksiKota({ sim, beri, bukaPeta }: { sim: SimulasiState; beri: B
       <p className="kecil">Gedung baru tumbuh di kota setiap kamu naik level (sekarang level {level(sim)}).</p>
       <button className="tombol lebar" onClick={bukaPeta}>Lihat peta kota</button>
     </section>
+  );
+}
+
+/* ---------- Kota baru ---------- */
+
+/** Daftar kota: syarat level, nilai usaha, dan izin; tombol buka kota dan lihat peta. */
+export function SeksiKotaBaru({ sim, beri, lihat }: { sim: SimulasiState; beri: Beri; lihat: (kota: string) => void }) {
+  const nilai = nilaiUsaha(sim);
+  return (
+    <section className="kartu">
+      <Judul info="Kota baru terbuka setelah level dan nilai usaha cukup, lalu bayar izin usaha kota. Di kota mewah harga lahan, mesin, staf, sewa, gaji, listrik, dan air berlipat, begitu juga bayaran pelanggan. Cabang di semua kota tetap satu usaha: uang, reputasi, dan level dipakai bersama.">Kota</Judul>
+      {KOTA.map((k) => {
+        const buka = kotaTerbuka(sim, k.id);
+        const alasan = buka ? null : alasanTolakKota(sim, k.id);
+        const jumlah = daftarCabang(sim).filter((c) => kotaDari(c.lokasi) === k.id).length;
+        return (
+          <div className={`kartu-kota${buka ? ' terbuka' : ''}`} key={k.id}>
+            <div className="baris-teks">
+              <strong>{k.nama}{k.faktor > 1 ? ` · harga ×${k.faktor.toLocaleString('id-ID')}` : ''}</strong>
+              <span className="kecil">{k.ket}</span>
+              {buka ? (
+                <span className="kecil">{jumlah} cabang di kota ini</span>
+              ) : (
+                <span className="kecil syarat-kota">
+                  <span className={level(sim) >= k.minLevel ? 'ok' : ''}>Level {level(sim)}/{k.minLevel}</span>
+                  <span className={nilai >= k.minAset ? 'ok' : ''}>Nilai usaha {singkat(nilai)}/{singkat(k.minAset)}</span>
+                  <span className={sim.uang >= k.izin ? 'ok' : ''}>Izin {singkat(k.izin)}</span>
+                </span>
+              )}
+            </div>
+            <div className="dua-tombol">
+              <button className="tombol kecil" onClick={() => lihat(k.id)}>Peta</button>
+              {!buka && (
+                <button className="tombol-utama kecil" disabled={!!alasan} title={alasan ?? ''} onClick={() => beri('beli', aksiBukaKota(sim, k.id))}>Buka kota</button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Pilihan kota di atas peta, dan kartu syarat bila kota yang dilihat belum terbuka. */
+export function PilihKotaPeta({ sim, kota, pilih, beri }: { sim: SimulasiState; kota: string; pilih: (k: string) => void; beri: Beri }) {
+  const k = infoKota(kota);
+  const buka = kotaTerbuka(sim, kota);
+  const alasan = buka ? null : alasanTolakKota(sim, kota);
+  return (
+    <>
+      <div className="pilih-kota" role="tablist" aria-label="Pilih kota">
+        {KOTA.map((x) => (
+          <button key={x.id} role="tab" aria-selected={x.id === kota} className={`chip${x.id === kota ? ' aktif' : ''}`} onClick={() => pilih(x.id)}>
+            {kotaTerbuka(sim, x.id) ? '' : '🔒 '}{x.nama}
+          </button>
+        ))}
+      </div>
+      {!buka && (
+        <section className="kartu-kota-peta" aria-label={`Syarat ${k.nama}`}>
+          <span className="label">Kota terkunci</span>
+          <h2>{k.nama}</h2>
+          <p className="ket">{k.ket}</p>
+          <ul className="syarat-kota daftar">
+            <li className={level(sim) >= k.minLevel ? 'ok' : ''}>Level {k.minLevel} (sekarang {level(sim)})</li>
+            <li className={nilaiUsaha(sim) >= k.minAset ? 'ok' : ''}>Nilai usaha {singkat(k.minAset)} (sekarang {singkat(nilaiUsaha(sim))})</li>
+            <li className={sim.uang >= k.izin ? 'ok' : ''}>Izin usaha kota {singkat(k.izin)}</li>
+          </ul>
+          <button className="tombol-utama lebar" disabled={!!alasan} onClick={() => beri('beli', aksiBukaKota(sim, kota))}>
+            {alasan ?? `Buka ${k.nama} · ${singkat(k.izin)}`}
+          </button>
+        </section>
+      )}
+    </>
   );
 }
