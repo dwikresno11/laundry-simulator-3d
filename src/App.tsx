@@ -7,10 +7,11 @@ import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiOperasional, SeksiSemangat } from './operasional';
 import { SeksiKota } from './kota';
+import { AksiPesanan, ReplayHari, SeksiJemuran, SeksiProduksi, TagRantai } from './rantai';
 import { RiwayatUpdate, VERSI } from './riwayat';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
 import { aturBahasa, bahasaAktif } from './bahasa';
-import { aturHiasanNatal, masaNatal, natalAktif } from './musim';
+import { aturHiasanNatal, eventMusimHariIni, masaNatal, natalAktif } from './musim';
 import { SKALA_TEKS, bacaAksesibilitas, simpanAksesibilitas, type UkuranTeks } from './aksesibilitas';
 import { notifikasiDidukung, notifikasiNyala, nyalakanNotifikasi, periksaNotifikasi } from './notifikasi';
 import { PetaKota } from './peta';
@@ -83,6 +84,10 @@ import {
   aksiMulai,
   aksiNaikLevel,
   aksiNaikMaksSemua,
+  aksiAturEventMusim,
+  aksiAngkatJemuran,
+  MENIT_ANGKAT,
+  EVENT_MUSIM,
   infoFasilitas,
   pasarMalamAktif,
   dekatFasilitas,
@@ -138,7 +143,6 @@ import {
   BUNGA_HARIAN,
   GAJI_HARIAN,
   JAM_BUKA,
-  JAM_TUTUP,
   PAKET_PROMOSI,
   peluangPelanggan,
   PAKET_BAYAR,
@@ -209,6 +213,7 @@ function TagPesanan({ p, menit, malam = false }: { p: Pesanan; menit?: number; m
       {p.khusus && <span className="tag-antar khusus">{p.khusus}{p.minLevel > 1 ? ` · mesin L${p.minLevel}+` : ''}{p.putaranCuci > 1 ? ` · cuci ${p.putaranCuci}x` : ''}</span>}
       {p.member ? <span className="tag-antar member">Member</span> : p.langganan && <span className="tag-antar member">Langganan</span>}
       {p.tokoh && <span className="tag-antar tokoh">Pelanggan unik</span>}
+      <TagRantai p={p} />
     </span>
   );
 }
@@ -820,6 +825,24 @@ export default function App() {
     return () => { window.clearTimeout(awal); window.clearInterval(id); };
   }, []);
 
+  // Event musiman mengikuti tanggal perangkat; tantangan mingguan tidak ikut supaya adil.
+  useEffect(() => {
+    const cek = () => {
+      const x = simTerkini.current;
+      if (x.tantangan) return;
+      const id = eventMusimHariIni();
+      if ((x.eventMusim ?? null) === id) return;
+      const h = aksiAturEventMusim(x, id);
+      if (h.state === x) return;
+      setSim((y) => aksiAturEventMusim(y, id).state);
+      if (h.pesan) kabar(h.pesan);
+    };
+    const awal = window.setTimeout(cek, 3000);
+    const ulang = window.setInterval(cek, 60000);
+    return () => { window.clearTimeout(awal); window.clearInterval(ulang); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** Ringkasan simpanan tiap slot di perangkat ini. */
   const ringkasSlot = (n: number) => {
     try {
@@ -1114,6 +1137,16 @@ export default function App() {
       label: 'Buka ponsel', aksi: () => { setNotifTerbuka(false); setTeleponTerbuka(true); },
     });
   }
+  (sim.jemuran ?? []).forEach((r, i) => {
+    if (r.hujanSejak === null || r.pesananId === null) return;
+    const p = sim.pesanan.find((x) => x.id === r.pesananId);
+    notifikasi.push({
+      id: `jemur-${i}`, penting: true,
+      judul: `Hujan! Angkat jemuran rak ${i + 1}`,
+      ket: `${p ? `${p.kain} ${p.nama}` : 'Cucian'} akan basah setelah ${waktu(r.hujanSejak + MENIT_ANGKAT)} dan pelanggan kecewa.`,
+      label: 'Angkat sekarang', aksi: () => beri('klik', aksiAngkatJemuran(sim, i)),
+    });
+  });
   if (sim.airMati) {
     const biayaAir = Math.round(HARGA_AIR_TANGKI * (sim.indeks ?? 1));
     notifikasi.push({
@@ -1241,6 +1274,7 @@ export default function App() {
                       <strong>{p.nama} · {p.kain} {p.kg} kg</strong>
                       <span className="kecil">Noda {p.noda} · tenggat {waktu(p.tenggat)} · {rupiah(p.harga)}</span>
                       <TagPesanan p={p} menit={sim.menit} malam={sim.shiftMalam} />
+              <AksiPesanan sim={sim} p={p} beri={beri} />
                     </div>
                     <div className="dua-tombol">
                       <button className="tombol-utama kecil" onClick={() => beri('terima', aksiTerima(sim, p.id))}>Terima</button>
@@ -1268,6 +1302,7 @@ export default function App() {
                         <TagPesanan p={p} menit={sim.menit} malam={sim.shiftMalam} />
                       </div>
                     </div>
+                    <AksiPesanan sim={sim} p={p} beri={beri} />
                     {cocok.length === 0 ? (
                       <p className="kecil">
                         {muat.length === 0
@@ -1391,6 +1426,7 @@ export default function App() {
                 </div>
               );
             })()}
+            {subTabMesin === 'kering' && <SeksiJemuran sim={sim} beri={beri} />}
             <div className="grid-kartu">
               {sim.mesin.filter((m) => m.jenis === subTabMesin).map((m) => {
                 const p = sim.pesanan.find((x) => x.id === m.pesananId);
@@ -1602,6 +1638,7 @@ export default function App() {
                 );
               })}
             </section>
+            <SeksiProduksi sim={sim} beri={beri} />
             <SeksiSemangat sim={sim} beri={beri} />
             <SeksiOperasional sim={sim} beri={beri} />
             <SeksiToko sim={sim} beri={beri} />
@@ -1954,6 +1991,7 @@ export default function App() {
                       <strong>{l.laba >= 0 ? '+' : '-'}{rupiah(Math.abs(l.laba))}</strong>
                     </div>
                     <p className="struk-catatan">{l.telat} telat · saldo {rupiah(l.saldo)}{l.bintang != null ? ` · ulasan ${l.bintang.toFixed(1).replace('.', ',')}` : ''}</p>
+                    <ReplayHari jejak={l.jejak} wawasan={l.wawasan} />
                   </div>
                 </details>
               ))}
@@ -2091,6 +2129,7 @@ export default function App() {
           {sim.banjir && <span className="chip acara" title={`Banjir di ${infoLokasi(sim.banjir.lokasi).nama} hari ini.`}>Banjir · {infoLokasi(sim.banjir.lokasi).nama}</span>}
           {pasarMalamAktif(sim.menit) && dekatFasilitas(sim.lokasi, 'pasar-malam') && <span className="chip acara" title="Pasar malam di dekat cabang ini: pelanggan lebih ramai.">Pasar malam</span>}
           {sim.renovasi && sim.renovasi.lokasi === sim.lokasi && sim.menit < sim.renovasi.sampai && <span className="chip acara" title="Kawasan ini sedang ditata ulang: pelanggan sepi sementara.">Kawasan ditata</span>}
+          {sim.eventMusim && sim.eventMusim !== 'natal' && EVENT_MUSIM[sim.eventMusim] && <span className="chip natal" title={EVENT_MUSIM[sim.eventMusim].ket}>{EVENT_MUSIM[sim.eventMusim].nama}</span>}
           {natal && <span className="chip natal" title="Hiasan Natal bisa dimatikan di Pengaturan.">Selamat Natal</span>}
           {sim.airMati && <span className="chip acara" title="Air PDAM mati. Beli air tangki di notifikasi.">Air mati</span>}
           {sim.mogok && <span className="chip acara">Mogok · {NAMA_PERAN[sim.mogok].toLowerCase()}</span>}
@@ -2313,7 +2352,7 @@ export default function App() {
           <>
             <div className="tirai" />
             <section className="panel-mesin laporan-popup" aria-label="Laporan keuangan harian">
-              <p className="label">Tutup jam {JAM_TUTUP} · hari {l.hari}</p>
+              <p className="label">Tutup jam {jamTutup(sim)} · hari {l.hari}</p>
               <h2>Laporan keuangan</h2>
               <div className="laporan-struk">
                 <div className="struk-bagian">
@@ -2362,6 +2401,12 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
+              )}
+              {(l.jejak?.length ?? 0) > 0 && (
+                <details className="replay-buka" open>
+                  <summary>Replay hari</summary>
+                  <ReplayHari jejak={l.jejak} wawasan={l.wawasan} />
+                </details>
               )}
               {(l.lanjutBesok ?? 0) > 0 && (
                 <p className="kecil">{l.lanjutBesok} pesanan dilanjutkan besok pagi. Pelanggan sudah diberi penjelasan, reputasi aman.</p>
@@ -2470,9 +2515,9 @@ export default function App() {
               <span>Notifikasi perangkat<span className="kecil blok">Mesin selesai, komplain, pesan pelanggan, banjir, dan toko tutup saat game di latar.</span></span>
               <button className={`sakelar${notifPerangkat ? ' nyala' : ''}`} role="switch" aria-checked={notifPerangkat} aria-label="Notifikasi perangkat" disabled={!notifikasiDidukung()} onClick={() => { void nyalakanNotifikasi(!notifPerangkat).then((ok) => { setNotifPerangkat(ok); if (!ok && !notifPerangkat) kabar('Izin notifikasi ditolak browser.'); }); }}><span /></button>
             </div>
-            {masaNatal() && (
+            {(masaNatal() || eventMusimHariIni()) && (
               <div className="baris-setelan">
-                <span>Hiasan dan musik Natal<span className="kecil blok">Pohon Natal, lampu, dan lonceng sampai 6 Januari.</span></span>
+                <span>Hiasan dan musik musiman<span className="kecil blok">Natal, Tahun Baru, Imlek, dan Halloween mengikuti tanggal perangkat.</span></span>
                 <button className={`sakelar${natal ? ' nyala' : ''}`} role="switch" aria-checked={natal} aria-label="Hiasan dan musik Natal" onClick={() => { const b = !natal; aturHiasanNatal(b); setNatal(b); }}><span /></button>
               </div>
             )}

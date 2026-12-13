@@ -1515,3 +1515,81 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   cek('kota hidup', pagiKantor > malamKantor && pasar && naikIklan && tolakLuar && gudang && murah && renov && iklanHabis,
     { pagiKantor, malamKantor, pasar, naikIklan, tolakLuar, gudang, murah, renov, iklanHabis });
 }
+{
+  // Permintaan khusus: dipenuhi memberi bintang dan tip, diabaikan menurunkan bintang; alat menghapus tambahan waktu.
+  let s = F.buatAwal(20202);
+  s.uang = 50_000_000;
+  const p = { ...F.buatAwal(20202).pesanan[0] ?? {}, id: 999, nama: 'Uji', kain: 'Kaos', ikon: 'kaos', kg: 4, noda: 1, harga: 100000, tenggat: s.menit + 300, fase: 0, status: 'antrian', mesinId: null, diantar: false, kilat: false, khusus: null, minLevel: 1, putaranCuci: 1, datang: s.menit, pakaiDeterjen: false, langganan: false, member: false, permintaan: 'pisah-putih', dipenuhi: false, tambahMenit: 0 } as any;
+  s.pesanan.push(p);
+  const abai = F.hitungBintang(s, p).bintang;
+  s = F.aksiPenuhiPermintaan(s, 999).state;
+  const q = s.pesanan.find((x) => x.id === 999)!;
+  const penuh = F.hitungBintang(s, q).bintang;
+  const cuci = s.mesin.find((m) => m.jenis === 'cuci')!;
+  const lama = F.perkiraanDurasi(s, q, cuci);
+  s.produksi = ['sortir'];
+  const t = F.buatAwal(20202);
+  t.uang = 50_000_000;
+  t.pesanan.push({ ...p });
+  t.produksi = ['sortir'];
+  const t2 = F.aksiPenuhiPermintaan(t, 999).state;
+  const cepat = F.perkiraanDurasi(t2, t2.pesanan.find((x) => x.id === 999)!, cuci);
+  const lewat = !F.bisaPenuhi({ ...p, fase: 1 });
+  cek('permintaan khusus', penuh > abai && lama === cepat + 10 && lewat, { abai, penuh, lama, cepat, lewat });
+}
+{
+  // Alat produksi: bak rendam mempercepat noda, mesin lipat mempercepat setrika, butuh level.
+  let s = F.buatAwal(30303);
+  s.uang = 50_000_000;
+  const tolak = F.aksiBeliProduksi(s, 'lipat').state === s;
+  s.selesai = 2000;
+  const p = { kg: 6, noda: 3, permintaan: null } as any;
+  const cuci = s.mesin.find((m) => m.jenis === 'cuci')!;
+  const setrika = s.mesin.find((m) => m.jenis === 'setrika')!;
+  const a = F.perkiraanDurasi(s, p, cuci);
+  const b = F.perkiraanDurasi(s, p, setrika);
+  s = F.aksiBeliProduksi(s, 'rendam').state;
+  s = F.aksiBeliProduksi(s, 'lipat').state;
+  const c = F.perkiraanDurasi(s, p, cuci);
+  const d = F.perkiraanDurasi(s, p, setrika);
+  cek('alat produksi', tolak && c < a && d < b && s.produksi.length === 2, { tolak, a, c, b, d });
+}
+{
+  // Rak jemur: kering gratis saat cerah, hujan memaksa angkat; tanpa staf cucian basah setelah 10 menit.
+  let s = F.buatAwal(40404);
+  s.uang = 50_000_000;
+  s.cuaca = 'cerah';
+  s.cuacaSisa = 999;
+  s = F.aksiBeliRakJemur(s).state;
+  const p = { id: 777, nama: 'Jemur', kain: 'Kaos', ikon: 'kaos', kg: 3, noda: 0, harga: 50000, tenggat: s.menit + 600, fase: 1, status: 'antrian', mesinId: null, diantar: false, kilat: false, khusus: null, minLevel: 1, putaranCuci: 1, datang: s.menit, pakaiDeterjen: false, langganan: false, member: false } as any;
+  s.pesanan.push(p);
+  s = F.aksiJemur(s, 777).state;
+  const dijemur = s.pesanan.find((x) => x.id === 777)!.status === 'proses' && s.jemuran[0].pesananId === 777;
+  let kering = s;
+  for (let i = 0; i < F.durasiJemur(s, p) + 1; i += 1) kering = F.menitBerikut(kering);
+  const lanjut = kering.pesanan.find((x) => x.id === 777)?.fase === 2;
+  let h = F.aksiJemur({ ...F.buatAwal(40404), uang: 1e8, jemuran: [{ pesananId: null, mulai: 0, selesai: 0, hujanSejak: null }], pesanan: [{ ...p }], cuaca: 'cerah', cuacaSisa: 999 } as any, 777).state;
+  h.cuaca = 'hujan';
+  for (let i = 0; i < 12; i += 1) h = F.menitBerikut(h);
+  const basah = h.pesanan.find((x) => x.id === 777);
+  const kehujanan = !!basah?.basah && basah.status === 'antrian' && h.jemuran[0].pesananId === null;
+  const sore = F.aksiJemur({ ...s, menit: 9 * 60 + 5 } as any, 777);
+  cek('rak jemur', dijemur && lanjut && kehujanan && sore.state.menit === 9 * 60 + 5, { dijemur, lanjut, kehujanan });
+}
+{
+  // Event musiman dan replay hari.
+  let s = F.buatAwal(50505);
+  s = F.aksiAturEventMusim(s, 'imlek').state;
+  let ada = false;
+  s.uang = 1e8;
+  for (let i = 0; i < 600 && !ada; i += 1) {
+    s = F.menitBerikut(s);
+    if (s.pesanan.some((p) => p.khusus === 'Cheongsam dan baju merah')) ada = true;
+  }
+  let r = F.buatAwal(50505);
+  while (!r.laporanTerakhir) r = F.menitBerikut(r);
+  const lap = r.laporanTerakhir;
+  const jejak = (lap.jejak ?? []).length >= 13 && (lap.jejak ?? []).reduce((t, j) => t + j.datang, 0) > 0;
+  const wawasan = (lap.wawasan ?? []).length >= 2 && r.jejak.length === 0;
+  cek('event musiman dan replay hari', ada && jejak && wawasan, { ada, jejak, wawasan, contoh: lap.wawasan?.[0] });
+}

@@ -6,7 +6,7 @@ import {
   FASILITAS, HALTE, LEVEL_TOL, LOKASI, PROYEK_KOTA, WAKTU_ANTAR, billboardAktif, cabangDi, daftarCabang, fasilitasBerkontrak,
   hargaAmbilAlih, hari, infoAcaraKawasan, kalender, level, pasarMalamAktif, waktuHari, type IdFasilitas, type Lokasi,
 } from './mesin/simulasi';
-import { natalAktif } from './musim';
+import { hiasanEvent, natalAktif } from './musim';
 
 /*
  * Peta kota 3D, kota kecil yang sehat dan hijau.
@@ -269,7 +269,8 @@ export class PetaKota {
   private hujanPeta!: THREE.LineSegments;
   private layangan: THREE.Group[] = [];
   private warungMalam: THREE.Group | null = null;
-  private hiasan: { natal?: THREE.Group; lebaran?: THREE.Group; agustus?: THREE.Group } = {};
+  private hiasan: { natal?: THREE.Group; lebaran?: THREE.Group; agustus?: THREE.Group; imlek?: THREE.Group; halloween?: THREE.Group; 'tahun-baru'?: THREE.Group } = {};
+  private kembangApi: Array<{ titik: THREE.Points; pusat: THREE.Vector3; fase: number; arah: Float32Array }> = [];
   private lampuNatal: THREE.MeshStandardMaterial[] = [];
   private kurirSaingan = new Map<string, Kurir>();
 
@@ -2501,6 +2502,69 @@ export class PetaKota {
     agustus.visible = false;
     this.scene.add(agustus);
     this.hiasan.agustus = agustus;
+
+    // Imlek: lampion merah melingkari alun-alun.
+    const imlek = new THREE.Group();
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), bahan(0xd4222a, { emissive: 0x8a0f14, emissiveIntensity: 0.8 }));
+      l.scale.set(1, 0.85, 1);
+      l.position.set(Math.cos(a) * 4.3, 2.3, Math.sin(a) * 4.3);
+      const tali = kotak(0.02, 1, 0.02, bahan(0xe8c25a), 2.6);
+      tali.position.set(l.position.x, 0, l.position.z);
+      imlek.add(l, tali);
+    }
+    const gongxi = this.label('Gong Xi Fa Cai', '#c2141c', '#ffe08a', 0.9);
+    gongxi.sprite.position.set(0, 4.5, 0);
+    imlek.add(gongxi.sprite);
+    imlek.position.set(ax, 0.2, az);
+    imlek.visible = false;
+    this.scene.add(imlek);
+    this.hiasan.imlek = imlek;
+
+    // Halloween: labu raksasa di alun-alun.
+    const halloween = new THREE.Group();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const labu = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), bahan(0xe8771a, { emissive: 0xa04000, emissiveIntensity: 0.5 }));
+      labu.scale.set(1.25, 0.85, 1.25);
+      labu.position.set(Math.cos(a) * 3.6, 0.4, Math.sin(a) * 3.6);
+      halloween.add(labu);
+    }
+    const seram = this.label('Selamat Halloween', '#d0601a', '#221d19', 0.9);
+    seram.sprite.position.set(0, 4.5, 0);
+    halloween.add(seram.sprite);
+    halloween.position.set(ax, 0.2, az);
+    halloween.visible = false;
+    this.scene.add(halloween);
+    this.hiasan.halloween = halloween;
+
+    // Tahun Baru: kembang api di atas kota saat malam.
+    const tahunBaru = new THREE.Group();
+    const warnaApi = [0xffd24d, 0xff5a5a, 0x6dd3ff, 0x8cff7a, 0xff7ad9];
+    for (let k = 0; k < 6; k += 1) {
+      const n = 60;
+      const posisi = new Float32Array(n * 3);
+      const arah = new Float32Array(n * 3);
+      for (let i = 0; i < n; i += 1) {
+        const u = Math.random() * 2 - 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(1 - u * u);
+        arah.set([Math.cos(a) * r, u, Math.sin(a) * r], i * 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(posisi, 3));
+      const titik = new THREE.Points(geo, new THREE.PointsMaterial({ color: warnaApi[k % warnaApi.length], size: 0.75, transparent: true, opacity: 1, depthWrite: false }));
+      titik.frustumCulled = false;
+      tahunBaru.add(titik);
+      this.kembangApi.push({ titik, pusat: new THREE.Vector3((k % 3 - 1) * 16, 16 + (k % 2) * 4, (Math.floor(k / 3) - 0.5) * 18), fase: k * 0.37, arah });
+    }
+    const ucapan2026 = this.label('Selamat Tahun Baru', '#1e3a5f', '#ffe08a', 0.9);
+    ucapan2026.sprite.position.set(ax, 4.7, az);
+    tahunBaru.add(ucapan2026.sprite);
+    tahunBaru.visible = false;
+    this.scene.add(tahunBaru);
+    this.hiasan['tahun-baru'] = tahunBaru;
   }
 
   /** Klik warga: nama, kegiatan, dan apakah ia pelanggan tetapmu. */
@@ -2572,6 +2636,11 @@ export class PetaKota {
     if (this.hiasan.natal) this.hiasan.natal.visible = natalAktif();
     if (this.hiasan.lebaran) this.hiasan.lebaran.visible = besar === 'jelang-lebaran' || besar === 'lebaran' || besar === 'mudik';
     if (this.hiasan.agustus) this.hiasan.agustus.visible = besar === 'agustusan';
+    const ev = hiasanEvent();
+    for (const id of ['imlek', 'halloween', 'tahun-baru'] as const) {
+      const g = this.hiasan[id];
+      if (g) g.visible = ev === id;
+    }
     this.hujanPeta.visible = sim.cuaca === 'hujan';
     const kemarau = kalender(hari(sim.menit)).musim === 'kemarau' && sim.cuaca === 'cerah';
     for (const l of this.layangan) l.visible = kemarau;
@@ -2652,6 +2721,21 @@ export class PetaKota {
         if (m.m.position.x > TEPI + 16) m.m.position.x = -TEPI - 4;
         if (m.m.position.x < -TEPI - 4) m.m.position.x = TEPI + 16;
         m.m.rotation.y = m.arah > 0 ? 0 : Math.PI;
+      }
+    }
+    if (this.hiasan['tahun-baru']?.visible) {
+      // Kembang api meletup bergiliran, lebih terang saat malam.
+      for (const k of this.kembangApi) {
+        const siklus = (t * 0.35 + k.fase) % 1;
+        const r = siklus * 7;
+        const arr = (k.titik.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i] = k.pusat.x + k.arah[i] * r;
+          arr[i + 1] = k.pusat.y + k.arah[i + 1] * r - siklus * siklus * 3;
+          arr[i + 2] = k.pusat.z + k.arah[i + 2] * r;
+        }
+        k.titik.geometry.getAttribute('position').needsUpdate = true;
+        (k.titik.material as THREE.PointsMaterial).opacity = (malam ? 1 : 0.35) * (1 - siklus);
       }
     }
     if (this.hiasan.natal?.visible) {

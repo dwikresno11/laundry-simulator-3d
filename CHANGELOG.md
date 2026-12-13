@@ -2,6 +2,13 @@
 
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
+## 1.3 · 13 Desember 2026 · Rantai kerja dan musim
+- Permintaan khusus pelanggan: tanpa pewangi, pisahkan baju putih, lipat model hotel, pakai gantungan. Dipenuhi memberi tip 10% dan bintang lebih, diabaikan menurunkan bintang. Kasir, staf terampil, atau alat memenuhinya otomatis.
+- Alat produksi per cabang: meja sortir warna, bak rendam noda, mesin lipat, packing vakum.
+- Rak jemur: mengeringkan tanpa listrik saat cerah sampai jam 16.00. Kalau hujan, angkat dalam 10 menit atau cucian basah. Staf laundry memakai dan mengangkatnya sendiri.
+- Event musiman dari tanggal perangkat: Natal, Tahun Baru (kembang api di peta), Imlek (lampion), Halloween (labu), lengkap dengan pesanan istimewa.
+- Replay hari di laporan: grafik per jam pelanggan datang, antrean, uang masuk, dan pesanan batal, plus kesimpulan otomatis.
+
 ## 1.2 · 12 Desember 2026 · Natal dan kota hidup
 - Nuansa Natal 1 Desember sampai 6 Januari: pohon Natal, kado, dan lampu berkedip di toko dan alun-alun, salju di layar pembuka, lonceng dan melodi Jingle Bells di musik toko. Bisa dimatikan di Pengaturan.
 - Jam sibuk per kawasan dan hari dalam pekan: kantor ramai pagi dan sore, kampus siang, pasar pagi, taman akhir pekan.

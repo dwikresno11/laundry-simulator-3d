@@ -117,7 +117,7 @@ const KAMUS: Record<string, string> = {
   'Tantangan mingguan selalu memakai tingkat Normal.': 'The weekly challenge always uses Normal difficulty.',
   'Seimbang.': 'Balanced.',
   'Kota': 'City', 'Bangunan kota': 'City buildings', 'Selamat Natal': 'Merry Christmas', 'Hiasan dan musik Natal': 'Christmas decorations and music',
-  'Pasar malam': 'Night market', 'Kawasan ditata': 'Area renovation', 'Iklan tayang': 'Ad running',
+  'Pasar malam': 'Night market', 'Rak jemur': 'Drying racks', 'Alat produksi': 'Production tools', 'Replay hari': 'Day replay', 'Dijemur': 'Drying', 'Sempat kehujanan': 'Got rained on', 'Kawasan ditata': 'Area renovation', 'Iklan tayang': 'Ad running',
   'Tagihan lebih murah, pelanggan lebih sabar, kejadian buruk jarang.': 'Cheaper bills, more patient customers, fewer bad events.',
   'Tagihan mahal, pelanggan kurang sabar, kejadian buruk lebih sering.': 'Expensive bills, less patient customers, more bad events.',
 };
@@ -131,6 +131,8 @@ const POLA: Array<[RegExp, string]> = [
   [/^Naik level (.+)$/, 'Level up $1'],
   [/^Pasang (.+)$/, 'Install $1'],
   [/^Papan iklan (.+)$/, 'Billboard $1'],
+  [/^Jemur · (.+)$/, 'Dry outside · $1'],
+  [/^Penuhi: (.+)$/, 'Fulfil: $1'],
   [/^Level (\d+)$/, 'Level $1'],
   [/^Hari (\d+)$/, 'Day $1'],
   [/^Uang (.+)$/, 'Money $1'],

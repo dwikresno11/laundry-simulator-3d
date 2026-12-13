@@ -48,6 +48,16 @@ export interface Pesanan {
   member: boolean;
   /** Id kontrak B2B bila pesanan ini kiriman rutin klien. */
   kontrak?: number | null;
+  /** Permintaan khusus pelanggan, misalnya tanpa pewangi atau lipat model hotel. */
+  permintaan?: IdPermintaan | null;
+  /** Permintaan khusus sudah dipenuhi. */
+  dipenuhi?: boolean;
+  /** Menit tambahan di tahap berikutnya karena permintaan khusus. */
+  tambahMenit?: number;
+  /** Nomor rak jemur yang sedang menjemur pesanan ini. */
+  dijemur?: number | null;
+  /** Sempat kehujanan di jemuran. */
+  basah?: boolean;
   /** Id pelanggan unik (Bu Ningsih, Mas Arif, ...) bila pesanan ini milik mereka. */
   tokoh?: string | null;
   /** Id layanan khusus yang butuh alat (sepatu, boneka, dry clean). */
@@ -261,6 +271,10 @@ export interface SimulasiState {
   kucing: boolean;
   /** Mesin cuci koin swalayan di cabang ini. */
   koin: { jumlah: number; aus: number };
+  /** Alat produksi tambahan: meja sortir, bak rendam, mesin lipat, packing vakum. */
+  produksi: string[];
+  /** Rak jemur di halaman: pengganti pengering yang gratis tapi takut hujan. */
+  jemuran: RakJemur[];
   /** Kenaikan gaji yang disetujui per peran (kelipatan). */
   gajiNaik: Record<PeranStaf, number>;
   /** Peran yang sedang mogok hari ini. */
@@ -328,6 +342,10 @@ export interface SimulasiState {
   tawaranBeli: { lokasi: string; harga: number; nama: string; berlaku: number } | null;
   /** Papan iklan yang disewa di kawasan cabang, berlaku sampai menit tertentu. */
   billboard: Array<{ lokasi: string; sampai: number }>;
+  /** Event musiman sesuai tanggal perangkat (Tahun Baru, Imlek, Halloween, Natal). */
+  eventMusim: string | null;
+  /** Jejak tiap jam hari ini untuk replay hari. */
+  jejak: JejakJam[];
   /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */
   renovasi: { lokasi: string; sampai: number; baru: number } | null;
   kesulitan: Kesulitan;
@@ -376,6 +394,10 @@ export interface Cabang {
   kucing: boolean;
   /** Mesin cuci koin swalayan di cabang ini. */
   koin: { jumlah: number; aus: number };
+  /** Alat produksi tambahan: meja sortir, bak rendam, mesin lipat, packing vakum. */
+  produksi: string[];
+  /** Rak jemur di halaman: pengganti pengering yang gratis tapi takut hujan. */
+  jemuran: RakJemur[];
   /** Kenaikan gaji yang disetujui per peran (kelipatan). */
   gajiNaik: Record<PeranStaf, number>;
   /** Peran yang sedang mogok hari ini. */
@@ -417,6 +439,10 @@ export interface LaporanHari {
   asuransi?: number;
   pajak?: number;
   perCabang?: Array<{ lokasi: string; masuk: number; selesai: number; telat: number; staf: number }>;
+  /** Replay hari: pelanggan datang, pergi, panjang antrean, dan uang masuk tiap jam. */
+  jejak?: JejakJam[];
+  /** Kesimpulan otomatis dari replay hari. */
+  wawasan?: string[];
 }
 
 export interface PaketPromosi {
@@ -511,3 +537,22 @@ export interface PesanChat {
 }
 
 export type Kesulitan = 'santai' | 'normal' | 'sulit';
+
+export type IdPermintaan = 'tanpa-pewangi' | 'pisah-putih' | 'lipat-hotel' | 'gantungan';
+
+export interface RakJemur {
+  pesananId: number | null;
+  mulai: number;
+  selesai: number;
+  /** Menit hujan mulai turun saat ada cucian di rak; null bila belum kehujanan. */
+  hujanSejak: number | null;
+}
+
+export interface JejakJam {
+  /** Jam mulai, 7 sampai 23. */
+  jam: number;
+  datang: number;
+  pergi: number;
+  antre: number;
+  masuk: number;
+}

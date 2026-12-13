@@ -221,6 +221,14 @@ langganan Nous belum login.
 
 Dari 1 Desember sampai 6 Januari (tanggal perangkat): pohon Natal berhias, kado, dan lampu warna-warni di toko dan alun-alun, salju di layar pembuka, lonceng dan melodi "Jingle Bells" (lagu domain publik) di musik toko siang hari. Bisa dimatikan di Pengaturan.
 
+## Rantai kerja dan musim
+
+- **Permintaan khusus** di kartu pesanan (tombol "Penuhi"), dipenuhi otomatis oleh kasir, staf laundry skill 3, atau alat produksi.
+- **Alat produksi** di menu Toko: meja sortir, bak rendam, mesin lipat, packing vakum.
+- **Rak jemur** di menu Mesin › Pengering (tombol "Jemur" di kartu pesanan tahap pengering); hujan memunculkan notifikasi "Angkat jemuran".
+- **Event musiman** Natal, Tahun Baru, Imlek, Halloween mengikuti tanggal perangkat (tidak berlaku di tantangan mingguan).
+- **Replay hari** di laporan harian dan menu Keuangan › Laporan harian.
+
 ## Riwayat update
 
 Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.
