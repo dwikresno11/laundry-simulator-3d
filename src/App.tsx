@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TAHAP } from './mesin/tipe';
 import { Panggung, PratinjauTokoh } from './panggung';
 import { KARAKTER, karakterDari, type GayaTokoh } from './karakter';
-import { DefsKomik, HalamanKomik, JUMLAH_HALAMAN_KOMIK, type DataKomik } from './komik';
+import { DefsKomik, HalamanKomik, HalamanLiburan, JUMLAH_HALAMAN_KOMIK, JUMLAH_HALAMAN_LIBURAN, type DataKomik, type DataLiburan } from './komik';
 import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
-import { SeksiOperasional, SeksiSemangat } from './operasional';
+import { SeksiLiburan, SeksiOperasional, SeksiSemangat } from './operasional';
 import { SeksiKota } from './kota';
 import { AksiPesanan, ReplayHari, SeksiJemuran, SeksiProduksi, TagRantai } from './rantai';
 import { RiwayatUpdate, VERSI } from './riwayat';
@@ -85,6 +85,8 @@ import {
   aksiNaikLevel,
   aksiNaikMaksSemua,
   aksiAturEventMusim,
+  aksiSelesaiAdeganLiburan,
+  TUJUAN_LIBURAN,
   aksiAngkatJemuran,
   MENIT_ANGKAT,
   EVENT_MUSIM,
@@ -433,6 +435,32 @@ function Intro({ ganti, karakterAwal, namaAwal, laundryAwal, onSelesai, onBatal 
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Cutscene komik saat hari liburan tiba. */
+function AdeganLiburan({ d, onSelesai }: { d: DataLiburan; onSelesai: () => void }) {
+  const [halaman, setHalaman] = useState(0);
+  useEffect(() => {
+    suara.aturLagu('intro', 'harap');
+    const id = window.setTimeout(() => suara.ide(), 900);
+    return () => { window.clearTimeout(id); suara.aturLagu('toko'); };
+  }, []);
+  const akhir = halaman >= JUMLAH_HALAMAN_LIBURAN - 1;
+  return (
+    <div className="intro" role="dialog" aria-modal="true" aria-label="Liburan bersama">
+      <section className="komik" key={`liburan-${halaman}`}>
+        <DefsKomik />
+        <HalamanLiburan halaman={halaman} d={d} />
+        <div className="intro-bawah komik-bawah">
+          <div className="intro-titik">{Array.from({ length: JUMLAH_HALAMAN_LIBURAN }, (_, i) => <span key={i} className={i <= halaman ? 'terisi' : ''} />)}</div>
+          {!akhir && <button className="tombol-intro sekunder" onClick={onSelesai}>Lewati</button>}
+          <button className="tombol-intro" onClick={() => { suara.aksi('klik'); if (akhir) onSelesai(); else setHalaman((x) => x + 1); }}>
+            {akhir ? 'Buka toko lagi' : 'Lanjut'}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -1013,7 +1041,8 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const jeda = laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
+  const adeganTerbuka = !!sim.adeganLiburan && !laporanTerbuka;
+  const jeda = adeganTerbuka || laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
 
   useEffect(() => {
     if (jeda) return;
@@ -1135,6 +1164,14 @@ export default function App() {
       judul: `${chatBelumDibaca(sim)} pesan pelanggan`,
       ket: 'Pelanggan langganan mengirim pesan atau minta cuciannya dijemput. Buka aplikasi Pesan di ponsel.',
       label: 'Buka ponsel', aksi: () => { setNotifTerbuka(false); setTeleponTerbuka(true); },
+    });
+  }
+  if (sim.liburan && sim.liburan.hari - hari(sim.menit) === 1) {
+    notifikasi.push({
+      id: 'liburan-besok', penting: false,
+      judul: `Besok liburan ke ${TUJUAN_LIBURAN[sim.liburan.tujuan]?.nama ?? 'tujuan'}`,
+      ket: 'Semua cabang tutup sehari. Pesanan yang belum selesai ditunda tanpa denda.',
+      label: 'Atur', aksi: keMenu('toko'),
     });
   }
   (sim.jemuran ?? []).forEach((r, i) => {
@@ -1640,6 +1677,7 @@ export default function App() {
             </section>
             <SeksiProduksi sim={sim} beri={beri} />
             <SeksiSemangat sim={sim} beri={beri} />
+            <SeksiLiburan sim={sim} beri={beri} />
             <SeksiOperasional sim={sim} beri={beri} />
             <SeksiToko sim={sim} beri={beri} />
             <section className="kartu">
@@ -2130,6 +2168,7 @@ export default function App() {
           {pasarMalamAktif(sim.menit) && dekatFasilitas(sim.lokasi, 'pasar-malam') && <span className="chip acara" title="Pasar malam di dekat cabang ini: pelanggan lebih ramai.">Pasar malam</span>}
           {sim.renovasi && sim.renovasi.lokasi === sim.lokasi && sim.menit < sim.renovasi.sampai && <span className="chip acara" title="Kawasan ini sedang ditata ulang: pelanggan sepi sementara.">Kawasan ditata</span>}
           {sim.eventMusim && sim.eventMusim !== 'natal' && EVENT_MUSIM[sim.eventMusim] && <span className="chip natal" title={EVENT_MUSIM[sim.eventMusim].ket}>{EVENT_MUSIM[sim.eventMusim].nama}</span>}
+          {sim.liburan && <span className="chip acara" title={`Semua cabang tutup hari ${sim.liburan.hari} untuk liburan ke ${TUJUAN_LIBURAN[sim.liburan.tujuan]?.nama}.`}>Liburan H-{sim.liburan.hari - hari(sim.menit)}</span>}
           {natal && <span className="chip natal" title="Hiasan Natal bisa dimatikan di Pengaturan.">Selamat Natal</span>}
           {sim.airMati && <span className="chip acara" title="Air PDAM mati. Beli air tangki di notifikasi.">Air mati</span>}
           {sim.mogok && <span className="chip acara">Mogok · {NAMA_PERAN[sim.mogok].toLowerCase()}</span>}
@@ -2423,6 +2462,17 @@ export default function App() {
               <button className="tombol-utama lebar" onClick={() => beri('pagi', aksiTutupLaporan(sim))}>Buka toko lagi jam {JAM_BUKA}</button>
             </section>
           </>
+        );
+      })()}
+
+      {adeganTerbuka && splash === null && (() => {
+        const a = sim.adeganLiburan!;
+        const tj = TUJUAN_LIBURAN[a.tujuan] ?? TUJUAN_LIBURAN.kampung;
+        return (
+          <AdeganLiburan
+            d={{ gaya: karakterDari(sim.profil.karakter).gaya, laundry: sim.profil.laundry || 'Laundry', hari: a.hari, tujuan: a.tujuan, namaTujuan: tj.nama, kendaraan: tj.kendaraan, staf: a.staf, semangat: a.semangat }}
+            onSelesai={() => beri('pagi', aksiSelesaiAdeganLiburan(sim))}
+          />
         );
       })()}
 

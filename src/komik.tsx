@@ -391,3 +391,204 @@ export function HalamanKomik({ halaman, d }: { halaman: number; d: DataKomik }) 
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Komik liburan bersama                                                */
+/* ------------------------------------------------------------------ */
+
+const STAF_A: GayaTokoh = { baju: 0x2f7a6b, celana: 0x2f3e5a, kulit: 0xd8a879, rambut: 0x161616 };
+const STAF_B: GayaTokoh = { baju: 0xd65a4a, celana: 0x3b3f52, kulit: 0xc18e62, rambut: 0x222222, hijab: 0x3d6aa8 };
+const STAF_C: GayaTokoh = { baju: 0xe0a040, celana: 0x2f3e5a, kulit: 0xf1c9a5, rambut: 0x5a3a22 };
+
+export interface DataLiburan {
+  gaya: GayaTokoh;
+  laundry: string;
+  hari: number;
+  tujuan: string;
+  namaTujuan: string;
+  kendaraan: 'motor' | 'bus' | 'mobil' | 'pesawat';
+  staf: number;
+  semangat: number;
+}
+
+export const JUMLAH_HALAMAN_LIBURAN = 2;
+
+function Awan({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cx="0" cy="0" rx="34" ry="16" fill="#ffffff" stroke={TINTA} strokeWidth="2.5" />
+      <ellipse cx="-22" cy="4" rx="20" ry="12" fill="#ffffff" />
+      <ellipse cx="24" cy="5" rx="22" ry="12" fill="#ffffff" />
+    </g>
+  );
+}
+
+function Kendaraan({ jenis }: { jenis: DataLiburan['kendaraan'] }) {
+  const garis = { stroke: TINTA, strokeWidth: 3, strokeLinejoin: 'round' as const };
+  if (jenis === 'pesawat') {
+    return (
+      <g transform="translate(300 90) rotate(-8)">
+        <rect x="-110" y="-16" width="220" height="34" rx="17" fill="#f3efe3" {...garis} />
+        <path d="M-20 0 L-70 60 L-40 60 L20 4 Z" fill="#3d6aa8" {...garis} />
+        <path d="M-20 0 L-60 -50 L-36 -50 L20 -4 Z" fill="#3d6aa8" {...garis} />
+        <path d="M-100 -12 L-120 -50 L-96 -50 L-80 -14 Z" fill="#d65a4a" {...garis} />
+        {[-60, -36, -12, 12, 36, 60].map((x) => <circle key={x} cx={x} cy="-2" r="5" fill="#8fb7c4" stroke={TINTA} strokeWidth="1.5" />)}
+      </g>
+    );
+  }
+  if (jenis === 'bus') {
+    return (
+      <g transform="translate(300 200)">
+        <rect x="-140" y="-96" width="280" height="86" rx="12" fill="#e0a83c" {...garis} />
+        {[-110, -60, -10, 40, 90].map((x) => <rect key={x} x={x} y="-82" width="36" height="30" rx="4" fill="#bfe3f2" stroke={TINTA} strokeWidth="2" />)}
+        <rect x="-140" y="-40" width="280" height="10" fill="#2f7a6b" />
+        {[-90, 90].map((x) => <circle key={x} cx={x} cy="-8" r="18" fill="#2a2420" {...garis} />)}
+        <text x="0" y="-100" textAnchor="middle" fontWeight="800" fontSize="18" fill={TINTA} fontFamily="system-ui, sans-serif">WISATA</text>
+      </g>
+    );
+  }
+  if (jenis === 'mobil') {
+    return (
+      <g transform="translate(300 200)">
+        <path d="M-120 -34 L-80 -74 L60 -74 L100 -34 L130 -30 L130 -8 L-130 -8 L-130 -30 Z" fill="#d65a4a" {...garis} />
+        <path d="M-70 -66 L-40 -66 L-40 -38 L-96 -38 Z M-30 -66 L50 -66 L76 -38 L-30 -38 Z" fill="#bfe3f2" stroke={TINTA} strokeWidth="2" />
+        <rect x="-60" y="-96" width="110" height="18" rx="4" fill="#e0a83c" {...garis} />
+        {[-80, 80].map((x) => <circle key={x} cx={x} cy="-6" r="18" fill="#2a2420" {...garis} />)}
+      </g>
+    );
+  }
+  return (
+    <g transform="translate(300 200)">
+      <path d="M-60 -30 L40 -30 L60 -10 L-70 -10 Z" fill="#3d6aa8" {...garis} />
+      {[-50, 50].map((x) => <circle key={x} cx={x} cy="-4" r="16" fill="#2a2420" {...garis} />)}
+      <rect x="-36" y="-56" width="40" height="28" rx="4" fill="#c9a06a" {...garis} />
+    </g>
+  );
+}
+
+function LatarTujuan({ tujuan }: { tujuan: string }) {
+  if (tujuan === 'pantai' || tujuan === 'bali') {
+    return (
+      <g>
+        <rect width="400" height="300" fill="#9fd6f0" />
+        <circle cx="320" cy="64" r="34" fill="#ffd24d" stroke={TINTA} strokeWidth="3" />
+        <rect y="150" width="400" height="70" fill="#3d8bd6" />
+        {[0, 1, 2].map((i) => <path key={i} d={`M${i * 140} 170 q20 -10 40 0 t40 0`} fill="none" stroke="#e6f4ff" strokeWidth="3" />)}
+        <rect y="210" width="400" height="90" fill="#f2d7a0" />
+        {tujuan === 'bali' ? (
+          <g transform="translate(40 60)" stroke={TINTA} strokeWidth="3">
+            <path d="M0 150 L0 40 L20 20 L20 0 L40 0 L40 20 L54 40 L54 150 Z" fill="#9b6a3c" />
+            <path d="M86 150 L86 40 L100 20 L100 0 L120 0 L120 20 L140 40 L140 150 Z" fill="#9b6a3c" />
+          </g>
+        ) : (
+          <g stroke={TINTA} strokeWidth="3">
+            <line x1="70" y1="270" x2="80" y2="170" />
+            <path d="M30 180 Q80 130 130 180 Z" fill="#d65a4a" />
+          </g>
+        )}
+      </g>
+    );
+  }
+  if (tujuan === 'puncak') {
+    return (
+      <g>
+        <rect width="400" height="300" fill="#cfe6f2" />
+        <Awan x={90} y={50} />
+        <path d="M0 170 Q100 90 200 150 T400 120 L400 300 L0 300 Z" fill="#6f9b4f" stroke={TINTA} strokeWidth="3" />
+        {Array.from({ length: 8 }, (_, i) => <path key={i} d={`M0 ${190 + i * 14} Q200 ${150 + i * 14} 400 ${180 + i * 14}`} fill="none" stroke="#4f7a3c" strokeWidth="4" />)}
+      </g>
+    );
+  }
+  return (
+    <g>
+      <rect width="400" height="300" fill="#dff0e0" />
+      <path d="M0 150 L80 70 L160 150 Z" fill="#7a9a6a" stroke={TINTA} strokeWidth="3" />
+      <rect y="160" width="400" height="140" fill="#a9c97a" />
+      {Array.from({ length: 6 }, (_, i) => <line key={i} x1="0" x2="400" y1={180 + i * 18} y2={180 + i * 18} stroke="#8fb35e" strokeWidth="3" />)}
+      <g transform="translate(250 100)" stroke={TINTA} strokeWidth="3">
+        <rect x="0" y="40" width="110" height="70" fill="#e8d2b0" />
+        <path d="M-12 44 L55 0 L122 44 Z" fill="#b4593c" />
+        <rect x="44" y="70" width="24" height="40" fill="#7a4f2e" />
+      </g>
+    </g>
+  );
+}
+
+/** Dua halaman komik: toko tutup dan berangkat, lalu bersenang-senang dan kembali segar. */
+export function HalamanLiburan({ halaman, d }: { halaman: number; d: DataLiburan }) {
+  const g = d.gaya;
+  const staf = [STAF_A, STAF_B, STAF_C].slice(0, Math.max(1, Math.min(3, d.staf)));
+  if (halaman === 0) {
+    return (
+      <div className="komik-halaman h1" key="l1">
+        <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+          <Narasi p={{ kiri: '0', atas: '0', lebar: '52%' }} urut={0}>Hari {d.hari}. Semua cabang {d.laundry} tutup sehari.</Narasi>
+          <Balon p={{ kanan: '3%', atas: '30%', lebar: '40%' }} ekor="kiri" urut={1}>Tim, hari ini kita liburan!</Balon>
+        </>}>
+          <rect width="400" height="300" fill="#f1e6d2" />
+          <rect width="400" height="300" fill="url(#komik-titik)" />
+          <rect x="40" y="40" width="250" height="200" fill="#c9d1d6" stroke={TINTA} strokeWidth="4" />
+          {Array.from({ length: 9 }, (_, i) => <line key={i} x1="44" x2="286" y1={60 + i * 20} y2={60 + i * 20} stroke="#9aa6ad" strokeWidth="4" />)}
+          <g transform="rotate(-4 165 130)">
+            <rect x="92" y="92" width="146" height="74" fill="#fffdf6" stroke={TINTA} strokeWidth="3" />
+            <text x="165" y="122" textAnchor="middle" fontWeight="800" fontSize="24" fill="#c0392b" fontFamily="system-ui, sans-serif">TUTUP</text>
+            <text x="165" y="141" textAnchor="middle" fontWeight="700" fontSize="11" fill={TINTA} fontFamily="system-ui, sans-serif">Sedang liburan,</text>
+            <text x="165" y="156" textAnchor="middle" fontWeight="700" fontSize="11" fill={TINTA} fontFamily="system-ui, sans-serif">buka lagi besok</text>
+          </g>
+          <rect y="240" width="400" height="60" fill="#b9a88f" />
+          <Orang g={g} x={330} y={290} s={1.05} wajah="senyum" tangan="tunjuk" balik />
+        </Panel>
+
+        <Panel area="b" urut={1} viewBox="0 0 300 300" isi={
+          <Efek p={{ kanan: '6%', atas: '5%' }} warna="#2f9a4a" urut={1} putar={8}>HOREE!</Efek>
+        }>
+          <rect width="300" height="300" fill="#f3c04b" />
+          <Sinar cx={150} cy={170} warna="#f7d679" />
+          <rect width="300" height="300" fill="url(#komik-titik)" />
+          {staf.map((st, i) => <Orang key={i} g={st} x={60 + i * 90 + (staf.length === 1 ? 90 : staf.length === 2 ? 45 : 0)} y={290} s={0.95} wajah="senyum" tangan="angkat" balik={i % 2 === 1} />)}
+        </Panel>
+
+        <Panel area="c" urut={2} viewBox="0 0 600 240" isi={
+          <Narasi p={{ kanan: '0', bawah: '0', lebar: '46%' }} urut={2}>Berangkat ke {d.namaTujuan}!</Narasi>
+        }>
+          <rect width="600" height="240" fill={d.kendaraan === 'pesawat' ? '#9fd6f0' : '#cfe6f2'} />
+          <Awan x={90} y={50} s={0.9} />
+          <Awan x={480} y={70} s={1.1} />
+          {d.kendaraan !== 'pesawat' && <rect y="196" width="600" height="44" fill="#55606b" />}
+          {d.kendaraan !== 'pesawat' && [0, 1, 2, 3, 4].map((i) => <rect key={i} x={20 + i * 130} y="214" width="60" height="6" fill="#f3efe3" />)}
+          <g className="komik-melaju"><Kendaraan jenis={d.kendaraan} /></g>
+        </Panel>
+      </div>
+    );
+  }
+  const kata: Record<string, string> = {
+    kampung: 'Masakan rumah memang paling enak!',
+    puncak: 'Udaranya sejuk sekali!',
+    pantai: 'Airnya segar, ayo berenang!',
+    bali: 'Akhirnya sampai di Bali!',
+  };
+  return (
+    <div className="komik-halaman h3" key="l2">
+      <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+        <Narasi p={{ kiri: '0', atas: '0', lebar: '46%' }} urut={0}>Seharian tanpa cucian, tanpa antrean.</Narasi>
+        <Balon p={{ kanan: '4%', atas: '6%', lebar: '40%' }} ekor="kiri" urut={1}>{kata[d.tujuan] ?? 'Liburan yang menyenangkan!'}</Balon>
+      </>}>
+        <LatarTujuan tujuan={d.tujuan} />
+        <Orang g={g} x={150} y={292} s={0.95} wajah="senyum" tangan="angkat" />
+        {staf.map((st, i) => <Orang key={i} g={st} x={220 + i * 60} y={296} s={0.8} wajah="senyum" tangan={i === 1 ? 'angkat' : 'turun'} balik={i % 2 === 0} />)}
+      </Panel>
+      <Panel area="b" urut={1} viewBox="0 0 300 300" isi={<>
+        <Narasi p={{ kiri: '0', bawah: '0', lebar: '80%' }} urut={1}>Besok pagi, semua kembali bekerja dengan semangat baru.</Narasi>
+        <Efek p={{ kanan: '5%', atas: '6%' }} warna="#e8433a" urut={2} putar={-6}>SEMANGAT +{d.semangat}</Efek>
+      </>}>
+        <rect width="300" height="300" fill="#fff1c9" />
+        <Sinar cx={150} cy={150} warna="#ffe49a" jumlah={20} />
+        <rect width="300" height="300" fill="url(#komik-titik)" />
+        <rect x="30" y="110" width="240" height="140" fill="#f3e4c5" stroke={TINTA} strokeWidth="4" />
+        <rect x="20" y="92" width="260" height="30" fill="#1e3a5f" stroke={TINTA} strokeWidth="4" />
+        <text x="150" y="113" textAnchor="middle" fontWeight="800" fontSize="16" fill="#f3e4c5" fontFamily="Georgia, serif">BUKA</text>
+        <Orang g={g} x={150} y={286} s={0.85} wajah="senyum" tangan="tunjuk" />
+      </Panel>
+    </div>
+  );
+}

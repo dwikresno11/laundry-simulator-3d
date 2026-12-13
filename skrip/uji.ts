@@ -1593,3 +1593,30 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   const wawasan = (lap.wawasan ?? []).length >= 2 && r.jejak.length === 0;
   cek('event musiman dan replay hari', ada && jejak && wawasan, { ada, jejak, wawasan, contoh: lap.wawasan?.[0] });
 }
+{
+  // Liburan: dijadwalkan, hari H semua cabang tutup, pesanan ditunda tanpa denda, staf segar, adegan muncul.
+  let s = F.buatAwal(60606);
+  s.uang = 50_000_000;
+  s = F.aksiRekrut(s, 'laundry').state;
+  s.stafInfo.laundry.semangat = 40;
+  const hariIni = F.hari(s.menit);
+  const tolakHariIni = F.aksiJadwalLiburan(s, hariIni, 'pantai').state === s;
+  const tolakTgl1 = !!F.alasanTolakLiburan(s, 31);
+  const uangAwal = s.uang;
+  s = F.aksiJadwalLiburan(s, hariIni + 1, 'pantai').state;
+  const bayar = uangAwal - s.uang === F.biayaLiburan(s, 'pantai');
+  const p = { id: 4242, nama: 'Libur', kain: 'Kaos', ikon: 'kaos', kg: 3, noda: 0, harga: 50000, tenggat: s.menit + 900, fase: 0, status: 'antrian', mesinId: null, diantar: true, kilat: false, khusus: null, minLevel: 1, putaranCuci: 1, datang: s.menit, pakaiDeterjen: false, langganan: false, member: false } as any;
+  s.pesanan.push(p);
+  s.stafLaundry = 0;
+  const telatAwal = s.telat;
+  while (!s.laporanTerakhir) s = F.menitBerikut(s);
+  const lompat = F.hari(s.menit) === hariIni + 2 && !!s.adeganLiburan && s.liburan === null;
+  const semangat = (s.stafInfo.laundry.semangat ?? 0) >= 70;
+  const q = s.pesanan.find((x) => x.id === 4242);
+  const aman = !!q && q.status === 'antrian' && q.tenggat >= s.menit + 120;
+  s = F.aksiTutupLaporan(s).state;
+  s = F.aksiSelesaiAdeganLiburan(s).state;
+  const batal = F.aksiBatalLiburan(F.aksiJadwalLiburan({ ...s, uang: 1e8 }, F.hari(s.menit) + 3, 'bali').state);
+  cek('liburan bersama', tolakHariIni && tolakTgl1 && bayar && lompat && semangat && aman && s.adeganLiburan === null && batal.state.liburan === null,
+    { tolakHariIni, tolakTgl1, bayar, lompat, semangat, aman, q: q && [q.status, q.tenggat], menit: s.menit, telat: [telatAwal, s.telat] });
+}

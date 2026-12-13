@@ -344,6 +344,11 @@ export interface SimulasiState {
   billboard: Array<{ lokasi: string; sampai: number }>;
   /** Event musiman sesuai tanggal perangkat (Tahun Baru, Imlek, Halloween, Natal). */
   eventMusim: string | null;
+  /** Liburan bersama yang dijadwalkan: semua cabang tutup satu hari penuh. */
+  liburan: { hari: number; tujuan: string; biaya: number } | null;
+  /** Adegan liburan yang belum ditonton pemain. */
+  adeganLiburan: { hari: number; tujuan: string; staf: number; semangat: number } | null;
+  jumlahLiburan: number;
   /** Jejak tiap jam hari ini untuk replay hari. */
   jejak: JejakJam[];
   /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */

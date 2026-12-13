@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { HasilAksi, PeranStaf, SimulasiState } from './mesin/tipe';
 import {
   BIAYA_ACARA_TIM,
@@ -15,6 +16,14 @@ import {
   TARIF_KOIN,
   TEMPAT_LOKER,
   aksiAcaraTim,
+  aksiBatalLiburan,
+  aksiJadwalLiburan,
+  alasanTolakLiburan,
+  biayaLiburan,
+  kalender,
+  MAKS_HARI_JADWAL,
+  NAMA_HARI,
+  TUJUAN_LIBURAN,
   aksiAturShiftMalam,
   aksiBeliKoin,
   aksiBonusStaf,
@@ -175,6 +184,61 @@ export function SeksiSemangat({ sim, beri }: { sim: SimulasiState; beri: Beri })
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+function namaHari(h: number): string {
+  const k = kalender(h);
+  return `${NAMA_HARI[(h - 1) % 7]}, tgl ${k.tanggal}`;
+}
+
+/** Jadwalkan liburan bersama: semua cabang tutup sehari, staf kembali bersemangat. */
+export function SeksiLiburan({ sim, beri }: { sim: SimulasiState; beri: Beri }) {
+  const sekarang = hari(sim.menit);
+  const [tujuan, setTujuan] = useState<string>('puncak');
+  const [h, setH] = useState(sekarang + 1);
+  const pilih = Math.min(sekarang + MAKS_HARI_JADWAL, Math.max(sekarang + 1, h));
+  const alasan = alasanTolakLiburan(sim, pilih);
+  const biaya = biayaLiburan(sim, tujuan);
+  const l = sim.liburan;
+  const sabtu = sekarang + ((5 - ((sekarang - 1) % 7) + 7) % 7 || 7);
+  return (
+    <section className="kartu">
+      <Judul info={`Semua cabang tutup sehari penuh. Pesanan yang belum selesai ditunda sehari tanpa denda, tawaran hari itu tidak datang, dan tidak ada tagihan harian. Staf kembali dengan energi penuh dan semangat naik. Bisa dijadwalkan sampai ${MAKS_HARI_JADWAL} hari ke depan, tapi tidak di tanggal 1. Batal mengembalikan 80% biaya.`}>Liburan bersama</Judul>
+      {l ? (
+        <div className="baris">
+          <div className="baris-teks">
+            <strong>{TUJUAN_LIBURAN[l.tujuan]?.nama} · hari {l.hari}</strong>
+            <span className="kecil">{namaHari(l.hari)} · {l.hari - sekarang === 1 ? 'besok' : `${l.hari - sekarang} hari lagi`} · dibayar {singkat(l.biaya)}</span>
+          </div>
+          <button className="tombol kecil" onClick={() => beri('tolak', aksiBatalLiburan(sim))}>Batalkan</button>
+        </div>
+      ) : (
+        <p className="kecil">Belum ada liburan terjadwal{(sim.jumlahLiburan ?? 0) > 0 ? ` · sudah ${sim.jumlahLiburan} kali liburan` : ''}.</p>
+      )}
+      <div className="pilih-tujuan">
+        {Object.entries(TUJUAN_LIBURAN).map(([id, tj]) => (
+          <button key={id} className={`kartu-tujuan${tujuan === id ? ' aktif' : ''}`} aria-pressed={tujuan === id} onClick={() => setTujuan(id)}>
+            <strong>{tj.nama}</strong>
+            <span className="kecil">{singkat(biayaLiburan(sim, id))} · semangat +{tj.semangat}{tj.reputasi ? ` · reputasi +${tj.reputasi}` : ''}</span>
+          </button>
+        ))}
+      </div>
+      <p className="kecil">{TUJUAN_LIBURAN[tujuan].ket}</p>
+      <div className="baris-setelan">
+        <span>Hari {pilih}<span className="kecil blok">{namaHari(pilih)}</span></span>
+        <div className="dua-tombol">
+          <button className="tombol kecil" aria-label="Hari sebelumnya" disabled={pilih <= sekarang + 1} onClick={() => setH(pilih - 1)}>−</button>
+          <button className="tombol kecil" onClick={() => setH(sekarang + 1)}>Besok</button>
+          <button className="tombol kecil" onClick={() => setH(sabtu)}>Sabtu</button>
+          <button className="tombol kecil" aria-label="Hari berikutnya" disabled={pilih >= sekarang + MAKS_HARI_JADWAL} onClick={() => setH(pilih + 1)}>+</button>
+        </div>
+      </div>
+      {alasan && <p className="kecil kurang">{alasan}</p>}
+      <button className="tombol-utama lebar" disabled={!!alasan || sim.uang + (l?.biaya ?? 0) < biaya} onClick={() => beri('beli', aksiJadwalLiburan(sim, pilih, tujuan))}>
+        {l ? 'Ganti jadwal' : 'Jadwalkan'} liburan ke {TUJUAN_LIBURAN[tujuan].nama} · {singkat(biaya)}
+      </button>
     </section>
   );
 }

@@ -2,6 +2,12 @@
 
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
+## 1.4 · 13 Desember 2026 · Liburan bersama
+- Jadwalkan liburan di menu Toko: pilih tujuan (pulang kampung, Puncak, pantai, Bali) dan harinya, paling jauh 30 hari ke depan.
+- Di hari H semua cabang tutup sehari: pesanan ditunda tanpa denda, tidak ada tagihan, staf kembali dengan energi penuh dan semangat naik. Pantai dan Bali juga menambah reputasi.
+- Cutscene komik dua halaman saat liburan: toko tutup, berangkat dengan kendaraan sesuai tujuan, bersenang-senang, lalu buka lagi dengan semangat baru.
+- Penanda "Liburan H-n" di layar dan notifikasi sehari sebelumnya. Batal mengembalikan 80% biaya.
+
 ## 1.3 · 13 Desember 2026 · Rantai kerja dan musim
 - Permintaan khusus pelanggan: tanpa pewangi, pisahkan baju putih, lipat model hotel, pakai gantungan. Dipenuhi memberi tip 10% dan bintang lebih, diabaikan menurunkan bintang. Kasir, staf terampil, atau alat memenuhinya otomatis.
 - Alat produksi per cabang: meja sortir warna, bak rendam noda, mesin lipat, packing vakum.

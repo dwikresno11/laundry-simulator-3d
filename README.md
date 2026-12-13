@@ -229,6 +229,10 @@ Dari 1 Desember sampai 6 Januari (tanggal perangkat): pohon Natal berhias, kado,
 - **Event musiman** Natal, Tahun Baru, Imlek, Halloween mengikuti tanggal perangkat (tidak berlaku di tantangan mingguan).
 - **Replay hari** di laporan harian dan menu Keuangan › Laporan harian.
 
+## Liburan bersama
+
+Menu Toko › Liburan bersama: pilih tujuan dan hari (mulai besok, paling jauh 30 hari, bukan tanggal 1). Di hari H semua cabang tutup sehari, pesanan ditunda tanpa denda, staf kembali segar, dan muncul cutscene komik liburan. Tidak tersedia saat tantangan mingguan.
+
 ## Riwayat update
 
 Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.

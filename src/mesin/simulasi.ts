@@ -662,6 +662,9 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     renovasi: null,
     eventMusim: null,
     jejak: [],
+    liburan: null,
+    adeganLiburan: null,
+    jumlahLiburan: 0,
     kesulitan: 'normal',
   };
   s.mesin = mesinAwal(s);
@@ -762,6 +765,7 @@ function gantiCuaca(s: SimulasiState, lama: Cuaca): void {
 
 /** Dipanggil saat toko buka: cuaca baru, energi staf pulih, target harian, dan mungkin acara acak. */
 function mulaiHari(s: SimulasiState): void {
+  if (s.liburan && hari(s.menit) >= s.liburan.hari) jalankanLiburan(s);
   gantiCuaca(s, s.cuaca);
   for (const c of daftarCabang(s)) for (const info of Object.values(c.stafInfo)) info.energi = 100;
   s.target = buatTarget(s);
@@ -4776,4 +4780,110 @@ export function wawasanHari(jejak: JejakJam[]): string[] {
   const sepi = jejak.filter((x) => x.jam < 21 && x.datang === 0).length;
   if (sepi >= 3) hasil.push(`${sepi} jam tanpa pelanggan baru. Promosi bisa mengisi jam sepi.`);
   return hasil;
+}
+
+
+/* ================================================================== */
+/* Liburan bersama: semua cabang tutup satu hari                       */
+/* ================================================================== */
+
+export const TUJUAN_LIBURAN: Record<string, { nama: string; dasar: number; perStaf: number; semangat: number; reputasi: number; kendaraan: 'motor' | 'bus' | 'mobil' | 'pesawat'; ket: string }> = {
+  kampung: { nama: 'Pulang kampung', dasar: 500000, perStaf: 100000, semangat: 15, reputasi: 0, kendaraan: 'motor', ket: 'Murah dan hangat: makan bersama keluarga di desa.' },
+  puncak: { nama: 'Puncak', dasar: 1500000, perStaf: 200000, semangat: 25, reputasi: 0, kendaraan: 'bus', ket: 'Udara sejuk dan kebun teh, naik bus bersama tim.' },
+  pantai: { nama: 'Pantai', dasar: 2500000, perStaf: 300000, semangat: 30, reputasi: 1, kendaraan: 'mobil', ket: 'Main air dan bakar ikan. Foto tim mampir di media sosial.' },
+  bali: { nama: 'Bali', dasar: 8000000, perStaf: 800000, semangat: 45, reputasi: 3, kendaraan: 'pesawat', ket: 'Liburan impian. Semangat penuh dan cerita yang dibicarakan pelanggan.' },
+};
+export const MAKS_HARI_JADWAL = 30;
+
+export function biayaLiburan(s: SimulasiState, tujuan: string): number {
+  const t = TUJUAN_LIBURAN[tujuan];
+  if (!t) return 0;
+  return Math.round(((t.dasar + t.perStaf * totalStafSemua(s)) * (s.indeks ?? 1)) / 1000) * 1000;
+}
+
+/** Hari pertama yang bisa dipilih: besok. Tanggal 1 tidak bisa karena jatuh tempo pajak dan inflasi. */
+export function alasanTolakLiburan(s: SimulasiState, h: number): string | null {
+  const sekarang = hari(s.menit);
+  if (s.tantangan) return 'Tidak bisa liburan saat tantangan mingguan.';
+  if (h <= sekarang) return 'Pilih hari mulai besok.';
+  if (h > sekarang + MAKS_HARI_JADWAL) return `Paling jauh ${MAKS_HARI_JADWAL} hari lagi.`;
+  if (kalender(h).tanggal === 1) return 'Tanggal 1 jatuh tempo pajak dan inflasi. Pilih hari lain.';
+  return null;
+}
+
+export function aksiJadwalLiburan(masuk: SimulasiState, h: number, tujuan: string): HasilAksi {
+  const t = TUJUAN_LIBURAN[tujuan];
+  if (!t) return gagal(masuk, 'Tujuan tidak dikenal.');
+  const alasan = alasanTolakLiburan(masuk, h);
+  if (alasan) return gagal(masuk, alasan);
+  const biaya = biayaLiburan(masuk, tujuan);
+  const kembali = masuk.liburan?.biaya ?? 0;
+  if (masuk.uang + kembali < biaya) return gagal(masuk, 'Uang tidak cukup untuk biaya liburan.');
+  const s = structuredClone(masuk);
+  s.uang += kembali - biaya;
+  s.biayaDibayar += biaya - kembali;
+  catatKeluar(s, biaya - kembali);
+  s.liburan = { hari: h, tujuan, biaya };
+  catat(s, `Liburan ke ${t.nama} dijadwalkan hari ${h}. Semua cabang tutup sehari, pelanggan sudah diberi tahu.`);
+  return { state: s, pesan: `Liburan ke ${t.nama} hari ${h} terjadwal. Biaya ${rupiahKecil(biaya)} sudah dibayar.` };
+}
+
+export function aksiBatalLiburan(masuk: SimulasiState): HasilAksi {
+  const l = masuk.liburan;
+  if (!l) return gagal(masuk, 'Belum ada liburan terjadwal.');
+  const s = structuredClone(masuk);
+  const kembali = Math.round((l.biaya * 0.8) / 1000) * 1000;
+  s.uang += kembali;
+  catatMasuk(s, kembali);
+  s.liburan = null;
+  catat(s, `Liburan ke ${TUJUAN_LIBURAN[l.tujuan]?.nama ?? 'tujuan'} dibatalkan. Uang kembali Rp ${kembali.toLocaleString('id-ID')} (80%).`);
+  return { state: s, pesan: `Liburan dibatalkan. ${rupiahKecil(kembali)} kembali.` };
+}
+
+export function aksiSelesaiAdeganLiburan(masuk: SimulasiState): HasilAksi {
+  if (!masuk.adeganLiburan) return gagal(masuk, '');
+  const s = structuredClone(masuk);
+  s.adeganLiburan = null;
+  return { state: s, pesan: 'Selamat datang kembali! Toko buka dengan semangat baru.' };
+}
+
+/** Hari H: semua cabang tutup sehari. Pesanan, mesin, dan jemuran ditunda sehari tanpa denda; staf pulang segar. */
+function jalankanLiburan(s: SimulasiState): void {
+  const l = s.liburan!;
+  s.liburan = null;
+  const t = TUJUAN_LIBURAN[l.tujuan] ?? TUJUAN_LIBURAN.kampung;
+  const staf = totalStafSemua(s);
+  let tunda = 0;
+  untukTiapCabang(s, () => {
+    for (const p of s.pesanan) {
+      if (p.status === 'tawaran') {
+        p.status = 'batal';
+        continue;
+      }
+      if (!['antrian', 'proses', 'siap'].includes(p.status)) continue;
+      p.tenggat += 1440;
+      tunda += 1;
+    }
+    for (const m of s.mesin) {
+      if (m.selesaiMenit !== null) m.selesaiMenit += 1440;
+      if (m.mulaiMenit !== null) m.mulaiMenit += 1440;
+    }
+    for (const r of s.jemuran ?? []) {
+      if (r.pesananId !== null) {
+        r.selesai += 1440;
+        r.mulai += 1440;
+      }
+    }
+    for (const info of Object.values(s.stafInfo)) {
+      info.semangat = Math.min(100, (info.semangat ?? 70) + t.semangat);
+      info.energi = 100;
+    }
+    s.mogok = null;
+    s.airMati = false;
+  });
+  s.reputasi = jepit(s.reputasi + t.reputasi, 0, 100);
+  s.jumlahLiburan = (s.jumlahLiburan ?? 0) + 1;
+  s.adeganLiburan = { hari: l.hari, tujuan: l.tujuan, staf, semangat: t.semangat };
+  catat(s, `Hari ${l.hari}: semua cabang tutup, tim liburan ke ${t.nama}. ${tunda > 0 ? `${tunda} pesanan ditunda sehari tanpa denda. ` : ''}Semangat staf +${t.semangat}${t.reputasi ? `, reputasi +${t.reputasi}` : ''}.`);
+  s.menit += 1440;
 }

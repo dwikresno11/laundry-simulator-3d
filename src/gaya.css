@@ -979,3 +979,11 @@ html.kurangi-gerak *, html.kurangi-gerak *::before, html.kurangi-gerak *::after 
 .replay-wawasan { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--tinta-2); }
 .replay-buka { border: 1px dashed var(--garis); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
 .replay-buka summary { cursor: pointer; font-weight: 600; }
+
+/* ---------- Komik liburan ---------- */
+.komik-melaju { animation: komik-melaju 2.4s ease-out both; }
+@keyframes komik-melaju { from { transform: translateX(-420px); } to { transform: translateX(0); } }
+html.kurangi-gerak .komik-melaju { animation: none; }
+.pilih-tujuan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.kartu-tujuan { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--garis); background: var(--kertas-2); cursor: pointer; font: inherit; color: inherit; }
+.kartu-tujuan.aktif { border-color: var(--biru); box-shadow: inset 0 0 0 1px var(--biru); background: #eef3f9; }
