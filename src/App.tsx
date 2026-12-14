@@ -7,6 +7,7 @@ import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiLiburan, SeksiOperasional, SeksiSemangat } from './operasional';
 import { PilihKotaPeta, SeksiKota, SeksiKotaBaru } from './kota';
+import { AdeganTamat, JudulPribadi, LayarPerjalanan, PilihModa, SeksiPribadi } from './juragan';
 import { AksiPesanan, ReplayHari, SeksiJemuran, SeksiProduksi, TagRantai } from './rantai';
 import { RiwayatUpdate, VERSI } from './riwayat';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
@@ -84,6 +85,7 @@ import {
   aksiNaikLevel,
   aksiNaikMaksSemua,
   aksiAturEventMusim,
+  aksiSelesaiAdeganTamat,
   hargaMesin,
   hargaRekrut,
   kotaDari,
@@ -219,6 +221,8 @@ function TagPesanan({ p, menit, malam = false }: { p: Pesanan; menit?: number; m
       {p.khusus && <span className="tag-antar khusus">{p.khusus}{p.minLevel > 1 ? ` · mesin L${p.minLevel}+` : ''}{p.putaranCuci > 1 ? ` · cuci ${p.putaranCuci}x` : ''}</span>}
       {p.member ? <span className="tag-antar member">Member</span> : p.langganan && <span className="tag-antar member">Langganan</span>}
       {p.tokoh && <span className="tag-antar tokoh">Pelanggan unik</span>}
+      {p.vip && <span className="tag-antar vip" title="Pelanggan VIP: bayaran tiga kali, jangan sampai telat.">VIP · {p.vip}</span>}
+      {p.sultan && <span className="tag-antar sultan" title={`Barang senilai Rp ${p.sultan.nilai.toLocaleString('id-ID')}. Bintang 5 dapat tip besar, bintang 2 ke bawah ganti rugi 20%.`}>Sultan · Rp {(p.sultan.nilai / 1_000_000).toLocaleString('id-ID')} jt</span>}
       <TagRantai p={p} />
     </span>
   );
@@ -1055,7 +1059,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const adeganTerbuka = !!sim.adeganLiburan && !laporanTerbuka;
+  const adeganTerbuka = (!!sim.adeganLiburan || !!sim.adeganTamat) && !laporanTerbuka;
   const jeda = adeganTerbuka || laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
 
   useEffect(() => {
@@ -1178,6 +1182,14 @@ export default function App() {
       judul: `${chatBelumDibaca(sim)} pesan pelanggan`,
       ket: 'Pelanggan langganan mengirim pesan atau minta cuciannya dijemput. Buka aplikasi Pesan di ponsel.',
       label: 'Buka ponsel', aksi: () => { setNotifTerbuka(false); setTeleponTerbuka(true); },
+    });
+  }
+  for (const p of sim.pesanan.filter((x) => x.status === 'tawaran' && (x.vip || x.sultan))) {
+    notifikasi.push({
+      id: `istimewa-${p.id}`, penting: true,
+      judul: p.vip ? `${p.nama} (${p.vip}) ingin mencuci di tokomu` : `${p.nama} membawa ${p.kain.toLowerCase()}`,
+      ket: p.vip ? `Bayaran ${rupiah(p.harga)}, tapi telat sedikit saja reputasi jatuh.` : `Barang senilai ${rupiah(p.sultan!.nilai)}. Pastikan bintang 5 untuk tip besar.`,
+      label: 'Lihat antrean', aksi: keMenu('antrean'),
     });
   }
   if (sim.liburan && sim.liburan.hari - hari(sim.menit) === 1) {
@@ -1715,7 +1727,9 @@ export default function App() {
                           : terkunci ? `Butuh level ${l.minLevel} · ${l.ket}` : l.ket}
                       </span>
                     </div>
-                    {punya ? (
+                    {punya && !aktif && kotaDari(l.id) !== kotaDari(sim.lokasi) ? (
+                      <PilihModa sim={sim} indeks={indeks} beri={beri} />
+                    ) : punya ? (
                       <button className="tombol kecil" disabled={aktif} onClick={() => beri('tab', aksiPindahCabang(sim, indeks))}>{aktif ? 'Aktif' : 'Kunjungi'}</button>
                     ) : (
                       <button className="tombol-utama kecil" disabled={terkunci || sim.uang < l.harga + IZIN_CABANG} onClick={() => beri('beli', aksiBeliCabang(sim, l.id))}>
@@ -2483,7 +2497,16 @@ export default function App() {
         );
       })()}
 
-      {adeganTerbuka && splash === null && (() => {
+      {adeganTerbuka && splash === null && !sim.adeganLiburan && sim.adeganTamat && (
+        <AdeganTamat
+          d={{ gaya: karakterDari(sim.profil.karakter).gaya, nama: sim.profil.nama || 'Pemilik', laundry: sim.profil.laundry || 'Laundry', cabang: sim.cabang.length, hari: hari(sim.menit) }}
+          onSelesai={() => beri('pagi', aksiSelesaiAdeganTamat(sim))}
+        />
+      )}
+
+      {sim.perjalanan && !adeganTerbuka && splash === null && <LayarPerjalanan sim={sim} />}
+
+      {adeganTerbuka && splash === null && sim.adeganLiburan && (() => {
         const a = sim.adeganLiburan!;
         const tj = TUJUAN_LIBURAN[a.tujuan] ?? TUJUAN_LIBURAN.kampung;
         return (
@@ -2537,6 +2560,8 @@ export default function App() {
               <div><span className="label">Ulasan</span><strong>{rataBintang(sim) === null ? '-' : rataBintang(sim)!.toFixed(1).replace('.', ',')}</strong></div>
               <div><span className="label">Pelanggan tetap</span><strong>{sim.langganan.length}</strong></div>
             </div>
+            <JudulPribadi />
+            <SeksiPribadi sim={sim} beri={beri} />
             <h3 className="sub-judul">Pencapaian {sim.lencanaDiambil.length}/{LENCANA.length}</h3>
             <div className="grid-lencana">
               {urutanLencana(sim).map((l) => {

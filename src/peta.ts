@@ -279,6 +279,8 @@ export class PetaKota {
   private kembangApi: Array<{ titik: THREE.Points; pusat: THREE.Vector3; fase: number; arah: Float32Array }> = [];
   private lampuNatal: THREE.MeshStandardMaterial[] = [];
   private kurirSaingan = new Map<string, Kurir>();
+  /** Rumah dan kendaraan pemilik di kota ini. */
+  private rumahPemilik: { rumah: THREE.Group; mobil: THREE.Group; sport: THREE.Group; heli: THREE.Group; baling: THREE.Object3D; idRumah: string } | null = null;
 
   constructor(wadah: HTMLElement, sim: SimulasiState, opsi: Opsi) {
     this.wadah = wadah;
@@ -353,6 +355,7 @@ export class PetaKota {
     this.bangunWarungMalam();
     this.bangunTol();
     this.bangunHiasanKota();
+    this.bangunRumahPemilik();
 
     this.penanda = this.buatPenanda();
     this.scene.add(this.penanda);
@@ -2645,6 +2648,78 @@ export class PetaKota {
     this.hiasan['tahun-baru'] = tahunBaru;
   }
 
+  /** Rumah pemilik di tepi danau atau marina: rumah taman, penthouse, atau istana sesuai kota. */
+  private bangunRumahPemilik(): void {
+    const pusat = new THREE.Vector3(TEPI + 9, 0, -TEPI - 7);
+    const idRumah = this.kota === 'mahkota' ? 'istana' : this.kota === 'permata' ? 'penthouse' : 'rumah-asri';
+    const rumah = new THREE.Group();
+    rumah.position.copy(pusat);
+    const halaman = kotak(9, 0.05, 7, bahan(0x8fc06a));
+    halaman.castShadow = false;
+    rumah.add(halaman);
+    if (idRumah === 'istana') {
+      const emas = bahan(0xd4af37, { metalness: 0.7, roughness: 0.3 });
+      const badan = kotak(6, 2.6, 3.6, bahan(0xf6efe0));
+      rumah.add(badan);
+      for (const x of [-3, 3]) {
+        const menara = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 4, 12), bahan(0xf6efe0));
+        menara.position.set(x, 2, 0);
+        const kubah = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), emas);
+        kubah.position.set(x, 4, 0);
+        rumah.add(menara, kubah);
+      }
+      const kubahTengah = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), emas);
+      kubahTengah.position.y = 2.6;
+      const kolam = kotak(3.4, 0.08, 1.4, bahan(0x4fb3e0, { roughness: 0.1 }));
+      kolam.position.set(0, 0.04, 3);
+      rumah.add(kubahTengah, kolam);
+    } else if (idRumah === 'penthouse') {
+      const menara = this.gedung(3.4, 9, 3.4, 0xcfdde8, 10);
+      const atap = kotak(3.8, 0.3, 3.8, bahan(0xc9a227, { metalness: 0.6, roughness: 0.3 }), 9);
+      const taman = kotak(3, 0.3, 3, bahan(0x5d8a45), 9.3);
+      rumah.add(menara, atap, taman);
+    } else {
+      const dinding = kotak(4, 1.8, 3, bahan(0xf2ddc0));
+      const atap = new THREE.Mesh(new THREE.ConeGeometry(3.1, 1.4, 4), bahan(0xb4593c));
+      atap.rotation.y = Math.PI / 4;
+      atap.scale.z = 0.75;
+      atap.position.y = 2.5;
+      const pagar = kotak(8.6, 0.4, 0.08, bahan(0xf4efe4));
+      pagar.position.z = 3.4;
+      rumah.add(dinding, atap, pagar);
+    }
+    const papan = this.label('Rumah pemilik', '#1e3a5f', '#ffe08a', 0.8);
+    papan.sprite.position.y = idRumah === 'penthouse' ? 11 : 5.4;
+    rumah.add(papan.sprite);
+    rumah.visible = false;
+    this.scene.add(rumah);
+    const mobil = new THREE.Group();
+    const badanMobil = kotak(1.2, 0.42, 0.66, bahan(0x3d6aa8), 0.12);
+    const kabin = kotak(0.66, 0.32, 0.6, bahan(0x8fb7c4), 0.54);
+    mobil.add(badanMobil, kabin);
+    mobil.position.set(pusat.x - 3, 0, pusat.z + 2.4);
+    const sport = new THREE.Group();
+    const badanSport = kotak(1.4, 0.3, 0.7, bahan(0xd0202a, { metalness: 0.5, roughness: 0.3 }), 0.12);
+    const kabinSport = kotak(0.6, 0.22, 0.6, bahan(0x222222), 0.42);
+    sport.add(badanSport, kabinSport);
+    sport.position.set(pusat.x - 1.2, 0, pusat.z + 2.4);
+    const heli = new THREE.Group();
+    const landas = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), bahan(0x55606b));
+    landas.rotation.x = -Math.PI / 2;
+    landas.position.y = 0.05;
+    const tubuh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), bahan(0x1e3a5f));
+    tubuh.scale.set(1.4, 0.9, 0.9);
+    tubuh.position.y = 0.6;
+    const ekor = kotak(1.2, 0.12, 0.12, bahan(0x1e3a5f), 0.65);
+    ekor.position.x = -1.1;
+    const baling = kotak(2.6, 0.03, 0.12, bahan(0x222222), 1.15);
+    heli.add(landas, tubuh, ekor, baling);
+    heli.position.set(pusat.x + 3.2, 0, pusat.z + 1.6);
+    mobil.visible = sport.visible = heli.visible = false;
+    this.scene.add(mobil, sport, heli);
+    this.rumahPemilik = { rumah, mobil, sport, heli, baling, idRumah };
+  }
+
   /** Klik warga: nama, kegiatan, dan apakah ia pelanggan tetapmu. */
   private infoWarga(i: number): string {
     const sim = this.sim;
@@ -2720,6 +2795,14 @@ export class PetaKota {
       if (g) g.visible = ev === id;
     }
     this.hujanPeta.visible = sim.cuaca === 'hujan';
+    if (this.rumahPemilik) {
+      const milik = sim.milikPribadi ?? [];
+      const r = this.rumahPemilik;
+      r.rumah.visible = milik.includes(r.idRumah);
+      r.mobil.visible = r.rumah.visible && milik.includes('mobil-keluarga');
+      r.sport.visible = r.rumah.visible && milik.includes('mobil-sport');
+      r.heli.visible = r.rumah.visible && milik.includes('helikopter');
+    }
     const kemarau = kalender(hari(sim.menit)).musim === 'kemarau' && sim.cuaca === 'cerah';
     for (const l of this.layangan) l.visible = kemarau;
     // Kurir saingan bolak-balik dari gerainya.
@@ -2801,6 +2884,7 @@ export class PetaKota {
         m.m.rotation.y = m.arah > 0 ? 0 : Math.PI;
       }
     }
+    if (this.rumahPemilik?.heli.visible) this.rumahPemilik.baling.rotation.y = t * 9;
     if (this.hiasan['tahun-baru']?.visible) {
       // Kembang api meletup bergiliran, lebih terang saat malam.
       for (const k of this.kembangApi) {

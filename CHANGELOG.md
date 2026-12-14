@@ -2,6 +2,13 @@
 
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
+## 1.6 · 14 Desember 2026 · Juragan tiga kota
+- Perjalanan antar kota: pindah ke cabang di kota lain butuh waktu tempuh. Pilih kereta, pesawat, atau kendaraan pribadi di daftar cabang; layar perjalanan menampilkan kendaraan melaju dan jam tiba, sementara cabang lain tetap berjalan.
+- Pelanggan sultan di Kota Permata dan Mahkota: gaun desainer, tuksedo Italia, seprai sutra, karpet Persia. Bintang 5 memberi tip 50%, bintang 2 ke bawah menuntut ganti rugi 20% dari nilai barang.
+- Pelanggan VIP (artis, pejabat, selebgram) mulai level 6: bayaran tiga kali, tenggat lebih ketat. Tepat waktu: reputasi +3 dan pengikut naik. Telat: reputasi -8 dan jadi bahan gunjingan.
+- Rumah dan kendaraan pemilik di menu Profil: rumah taman, penthouse, istana, mobil keluarga, mobil sport, dan helikopter. Rumah tampil di peta kotanya; kendaraan mempercepat perjalanan.
+- Akhir cerita: punya cabang di tiga kota dengan nilai usaha Rp 3 miliar memicu cutscene komik penutup, lalu permainan berlanjut bebas.
+
 ## 1.5 · 13 Desember 2026 · Kota baru yang mewah
 - Dua kota baru: Kota Permata (level 15, nilai usaha Rp 300 juta, izin Rp 50 juta) dan Kota Mahkota (level 22, nilai usaha Rp 1,5 miliar, izin Rp 250 juta).
 - Di kota mewah semuanya berlipat (Permata ×2, Mahkota ×3,5): harga lahan, mesin, rekrut staf, upgrade ruangan, sewa, gaji, listrik, air, dan juga bayaran pelanggan.

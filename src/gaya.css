@@ -1006,3 +1006,15 @@ html.kurangi-gerak .komik-melaju { animation: none; }
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
 }
 .kartu-kota-peta h2 { margin: 2px 0 4px; font-family: var(--serif); }
+
+/* ---------- Perjalanan antar kota ---------- */
+.layar-perjalanan { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(20, 28, 44, 0.55); backdrop-filter: blur(3px); }
+.perjalanan-kartu { width: min(460px, 92vw); background: var(--kertas-2); border-radius: 18px; padding: 18px 20px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); }
+.perjalanan-kartu h2 { margin: 4px 0 14px; font-family: var(--serif); }
+.lintasan { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.titik-kota { font-weight: 700; font-size: 13px; padding: 4px 8px; border-radius: 8px; background: #eef3f9; color: var(--biru); }
+.jalur-perjalanan { position: relative; flex: 1; height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--garis) 0 10px, transparent 10px 16px); }
+.kendaraan-jalan { position: absolute; top: 50%; transform: translate(-50%, -55%); font-size: 26px; transition: left 1s linear; }
+.pilih-moda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tag-antar.vip { background: #2a2420; color: #ffd23f; border-color: #2a2420; }
+.tag-antar.sultan { background: #d4af37; color: #221d19; border-color: #b8922a; }

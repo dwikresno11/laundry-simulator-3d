@@ -60,6 +60,10 @@ export interface Pesanan {
   basah?: boolean;
   /** Id pelanggan unik (Bu Ningsih, Mas Arif, ...) bila pesanan ini milik mereka. */
   tokoh?: string | null;
+  /** Pelanggan sultan di kota mewah: barang sangat mahal, tip besar, ganti rugi besar. */
+  sultan?: { nilai: number } | null;
+  /** Pelanggan VIP (artis, pejabat): bayaran tiga kali, tidak boleh telat. */
+  vip?: string | null;
   /** Id layanan khusus yang butuh alat (sepatu, boneka, dry clean). */
   layanan?: string | null;
   /** Masuk lewat aplikasi order online: komisi dipotong dan bintangnya ikut rating aplikasi. */
@@ -351,6 +355,13 @@ export interface SimulasiState {
   jumlahLiburan: number;
   /** Kota yang izin usahanya sudah terbit. */
   kotaTerbuka: string[];
+  /** Perjalanan pemilik ke cabang di kota lain. */
+  perjalanan: { ke: number; dari: string; tujuan: string; moda: string; mulai: number; sampai: number } | null;
+  /** Rumah dan kendaraan pribadi pemilik. */
+  milikPribadi: string[];
+  /** Cerita utama sudah tamat; adeganTamat menunggu ditonton. */
+  tamat: boolean;
+  adeganTamat: boolean;
   /** Jejak tiap jam hari ini untuk replay hari. */
   jejak: JejakJam[];
   /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */

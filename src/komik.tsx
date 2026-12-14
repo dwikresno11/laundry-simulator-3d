@@ -592,3 +592,95 @@ export function HalamanLiburan({ halaman, d }: { halaman: number; d: DataLiburan
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Komik akhir cerita                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface DataTamat {
+  gaya: GayaTokoh;
+  nama: string;
+  laundry: string;
+  cabang: number;
+  hari: number;
+}
+
+export const JUMLAH_HALAMAN_TAMAT = 2;
+
+/** Dua halaman penutup: kilas balik PHK lalu kerajaan laundry di tiga kota. */
+export function HalamanTamat({ halaman, d }: { halaman: number; d: DataTamat }) {
+  const g = d.gaya;
+  if (halaman === 0) {
+    return (
+      <div className="komik-halaman h1" key="t1">
+        <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+          <Narasi p={{ kiri: '0', atas: '0', lebar: '56%' }} urut={0}>Dulu, {d.nama} pulang hanya membawa satu kardus dan surat PHK.</Narasi>
+        </>}>
+          <rect width="400" height="300" fill="#b8b2a6" />
+          <rect width="400" height="300" fill="url(#komik-titik)" />
+          <rect y="236" width="400" height="64" fill="#8e8678" />
+          <Orang g={g} x={200} y={290} s={1.1} wajah="sedih" tangan="bawa" />
+          <rect x="164" y="182" width="72" height="44" fill="#c9a06a" stroke={TINTA} strokeWidth="3" />
+          <g transform="rotate(-10 320 120)">
+            <rect x="290" y="90" width="64" height="80" fill="#fffdf6" stroke={TINTA} strokeWidth="3" />
+            <text x="322" y="118" textAnchor="middle" fontWeight="800" fontSize="11" fill="#a5432f" fontFamily="system-ui, sans-serif">PHK</text>
+          </g>
+        </Panel>
+
+        <Panel area="b" urut={1} viewBox="0 0 300 300" isi={
+          <Narasi p={{ kiri: '0', bawah: '0', lebar: '90%' }} urut={1}>Lalu satu ruko kecil dan tiga mesin bekas.</Narasi>
+        }>
+          <rect width="300" height="300" fill="#f1e6d2" />
+          <rect x="40" y="70" width="220" height="170" fill="#f3e4c5" stroke={TINTA} strokeWidth="4" />
+          <rect x="30" y="52" width="240" height="30" fill="#1e3a5f" stroke={TINTA} strokeWidth="4" />
+          <text x="150" y="73" textAnchor="middle" fontWeight="800" fontSize="15" fill="#f3e4c5" fontFamily="Georgia, serif">{d.laundry.toUpperCase().slice(0, 22)}</text>
+          {[70, 130, 190].map((x) => (
+            <g key={x}>
+              <rect x={x} y="140" width="44" height="60" rx="5" fill="#e9e5dc" stroke={TINTA} strokeWidth="3" />
+              <circle cx={x + 22} cy="172" r="14" fill="#8fb7c4" stroke={TINTA} strokeWidth="3" />
+            </g>
+          ))}
+        </Panel>
+
+        <Panel area="c" urut={2} viewBox="0 0 600 240" isi={<>
+          <Narasi p={{ kanan: '0', atas: '0', lebar: '52%' }} urut={2}>Hari ke-{d.hari}: {d.cabang} cabang di tiga kota.</Narasi>
+          <Efek p={{ kiri: '4%', bawah: '8%' }} warna="#ffd23f" urut={3} putar={-6}>WOW!</Efek>
+        </>}>
+          <rect width="600" height="240" fill="#2a3a5a" />
+          <Sinar cx={300} cy={260} warna="#34476b" jumlah={24} />
+          {[[40, 120, 60, '#8fb3cc'], [120, 70, 70, '#cfd8e3'], [210, 40, 80, '#d4af37'], [310, 60, 70, '#a9c3d6'], [400, 30, 90, '#d8c27a'], [510, 90, 60, '#b8c4cf']].map(([x, y, lw, w], i) => (
+            <g key={i}>
+              <rect x={x as number} y={y as number} width={lw as number} height={240 - (y as number)} fill={w as string} stroke={TINTA} strokeWidth="3" />
+              {Array.from({ length: 8 }, (_, j) => <rect key={j} x={(x as number) + 8 + (j % 2) * ((lw as number) / 2)} y={(y as number) + 12 + Math.floor(j / 2) * 26} width={(lw as number) / 2 - 16} height="12" fill="#ffe7a0" />)}
+            </g>
+          ))}
+          <polygon points="455,30 445,8 465,8" fill="#ffd23f" stroke={TINTA} strokeWidth="2" />
+        </Panel>
+      </div>
+    );
+  }
+  return (
+    <div className="komik-halaman h3" key="t2">
+      <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+        <Balon p={{ kanan: '4%', atas: '6%', lebar: '46%' }} ekor="kiri" urut={1}>Terima kasih, tim. Kita mulai dari nol bersama!</Balon>
+        <Efek p={{ kiri: '4%', atas: '6%' }} warna="#ffd23f" urut={2} putar={-8}>JURAGAN!</Efek>
+      </>}>
+        <rect width="400" height="300" fill="#f3c04b" />
+        <Sinar cx={200} cy={200} warna="#f7d679" jumlah={22} />
+        <rect width="400" height="300" fill="url(#komik-titik)" />
+        <path d="M150 120 L160 90 L175 110 L190 80 L205 110 L220 90 L230 120 Z" fill="#d4af37" stroke={TINTA} strokeWidth="3" />
+        <Orang g={g} x={190} y={292} s={1.15} wajah="senyum" tangan="angkat" />
+        <Orang g={STAF_A} x={80} y={296} s={0.9} wajah="senyum" tangan="angkat" />
+        <Orang g={STAF_B} x={300} y={296} s={0.9} wajah="senyum" tangan="angkat" balik />
+        <Orang g={STAF_C} x={360} y={300} s={0.8} wajah="senyum" tangan="turun" balik />
+      </Panel>
+      <Panel area="b" urut={1} viewBox="0 0 300 300" isi={<>
+        <Narasi p={{ kiri: '0', bawah: '0', lebar: '92%' }} urut={2}>Ceritanya tamat. Usahanya terus berjalan.</Narasi>
+      </>}>
+        <rect width="300" height="300" fill="#1d1813" />
+        <text x="150" y="130" textAnchor="middle" fontWeight="800" fontSize="40" fill="#ffd23f" fontFamily="Georgia, serif">TAMAT</text>
+        <text x="150" y="165" textAnchor="middle" fontWeight="600" fontSize="15" fill="#f4efe4" fontFamily="system-ui, sans-serif">…atau baru permulaan?</text>
+      </Panel>
+    </div>
+  );
+}

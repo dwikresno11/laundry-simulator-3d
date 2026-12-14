@@ -1645,3 +1645,40 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   }
   cek('kota baru', total && tolakLevel && tolakAset && tolakBeli && terbuka && pindah && jauh && mahal, { total, tolakLevel, tolakAset, tolakBeli, terbuka, pindah, jauh, mahal });
 }
+{
+  // Perjalanan antar kota, pelanggan sultan dan VIP, milik pribadi, dan akhir cerita.
+  let s = F.buatAwal(80808);
+  s.selesai = 99999;
+  s.uang = 20_000_000_000;
+  s = F.aksiBukaKota(s, 'permata').state;
+  s = F.aksiBukaKota(s, 'mahkota').state;
+  s = F.aksiBeliCabang(s, 'permata-pusat').state;
+  s = F.aksiPindahCabang(s, 0).state;
+  const jalan = !!s.perjalanan && s.lokasi === 'permata-pusat' && s.perjalanan.moda === 'kereta';
+  for (let i = 0; i < F.durasiPerjalanan('permata', 'asri', 'kereta') + 1; i += 1) s = F.menitBerikut(s);
+  const tiba = s.lokasi === 'pusat' && s.perjalanan === null;
+  s = F.aksiBeliPribadi(s, 'helikopter').state;
+  const heli = F.modaTerbaik(s) === 'helikopter' && F.durasiPerjalanan('asri', 'mahkota', 'helikopter') < F.durasiPerjalanan('asri', 'mahkota', 'kereta') / 3;
+  s = F.aksiBeliCabang(s, 'mahkota-pusat').state;
+  let sultan = false;
+  let t = s;
+  for (let i = 0; i < 4000 && !sultan; i += 1) {
+    t = F.menitBerikut(t);
+    if (t.laporanTerakhir) t = F.aksiTutupLaporan(t).state;
+    if (t.pesanan.some((p) => p.sultan)) sultan = true;
+  }
+  let vip = false;
+  let v = F.buatAwal(80809);
+  v.selesai = 99999;
+  for (let i = 0; i < 3000 && !vip; i += 1) {
+    v = F.menitBerikut(v);
+    if (v.laporanTerakhir) v = F.aksiTutupLaporan(v).state;
+    if (v.pesanan.some((p) => p.vip)) vip = true;
+  }
+  const syarat = F.syaratTamat(s);
+  while (!s.laporanTerakhir) s = F.menitBerikut(s);
+  const tamat = s.tamat && s.adeganTamat;
+  s = F.aksiSelesaiAdeganTamat(F.aksiTutupLaporan(s).state).state;
+  cek('kota, sultan, VIP, milik pribadi, tamat', jalan && tiba && heli && sultan && vip && syarat.terpenuhi && tamat && !s.adeganTamat,
+    { jalan, tiba, heli, sultan, vip, syarat, tamat });
+}

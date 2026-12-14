@@ -237,6 +237,13 @@ Menu Toko › Liburan bersama: pilih tujuan dan hari (mulai besok, paling jauh 3
 
 Kota Permata (level 15, nilai usaha ≥ Rp 300 juta, izin Rp 50 juta) dan Kota Mahkota (level 22, nilai usaha ≥ Rp 1,5 miliar, izin Rp 250 juta). Di kota mewah harga lahan, mesin, staf, upgrade, sewa, gaji, listrik, air, dan bayaran pelanggan dikali ×2 dan ×3,5. Lahan kota mewah memakai tata letak yang sama dengan id berawalan `permata-` atau `mahkota-`; harga lahannya juga ada di `server/progres.py` untuk menghitung ulang nilai usaha.
 
+## Juragan tiga kota
+
+- **Perjalanan antar kota**: berjarak 50 menit per kota dengan kereta (pesawat 40%, mobil keluarga 80%, mobil sport 55%, helikopter 20% dari waktu itu). Pengalih cabang memakai kendaraan pribadi tercepat; daftar cabang di menu Toko menampilkan semua pilihan.
+- **Pelanggan sultan** (kota mewah) dan **VIP** (level 6+) dengan label di kartu pesanan dan notifikasi.
+- **Milik pribadi** di menu Profil; tidak dihitung dalam nilai usaha.
+- **Akhir cerita** saat punya cabang di tiga kota dan nilai usaha Rp 3 miliar.
+
 ## Riwayat update
 
 Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.
