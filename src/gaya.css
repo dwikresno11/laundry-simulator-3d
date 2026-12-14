@@ -1110,3 +1110,55 @@ html.kurangi-gerak .komik-melaju { animation: none; }
   .pilih-kota { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 24px); justify-content: flex-start; padding-bottom: 2px; scrollbar-width: none; }
   .pilih-kota .chip { flex: 0 0 auto; }
 }
+
+/* ================================================================== */
+/* Revisi: navbar bawah berisi menu inti, ikon samping berdiri sendiri */
+/* ================================================================== */
+.dok-inti { gap: 6px; padding: 7px 10px 6px; border-radius: 22px; }
+.dok-inti .tombol-rel { width: auto; height: auto; padding: 0 4px; border-radius: 0; background: none; }
+.dok-inti .tombol-rel:hover { background: none; }
+.dok-inti .ikon-rel { width: 46px; height: 46px; border-radius: 15px; }
+.dok-inti .ikon-rel svg { width: 25px; height: 25px; }
+.dok-inti .lencana-ikon { top: -4px; right: -2px; }
+
+.rel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; gap: 12px; }
+.rel .ikon-rel { width: 42px; height: 42px; border-radius: 14px; box-shadow: 0 6px 14px rgba(34, 29, 25, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
+.rel .ikon-rel svg { width: 22px; height: 22px; }
+.rel .label-rel { background: rgba(255, 253, 248, 0.88); padding: 1px 6px; border-radius: 8px; box-shadow: 0 1px 4px rgba(34, 29, 25, 0.12); font-size: 9.5px; }
+.rel-kanan { right: calc(12px + env(safe-area-inset-right)); }
+
+/* Tombol kecil (main langsung, kamera, info) berdiri sendiri di sisi kiri. */
+.tombol-samping, .layar-game .tombol-samping {
+  left: calc(12px + env(safe-area-inset-left)); right: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  flex-direction: column; gap: 12px;
+}
+.tombol-samping .popup-info { top: 0; bottom: auto; left: 52px; right: auto; }
+
+/* Posisi kembali di atas navbar. */
+.pindah-cabang { bottom: calc(94px + env(safe-area-inset-bottom)); }
+.panel-menu { bottom: calc(92px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 92px - 128px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+.layar-game.ada-cabang .panel-menu { bottom: calc(140px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px - 128px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+.kartu-lahan { bottom: calc(92px + env(safe-area-inset-bottom)); }
+.kartu-kota-peta { bottom: calc(146px + env(safe-area-inset-bottom)); }
+.kendali-layar { left: 70px; right: 70px; bottom: calc(146px + env(safe-area-inset-bottom)); }
+@media (max-width: 560px) {
+  .kartu-tutorial { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 900px) {
+  .panel-menu, .layar-game.ada-cabang .panel-menu { right: 70px; bottom: calc(92px + env(safe-area-inset-bottom)); max-height: none; }
+}
+@media (min-width: 1100px) {
+  .panel-menu.sisi-kiri { left: 70px; bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 700px) {
+  .dok-inti { gap: 2px; padding: 6px 8px 5px; }
+  .dok-inti .ikon-rel { width: 42px; height: 42px; border-radius: 13px; }
+  .rel { gap: 10px; }
+  .rel .ikon-rel { width: 38px; height: 38px; border-radius: 12px; }
+  .rel .ikon-rel svg { width: 20px; height: 20px; }
+  .tombol-samping, .layar-game .tombol-samping { flex-direction: column; top: 50%; bottom: auto; }
+  .tombol-samping .popup-info { bottom: auto; left: 52px; }
+  .kendali-layar { left: 60px; right: 60px; }
+}
+.dok-inti .tombol-rel.aktif, .dok-inti .tombol-rel.tombol-kota { background: none; color: var(--tinta-2); }
+.dok-inti .tombol-rel.aktif .label-rel { color: var(--c2); }

@@ -3019,13 +3019,6 @@ export default function App() {
         const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length + chatBelumDibaca(sim);
         return (
           <>
-            <nav className="rel rel-kiri" aria-label="Menu kerja">
-              <button className={`tombol-rel warna-peta${modeKota ? ' aktif' : ''}`} onClick={() => bukaKota(!modeKota)} aria-label={modeKota ? 'Kembali ke laundry' : 'Peta kota'} aria-pressed={modeKota} title={modeKota ? 'Kembali ke laundry' : 'Peta kota'}>
-                <span className="ikon-rel"><IkonUI nama={modeKota ? 'masuk' : 'peta'} /></span>
-                <span className="label-rel">{modeKota ? 'Toko' : 'Peta'}</span>
-              </button>
-              {(['antrean', 'mesin', 'toko'] as Tab[]).map(tombolMenu)}
-            </nav>
             <nav className="rel rel-kanan" aria-label="Menu usaha">
               {(['bisnis', 'keuangan', 'laporan'] as Tab[]).map(tombolMenu)}
               <button className="tombol-rel warna-ponsel tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); tutupSemuaMenu(); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
@@ -3033,6 +3026,13 @@ export default function App() {
                 <span className="label-rel">Ponsel</span>
                 {baru > 0 && <span className="lencana-ikon">{baru > 9 ? '9+' : baru}</span>}
               </button>
+            </nav>
+            <nav className="dok-ikon dok-inti" aria-label="Menu inti">
+              <button className={`tombol-rel warna-peta${modeKota ? ' aktif' : ''}`} onClick={() => bukaKota(!modeKota)} aria-label={modeKota ? 'Kembali ke laundry' : 'Peta kota'} aria-pressed={modeKota} title={modeKota ? 'Kembali ke laundry' : 'Peta kota'}>
+                <span className="ikon-rel"><IkonUI nama={modeKota ? 'masuk' : 'peta'} /></span>
+                <span className="label-rel">{modeKota ? 'Toko' : 'Peta'}</span>
+              </button>
+              {(['antrean', 'mesin', 'toko'] as Tab[]).map(tombolMenu)}
             </nav>
           </>
         );

@@ -3,10 +3,11 @@
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
 ## 1.8 · 14 Desember 2026 · Tata letak baru
-- Dok menu di bawah diganti dua rel di sisi layar: kiri untuk kerja (Peta, Antrean, Mesin, Toko), kanan untuk usaha (Bisnis, Keuangan, Laporan, Ponsel).
-- Ikon menu berwarna-warni dengan gradasi dan label, lencana jumlah di pojoknya, dan cincin warna saat menu aktif.
-- Bagian bawah layar kini hanya berisi pengalih cabang dan tombol kecil (main langsung, kamera, info), jadi pemandangan toko lebih lega.
-- Panel menu kiri dan kanan muncul di samping relnya di layar lebar; di ponsel pilihan kota di peta bisa digeser dalam satu baris.
+- Navbar bawah kini hanya berisi menu inti: Peta, Antrean, Mesin, Toko.
+- Menu usaha (Bisnis, Keuangan, Laporan, Ponsel) pindah ke sisi kanan sebagai ikon kecil yang berdiri sendiri, tanpa latar grup.
+- Tombol main langsung, kamera, dan info berdiri sendiri di sisi kiri.
+- Semua ikon menu berwarna-warni dengan gradasi dan label, lencana jumlah di pojoknya, dan cincin warna saat menu aktif.
+- Di ponsel pilihan kota di peta bisa digeser dalam satu baris.
 
 ## 1.7 · 14 Desember 2026 · Ide gila
 - Mantan bos jadi saingan: di level 8, Pak Gunawan yang dulu mem-PHK membuka laundry di dekat tokomu (cutscene komik). Kalahkan dia sampai bangkrut atau ambil alih tokonya, lalu putuskan: terima dia jadi manajer cabang atau maafkan dan biarkan pergi.
