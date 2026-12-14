@@ -2,6 +2,13 @@
 
 Versi terbaru di atas. Tanggal mengikuti commit di branch master.
 
+## 1.7 · 14 Desember 2026 · Ide gila
+- Mantan bos jadi saingan: di level 8, Pak Gunawan yang dulu mem-PHK membuka laundry di dekat tokomu (cutscene komik). Kalahkan dia sampai bangkrut atau ambil alih tokonya, lalu putuskan: terima dia jadi manajer cabang atau maafkan dan biarkan pergi.
+- Tamu misterius tengah malam saat shift malam: tembus pandang, membawa kebaya kuno, membayar 2,5 kali. Menolaknya membuat lampu toko berkedip dan staf merinding.
+- Reality show "Juragan Laundry" mulai level 10: kru TV syuting seharian. Ulasan bagus menaikkan rating, telat menurunkannya. Rating tinggi membuat toko tenar dua hari (pelanggan +40%), rating jeblok jadi bahan tertawaan.
+- Main langsung sebagai pemilik: tombol gamepad di sisi layar, gerakkan pemilik dengan joystick atau WASD/panah, tekan Aksi/spasi/E di dekat mesin, keranjang, atau pelanggan. Kamera mengikuti.
+- Stasiun Orbit Nusantara: kota keempat setelah cerita tamat (level 30, nilai usaha Rp 10 miliar, izin Rp 2 miliar), semuanya ×6. Hanya bisa dicapai dengan roket. Peta luar angkasa dengan Bumi, bintang, cincin stasiun, dan roket; toko berdinding logam dengan jendela Bumi dan cucian melayang tanpa gravitasi.
+
 ## 1.6 · 14 Desember 2026 · Juragan tiga kota
 - Perjalanan antar kota: pindah ke cabang di kota lain butuh waktu tempuh. Pilih kereta, pesawat, atau kendaraan pribadi di daftar cabang; layar perjalanan menampilkan kendaraan melaju dan jam tiba, sementara cabang lain tetap berjalan.
 - Pelanggan sultan di Kota Permata dan Mahkota: gaun desainer, tuksedo Italia, seprai sutra, karpet Persia. Bintang 5 memberi tip 50%, bintang 2 ke bawah menuntut ganti rugi 20% dari nilai barang.

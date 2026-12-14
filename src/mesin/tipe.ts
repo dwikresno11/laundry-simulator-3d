@@ -64,6 +64,8 @@ export interface Pesanan {
   sultan?: { nilai: number } | null;
   /** Pelanggan VIP (artis, pejabat): bayaran tiga kali, tidak boleh telat. */
   vip?: string | null;
+  /** Tamu misterius tengah malam. */
+  hantu?: boolean;
   /** Id layanan khusus yang butuh alat (sepatu, boneka, dry clean). */
   layanan?: string | null;
   /** Masuk lewat aplikasi order online: komisi dipotong dan bintangnya ikut rating aplikasi. */
@@ -86,6 +88,8 @@ export interface Saingan {
   tahan: number;
   /** Pengali pelanggan cabang di dekatnya, misalnya 0,8. */
   kuat: number;
+  /** Laundry milik mantan bos yang dulu mem-PHK pemilik. */
+  bos?: boolean;
 }
 
 export interface AcaraKawasan {
@@ -362,6 +366,16 @@ export interface SimulasiState {
   /** Cerita utama sudah tamat; adeganTamat menunggu ditonton. */
   tamat: boolean;
   adeganTamat: boolean;
+  /** Mantan bos membuka laundry saingan; adegan muncul dan kalah. */
+  bosMuncul: boolean;
+  adeganBos: 'muncul' | 'kalah' | null;
+  /** Syuting reality show hari ini. */
+  realityShow: { hari: number; rating: number } | null;
+  /** Menit sisa ketenaran setelah reality show sukses: pelanggan lebih ramai. */
+  tenar: number;
+  /** Lampu toko berkedip sampai menit ini (tamu misterius ditolak). */
+  kedip: number;
+  hantuDilayani: number;
   /** Jejak tiap jam hari ini untuk replay hari. */
   jejak: JejakJam[];
   /** Penataan ulang kawasan: sepi sampai `sampai`, lalu lebih ramai sampai `baru`. */
@@ -461,6 +475,8 @@ export interface LaporanHari {
   jejak?: JejakJam[];
   /** Kesimpulan otomatis dari replay hari. */
   wawasan?: string[];
+  /** Hasil reality show yang tayang hari ini. */
+  reality?: { rating: number; hasil: string };
 }
 
 export interface PaketPromosi {

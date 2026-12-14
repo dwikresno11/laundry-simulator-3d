@@ -7,7 +7,7 @@ import { Telepon } from './telepon';
 import { Info, Judul, rupiah, singkat } from './ui';
 import { SeksiLiburan, SeksiOperasional, SeksiSemangat } from './operasional';
 import { PilihKotaPeta, SeksiKota, SeksiKotaBaru } from './kota';
-import { AdeganTamat, JudulPribadi, LayarPerjalanan, PilihModa, SeksiPribadi } from './juragan';
+import { AdeganBos, AdeganTamat, Joystick, JudulPribadi, LayarPerjalanan, PilihModa, SeksiPribadi } from './juragan';
 import { AksiPesanan, ReplayHari, SeksiJemuran, SeksiProduksi, TagRantai } from './rantai';
 import { RiwayatUpdate, VERSI } from './riwayat';
 import { MiniGame, SeksiBisnis, SeksiKeuangan, SeksiToko } from './usaha';
@@ -86,6 +86,7 @@ import {
   aksiNaikMaksSemua,
   aksiAturEventMusim,
   aksiSelesaiAdeganTamat,
+  aksiSelesaiAdeganBos,
   hargaMesin,
   hargaRekrut,
   kotaDari,
@@ -221,6 +222,7 @@ function TagPesanan({ p, menit, malam = false }: { p: Pesanan; menit?: number; m
       {p.khusus && <span className="tag-antar khusus">{p.khusus}{p.minLevel > 1 ? ` · mesin L${p.minLevel}+` : ''}{p.putaranCuci > 1 ? ` · cuci ${p.putaranCuci}x` : ''}</span>}
       {p.member ? <span className="tag-antar member">Member</span> : p.langganan && <span className="tag-antar member">Langganan</span>}
       {p.tokoh && <span className="tag-antar tokoh">Pelanggan unik</span>}
+      {p.hantu && <span className="tag-antar hantu" title="Tamu misterius tengah malam. Menolaknya membuat lampu berkedip.">Tamu misterius</span>}
       {p.vip && <span className="tag-antar vip" title="Pelanggan VIP: bayaran tiga kali, jangan sampai telat.">VIP · {p.vip}</span>}
       {p.sultan && <span className="tag-antar sultan" title={`Barang senilai Rp ${p.sultan.nilai.toLocaleString('id-ID')}. Bintang 5 dapat tip besar, bintang 2 ke bawah ganti rugi 20%.`}>Sultan · Rp {(p.sultan.nilai / 1_000_000).toLocaleString('id-ID')} jt</span>}
       <TagRantai p={p} />
@@ -579,6 +581,8 @@ export default function App() {
   const [modeKota, setModeKota] = useState(false);
   const [pilihLahan, setPilihLahan] = useState<string | null>(null);
   const [kotaPeta, setKotaPeta] = useState('asri');
+  const [kendali, setKendali] = useState(false);
+  const kendaliRef = useRef(false);
   const simTerkini = useRef(sim);
   simTerkini.current = sim;
 
@@ -880,6 +884,38 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Main langsung: pemilik digerakkan dengan WASD/panah, aksi dengan spasi atau E.
+  useEffect(() => {
+    kendaliRef.current = kendali;
+    panggung.current?.setKendali(kendali);
+    if (!kendali) return;
+    const tekan = new Set<string>();
+    const perbarui = () => {
+      const x = (tekan.has('d') || tekan.has('arrowright') ? 1 : 0) - (tekan.has('a') || tekan.has('arrowleft') ? 1 : 0);
+      const y = (tekan.has('w') || tekan.has('arrowup') ? 1 : 0) - (tekan.has('s') || tekan.has('arrowdown') ? 1 : 0);
+      panggung.current?.setMasukan(x, y);
+    };
+    const turun = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === ' ' || k === 'e') {
+        e.preventDefault();
+        if (!panggung.current?.aksiTerdekat()) kabar('Tidak ada mesin atau pelanggan di dekat pemilik.', 2000);
+        return;
+      }
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+        tekan.add(k);
+        perbarui();
+      }
+    };
+    const naik = (e: KeyboardEvent) => { tekan.delete(e.key.toLowerCase()); perbarui(); };
+    window.addEventListener('keydown', turun);
+    window.addEventListener('keyup', naik);
+    return () => { window.removeEventListener('keydown', turun); window.removeEventListener('keyup', naik); panggung.current?.setMasukan(0, 0); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kendali]);
+
   /** Ringkasan simpanan tiap slot di perangkat ini. */
   const ringkasSlot = (n: number) => {
     try {
@@ -934,9 +970,10 @@ export default function App() {
       gayaPemilik: karakterDari(simTerkini.current.profil.karakter).gaya,
       gaya: simTerkini.current.gaya,
       kucing: simTerkini.current.kucing,
-      mewah: Math.max(0, ['asri', 'permata', 'mahkota'].indexOf(kotaDari(simTerkini.current.lokasi))),
+      mewah: Math.max(0, ['asri', 'permata', 'mahkota', 'orbit'].indexOf(kotaDari(simTerkini.current.lokasi))),
     });
     panggung.current = p;
+    if (kendaliRef.current) p.setKendali(true);
     // Peramban baru mengizinkan suara setelah ada sentuhan pertama di halaman.
     const nyalakan = () => suara.aktifkan();
     window.addEventListener('pointerdown', nyalakan);
@@ -1059,7 +1096,7 @@ export default function App() {
   };
 
   const laporanTerbuka = sim.laporanTerakhir !== null;
-  const adeganTerbuka = (!!sim.adeganLiburan || !!sim.adeganTamat) && !laporanTerbuka;
+  const adeganTerbuka = (!!sim.adeganLiburan || !!sim.adeganTamat || !!sim.adeganBos) && !laporanTerbuka;
   const jeda = adeganTerbuka || laporanTerbuka || jendela !== null || notifTerbuka || intro !== null || splash !== null || pilihSinkron !== null || teleponTerbuka || miniGame !== null || (sim.tantangan !== null && tantanganSelesai(sim));
 
   useEffect(() => {
@@ -2200,6 +2237,8 @@ export default function App() {
           {pasarMalamAktif(sim.menit) && dekatFasilitas(sim.lokasi, 'pasar-malam') && <span className="chip acara" title="Pasar malam di dekat cabang ini: pelanggan lebih ramai.">Pasar malam</span>}
           {sim.renovasi && sim.renovasi.lokasi === sim.lokasi && sim.menit < sim.renovasi.sampai && <span className="chip acara" title="Kawasan ini sedang ditata ulang: pelanggan sepi sementara.">Kawasan ditata</span>}
           {sim.eventMusim && sim.eventMusim !== 'natal' && EVENT_MUSIM[sim.eventMusim] && <span className="chip natal" title={EVENT_MUSIM[sim.eventMusim].ket}>{EVENT_MUSIM[sim.eventMusim].nama}</span>}
+          {sim.realityShow && <span className="chip natal" title="Kru TV sedang syuting. Ulasan bagus menaikkan rating, telat menurunkannya.">● Syuting reality show · rating {Math.round(sim.realityShow.rating)}</span>}
+          {(sim.tenar ?? 0) > 0 && <span className="chip viral" title="Tokomu tenar setelah reality show: pelanggan lebih ramai.">Tenar · {Math.ceil(sim.tenar / 60)} jam</span>}
           {sim.liburan && <span className="chip acara" title={`Semua cabang tutup hari ${sim.liburan.hari} untuk liburan ke ${TUJUAN_LIBURAN[sim.liburan.tujuan]?.nama}.`}>Liburan H-{sim.liburan.hari - hari(sim.menit)}</span>}
           {natal && <span className="chip natal" title="Hiasan Natal bisa dimatikan di Pengaturan.">Selamat Natal</span>}
           {sim.airMati && <span className="chip acara" title="Air PDAM mati. Beli air tangki di notifikasi.">Air mati</span>}
@@ -2233,6 +2272,11 @@ export default function App() {
             </button>
           );
         })()}
+        {!modeKota && (
+          <button className={`tombol-bulat${kendali ? ' aktif' : ''}`} onClick={() => { suara.aksi('tab'); setKendali((x) => !x); }} aria-pressed={kendali} aria-label="Main langsung sebagai pemilik" title="Main langsung: gerakkan pemilik (WASD/joystick, spasi untuk aksi)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5" /><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.5h.01" /></svg>
+          </button>
+        )}
         <button className="tombol-bulat" onClick={() => (modeKota ? peta.current?.resetKamera() : panggung.current?.resetKamera())} aria-label="Kembalikan kamera" title="Kembalikan kamera">
           <IkonUI nama="kamera" />
         </button>
@@ -2473,6 +2517,9 @@ export default function App() {
                   </tbody>
                 </table>
               )}
+              {l.reality && (
+                <p className={`target-laporan${l.reality.rating >= 70 ? ' tercapai' : ''}`}>Reality show tayang dengan rating {l.reality.rating}. {l.reality.hasil}</p>
+              )}
               {(l.jejak?.length ?? 0) > 0 && (
                 <details className="replay-buka" open>
                   <summary>Replay hari</summary>
@@ -2505,6 +2552,22 @@ export default function App() {
       )}
 
       {sim.perjalanan && !adeganTerbuka && splash === null && <LayarPerjalanan sim={sim} />}
+
+      {kendali && !modeKota && !jeda && tab === null && tabKiri === null && (
+        <Joystick
+          onGerak={(x, y) => panggung.current?.setMasukan(x, y)}
+          onAksi={() => { if (!panggung.current?.aksiTerdekat()) kabar('Dekati mesin, keranjang, atau pelanggan dulu.', 2000); }}
+        />
+      )}
+
+      {adeganTerbuka && splash === null && !sim.adeganLiburan && !sim.adeganTamat && sim.adeganBos && (
+        <AdeganBos
+          kalah={sim.adeganBos === 'kalah'}
+          gaya={karakterDari(sim.profil.karakter).gaya}
+          nama={sim.profil.nama || 'kamu'}
+          onSelesai={(rekrut) => beri(rekrut ? 'beli' : 'klik', aksiSelesaiAdeganBos(sim, rekrut))}
+        />
+      )}
 
       {adeganTerbuka && splash === null && sim.adeganLiburan && (() => {
         const a = sim.adeganLiburan!;

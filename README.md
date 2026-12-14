@@ -244,6 +244,14 @@ Kota Permata (level 15, nilai usaha ≥ Rp 300 juta, izin Rp 50 juta) dan Kota M
 - **Milik pribadi** di menu Profil; tidak dihitung dalam nilai usaha.
 - **Akhir cerita** saat punya cabang di tiga kota dan nilai usaha Rp 3 miliar.
 
+## Ide gila
+
+- **Mantan bos** (`NAMA_BOS`) muncul sebagai saingan di level 8, sekali per permainan.
+- **Tamu misterius** saat shift malam lewat jam 23.00.
+- **Reality show** acak mulai level 10; hasilnya tampil di laporan harian.
+- **Main langsung**: tombol gamepad di sisi kanan; WASD/panah/joystick untuk bergerak, spasi/E/Aksi untuk berinteraksi.
+- **Stasiun Orbit Nusantara** (`orbit-`): kota keempat ×6, perlu cerita tamat; perjalanan hanya dengan roket. Harga lahannya juga ada di `server/progres.py`.
+
 ## Riwayat update
 
 Lihat [CHANGELOG.md](CHANGELOG.md); isinya juga tampil di Pengaturan › Riwayat update.

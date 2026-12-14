@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PointerEvent as PE } from 'react';
 import type { HasilAksi, SimulasiState } from './mesin/tipe';
 import {
   MILIK_PRIBADI,
@@ -20,7 +20,8 @@ import {
   syaratTamat,
   waktu,
 } from './mesin/simulasi';
-import { DefsKomik, HalamanTamat, JUMLAH_HALAMAN_TAMAT, type DataTamat } from './komik';
+import { DefsKomik, HalamanBos, HalamanTamat, JUMLAH_HALAMAN_TAMAT, type DataTamat } from './komik';
+import type { GayaTokoh } from './karakter';
 import { suara, type EfekAksi } from './suara';
 import { Judul, singkat } from './ui';
 
@@ -60,7 +61,7 @@ export function PilihModa({ sim, indeks, beri }: { sim: SimulasiState; indeks: n
   const ke = kotaDari(tujuan);
   return (
     <div className="pilih-moda">
-      {modaTersedia(sim).map((m) => {
+      {modaTersedia(sim, dari, ke).map((m) => {
         const ongkos = ongkosPerjalanan(sim, dari, ke, m);
         return (
           <button key={m} className="tombol kecil" disabled={!!sim.perjalanan || sim.uang < ongkos} onClick={() => beri('tab', aksiBerangkat(sim, indeks, m))}>
@@ -138,4 +139,64 @@ export function AdeganTamat({ d, onSelesai }: { d: DataTamat; onSelesai: () => v
 /** Panel kecil di menu Toko › Cabang: tujuan akhir dan kendaraan. */
 export function JudulPribadi() {
   return <Judul info="Beli rumah dan kendaraan dengan uang usaha. Rumah menambah peluang investor dan VIP; kendaraan mempercepat perjalanan antar kota dan membuatnya gratis.">Milik pribadi</Judul>;
+}
+
+/** Cutscene mantan bos: muncul sebagai saingan, atau kalah dan meminta pekerjaan. */
+export function AdeganBos({ kalah, gaya, nama, onSelesai }: { kalah: boolean; gaya: GayaTokoh; nama: string; onSelesai: (rekrut: boolean) => void }) {
+  useEffect(() => {
+    suara.aturLagu('intro', kalah ? 'harap' : 'sedih');
+    const id = window.setTimeout(() => (kalah ? suara.ide() : suara.deg()), 900);
+    return () => { window.clearTimeout(id); suara.aturLagu('toko'); };
+  }, [kalah]);
+  return (
+    <div className="intro" role="dialog" aria-modal="true" aria-label="Mantan bos">
+      <section className="komik">
+        <DefsKomik />
+        <HalamanBos kalah={kalah} gaya={gaya} nama={nama} />
+        <div className="intro-bawah komik-bawah">
+          {kalah ? (
+            <>
+              <button className="tombol-intro sekunder" onClick={() => onSelesai(false)}>Maafkan dan biarkan pergi</button>
+              <button className="tombol-intro" onClick={() => onSelesai(true)}>Terima jadi manajer</button>
+            </>
+          ) : (
+            <button className="tombol-intro" onClick={() => onSelesai(false)}>Terima tantangan</button>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Joystick layar sentuh dan tombol aksi untuk mode main langsung. */
+export function Joystick({ onGerak, onAksi }: { onGerak: (x: number, y: number) => void; onAksi: () => void }) {
+  const [tuas, setTuas] = useState({ x: 0, y: 0 });
+  const gerak = (e: PE<HTMLDivElement>) => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    const k = e.currentTarget.getBoundingClientRect();
+    const r = k.width / 2;
+    let x = (e.clientX - (k.left + r)) / r;
+    let y = -(e.clientY - (k.top + r)) / r;
+    const p = Math.hypot(x, y);
+    if (p > 1) { x /= p; y /= p; }
+    setTuas({ x, y });
+    onGerak(x, y);
+  };
+  const lepas = () => { setTuas({ x: 0, y: 0 }); onGerak(0, 0); };
+  return (
+    <div className="kendali-layar">
+      <div
+        className="joystick"
+        role="application"
+        aria-label="Joystick: geser untuk menggerakkan pemilik"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); gerak(e); }}
+        onPointerMove={gerak}
+        onPointerUp={lepas}
+        onPointerCancel={lepas}
+      >
+        <span className="tuas" style={{ transform: `translate(${tuas.x * 34}px, ${-tuas.y * 34}px)` }} />
+      </div>
+      <button className="tombol-aksi" onClick={onAksi} aria-label="Aksi di dekat pemilik">Aksi</button>
+    </div>
+  );
 }

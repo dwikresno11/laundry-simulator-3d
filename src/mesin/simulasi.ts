@@ -55,7 +55,7 @@ export function peluangPelanggan(s: SimulasiState): number {
   const viral = (s.viral ?? 0) > 0 ? FAKTOR_VIRAL : 1;
   const banjir = s.banjir && s.banjir.lokasi === s.lokasi ? 0 : 1;
   return dasar * cuaca * saingan * lokasi * besar * viral * faktorHarga(s) * faktorSaingan(s) * faktorKawasan(s)
-    * faktorMedsos(s) * faktorOnline(s) * banjir * faktorKota(s);
+    * faktorMedsos(s) * faktorOnline(s) * banjir * faktorKota(s) * ((s.tenar ?? 0) > 0 ? FAKTOR_TENAR : 1);
 }
 
 /* ---------- Fitur lanjutan: cuaca, acara, staf, dekorasi, servis, ulasan, langganan, target ---------- */
@@ -307,6 +307,7 @@ export const KOTA = [
   { id: 'asri', nama: 'Kota Asri', pendek: 'Asri', minLevel: 1, minAset: 0, izin: 0, faktor: 1, ket: 'Kota awal yang hijau dan ramah.' },
   { id: 'permata', nama: 'Kota Permata', pendek: 'Permata', minLevel: 15, minAset: 300_000_000, izin: 50_000_000, faktor: 2, ket: 'Kota metropolitan: gedung kaca, marina, dan pelanggan berduit. Harga, sewa, gaji, dan pendapatan dua kali lipat.' },
   { id: 'mahkota', nama: 'Kota Mahkota', pendek: 'Mahkota', minLevel: 22, minAset: 1_500_000_000, izin: 250_000_000, faktor: 3.5, ket: 'Kota termewah: menara emas, kapal pesiar, dan butik kelas dunia. Semuanya 3,5 kali lipat.' },
+  { id: 'orbit', nama: 'Stasiun Orbit Nusantara', pendek: 'Orbit', minLevel: 30, minAset: 10_000_000_000, izin: 2_000_000_000, faktor: 6, ket: 'Laundry tanpa gravitasi di orbit Bumi. Pelanggan astronot dan wisatawan antariksa, semuanya 6 kali lipat. Terbuka setelah cerita tamat.' },
 ] as const;
 export type InfoKota = (typeof KOTA)[number];
 
@@ -330,17 +331,37 @@ const NAMA_MEWAH: Record<string, [string, string]> = {
   alun: ['Plaza utama', 'Alamat paling bergengsi di kota.'],
 };
 
+const NAMA_ORBIT: Record<string, [string, string]> = {
+  pusat: ['Modul inti', 'Jantung stasiun, semua astronot lewat sini.'],
+  pinggiran: ['Kabin kru', 'Seragam kru dinas panjang.'],
+  'jalan-raya': ['Koridor utama', 'Lorong ramai antar modul.'],
+  kampus: ['Lab riset', 'Jas lab ilmuwan antariksa.'],
+  kantor: ['Pusat kendali', 'Operator misi berseragam rapi.'],
+  sawah: ['Kebun hidroponik', 'Celemek petani antariksa.'],
+  gor: ['Gimnasium nol-G', 'Baju olahraga astronot.'],
+  perumahan: ['Habitat keluarga', 'Keluarga pertama di orbit.'],
+  apartemen: ['Kabin wisata', 'Wisatawan antariksa berbaju mewah.'],
+  sekolah: ['Akademi antariksa', 'Seragam taruna astronot.'],
+  stasiun: ['Dok shuttle', 'Penumpang shuttle dari Bumi.'],
+  pasar: ['Pasar orbit', 'Pedagang antarplanet.'],
+  danau: ['Jendela Bumi', 'Ruang pandang menghadap Bumi.'],
+  taman: ['Taman bintang', 'Wisatawan berfoto dengan galaksi.'],
+  bandara: ['Gerbang roket', 'Pilot dan kru roket.'],
+  'perumahan-baru': ['Hotel antariksa', 'Seprai hotel termahal di jagat.'],
+  alun: ['Kubah observatorium', 'Alamat paling tinggi di semesta.'],
+};
+
 /** Semua lahan di semua kota. Lahan kota mewah memakai tata letak yang sama dengan harga berlipat. */
 export const LOKASI: Lokasi[] = [
   ...LOKASI_ASRI_DASAR.map((l) => ({ ...l, kota: 'asri' })),
   ...KOTA.filter((k) => k.id !== 'asri').flatMap((k) => LOKASI_ASRI_DASAR.map((l) => ({
     ...l,
     id: `${k.id}-${l.id}`,
-    nama: `${NAMA_MEWAH[l.id][0]} ${k.pendek}`,
+    nama: k.id === 'orbit' ? NAMA_ORBIT[l.id][0] : `${NAMA_MEWAH[l.id][0]} ${k.pendek}`,
     harga: Math.round((Math.max(l.harga, 10_000_000) * k.faktor * 3) / 1_000_000) * 1_000_000,
     minLevel: k.minLevel + Math.floor((l.minLevel - 1) / 3),
     antar: Math.min(0.9, l.antar + 0.15),
-    ket: NAMA_MEWAH[l.id][1],
+    ket: (k.id === 'orbit' ? NAMA_ORBIT : NAMA_MEWAH)[l.id][1],
     kota: k.id,
   }))),
 ];
@@ -373,6 +394,7 @@ export function alasanTolakKota(s: SimulasiState, id: string): string | null {
   const k = infoKota(id);
   if (kotaTerbuka(s, id)) return 'Kota ini sudah terbuka.';
   if (s.tantangan) return 'Tidak bisa membuka kota baru saat tantangan mingguan.';
+  if (id === 'orbit' && !s.tamat) return 'Tamatkan cerita dulu.';
   if (level(s) < k.minLevel) return `Butuh level ${k.minLevel}.`;
   if (nilaiUsaha(s) < k.minAset) return `Butuh nilai usaha ${rupiahKecil(k.minAset)}.`;
   if (s.uang < k.izin) return `Butuh uang ${rupiahKecil(k.izin)} untuk izin usaha kota.`;
@@ -807,6 +829,12 @@ export function buatAwal(benih = Date.now() >>> 0): SimulasiState {
     milikPribadi: [],
     tamat: false,
     adeganTamat: false,
+    bosMuncul: false,
+    adeganBos: null,
+    realityShow: null,
+    tenar: 0,
+    kedip: 0,
+    hantuDilayani: 0,
     kesulitan: 'normal',
   };
   s.mesin = mesinAwal(s);
@@ -1215,6 +1243,11 @@ function bayarAntar(s: SimulasiState, p: Pesanan, oleh: PeranStaf | null = null)
     catat(s, `${p.nama} (${p.vip}) puas dan mengunggah foto cuciannya. Reputasi +3, toko makin dikenal.`);
   }
   if (p.sultan) layaniSultan(s, p, bintang);
+  if (s.realityShow) s.realityShow.rating = jepit(s.realityShow.rating + (bintang - 3) * 4, 0, 100);
+  if (p.hantu) {
+    s.hantuDilayani = (s.hantuDilayani ?? 0) + 1;
+    catat(s, `${p.nama} menerima cuciannya, menaruh koin emas kuno di meja, lalu… menghilang begitu saja.`);
+  }
   cekKomplain(s, p);
 }
 
@@ -1323,6 +1356,7 @@ function tutupHari(s: SimulasiState): void {
     kpr,
     asuransi: premi,
     perCabang: rekapCabang(s),
+    reality: tutupReality(s),
     jejak: s.jejak ?? [],
     wawasan: wawasanHari(s.jejak ?? []),
   };
@@ -1394,6 +1428,10 @@ export function menitBerikut(masuk: SimulasiState): SimulasiState {
       catat(s, s.acara.id === 'padam' ? 'Listrik menyala lagi.' : 'Laundry saingan tidak lagi menarik pelanggan.');
       s.acara = null;
     }
+  }
+  if ((s.tenar ?? 0) > 0) {
+    s.tenar -= 1;
+    if (s.tenar === 0) catat(s, 'Demam reality show mereda. Pelanggan kembali normal.');
   }
   if ((s.viral ?? 0) > 0) {
     s.viral -= 1;
@@ -1490,6 +1528,7 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
     }
     s.reputasi = jepit(s.reputasi - 2, 0, 100);
     if (p.kontrak) dendaKontrak(s, p.kontrak);
+    if (s.realityShow) s.realityShow.rating = jepit(s.realityShow.rating - 8, 0, 100);
     if (p.vip) {
       s.reputasi = jepit(s.reputasi - 8, 0, 100);
       s.viral = Math.max(s.viral ?? 0, 360);
@@ -1556,6 +1595,7 @@ function langkahCabang(s: SimulasiState, padam: boolean, latar: boolean): void {
     s.pesanan.push(p);
     catat(s, `${p.nama} menawarkan ${p.kain} ${p.kg} kg, noda ${p.noda}, Rp ${p.harga.toLocaleString('id-ID')}.`);
   }
+  datangHantu(s);
   if (terimaOtomatis(s) > 0) isiOtomatis(s);
 
   s.pesanan = s.pesanan.filter((p) => p.status !== 'selesai').slice(-40);
@@ -1683,6 +1723,10 @@ export function aksiTolak(masuk: SimulasiState, id: number): HasilAksi {
   const s = structuredClone(masuk);
   const q = s.pesanan.find((x) => x.id === id)!;
   q.status = 'batal';
+  if (q.hantu) {
+    tolakHantu(s);
+    return { state: s, pesan: 'Tamu itu menghilang… lampu toko mulai berkedip.' };
+  }
   s.reputasi = jepit(s.reputasi - 1, 0, 100);
   catat(s, `Tawaran ${q.nama} ditolak.`);
   return { state: s, pesan: 'Tawaran ditolak. Reputasi turun 1.' };
@@ -2196,7 +2240,7 @@ export function aksiPindahCabang(masuk: SimulasiState, i: number): HasilAksi {
   if (i < 0 || i >= masuk.cabang.length) return gagal(masuk, 'Cabang tidak ada.');
   if (masuk.perjalanan) return gagal(masuk, 'Kamu sedang dalam perjalanan.');
   // Cabang di kota lain perlu perjalanan dengan kendaraan tercepat yang dimiliki.
-  if (kotaDari(daftarCabang(masuk)[i].lokasi) !== kotaDari(masuk.lokasi)) return aksiBerangkat(masuk, i, modaTerbaik(masuk));
+  if (kotaDari(daftarCabang(masuk)[i].lokasi) !== kotaDari(masuk.lokasi)) return aksiBerangkat(masuk, i, modaTerbaik(masuk, kotaDari(masuk.lokasi), kotaDari(daftarCabang(masuk)[i].lokasi)));
   const s = structuredClone(masuk);
   simpanAktif(s);
   pasangCabang(s, i);
@@ -2660,6 +2704,7 @@ function tutupSaingan(s: SimulasiState): void {
   for (const r of s.saingan) r.tahan -= kurang;
   for (const r of s.saingan.filter((x) => x.tahan <= 0)) {
     s.sainganKalah += 1;
+    if (r.bos) s.adeganBos = 'kalah';
     catat(s, `${r.nama} di ${infoLokasi(r.lokasi).nama} bangkrut dan tutup. Lahannya dijual lagi.`);
   }
   s.saingan = s.saingan.filter((x) => x.tahan > 0);
@@ -2678,6 +2723,7 @@ export function aksiAmbilAlih(masuk: SimulasiState, lokasi: string): HasilAksi {
   catatKeluar(s, biaya);
   s.saingan = s.saingan.filter((x) => x.lokasi !== lokasi);
   s.sainganKalah += 1;
+  if (r.bos) s.adeganBos = 'kalah';
   bukaCabang(s, lokasi);
   s.reputasi = jepit(s.reputasi + 2, 0, 100);
   catat(s, `${r.nama} diambil alih seharga Rp ${biaya.toLocaleString('id-ID')} dan jadi cabang ${l.nama}. Pelanggannya ikut pindah, reputasi +2.`);
@@ -4467,6 +4513,7 @@ function pagiOperasional(s: SimulasiState): void {
   if ((s.saingan ?? []).some((r) => r.tahan >= 15) && s.saingan.length < MAKS_SAINGAN + 1 && acak(s) < 0.08) munculSaingan(s);
   if (s.tawaranBeli && s.tawaranBeli.berlaku < h) s.tawaranBeli = null;
   pagiKotaHidup(s);
+  pagiKejutan(s);
   if (!s.tawaranBeli && s.cabang.length >= 4 && acak(s) < 0.04) {
     const pilihan = daftarCabang(s).filter((c) => c.lokasi !== 'pusat');
     const c = pilihan[Math.floor(acak(s) * pilihan.length)];
@@ -5103,39 +5150,46 @@ export const MODA: Record<string, { nama: string; kali: number; ongkos: number; 
   'mobil-keluarga': { nama: 'Mobil keluarga', kali: 0.8, ongkos: 0, butuh: 'mobil-keluarga' },
   'mobil-sport': { nama: 'Mobil sport', kali: 0.55, ongkos: 0, butuh: 'mobil-sport' },
   helikopter: { nama: 'Helikopter pribadi', kali: 0.2, ongkos: 0, butuh: 'helikopter' },
+  roket: { nama: 'Roket', kali: 0.25, ongkos: 8000000, butuh: null },
 };
-const URUT_KOTA = ['asri', 'permata', 'mahkota'];
+const URUT_KOTA = ['asri', 'permata', 'mahkota', 'orbit'];
 export const MENIT_PER_JARAK = 50;
 
 export function jarakKota(a: string, b: string): number {
   return Math.abs(URUT_KOTA.indexOf(a) - URUT_KOTA.indexOf(b));
 }
 
-export function modaTersedia(s: SimulasiState): string[] {
-  return Object.keys(MODA).filter((m) => MODA[m].butuh === null || (s.milikPribadi ?? []).includes(MODA[m].butuh!));
+/** Ke dan dari orbit hanya bisa naik roket; di Bumi semua kendaraan kecuali roket. */
+export function modaTersedia(s: SimulasiState, dari?: string, ke?: string): string[] {
+  if (dari === 'orbit' || ke === 'orbit') return ['roket'];
+  return Object.keys(MODA).filter((m) => m !== 'roket' && (MODA[m].butuh === null || (s.milikPribadi ?? []).includes(MODA[m].butuh!)));
 }
 
 /** Kendaraan pribadi tercepat, atau kereta bila belum punya. */
-export function modaTerbaik(s: SimulasiState): string {
+export function modaTerbaik(s: SimulasiState, dari?: string, ke?: string): string {
+  if (dari === 'orbit' || ke === 'orbit') return 'roket';
   const milik = modaTersedia(s).filter((m) => MODA[m].ongkos === 0);
   return milik.sort((a, b) => MODA[a].kali - MODA[b].kali)[0] ?? 'kereta';
 }
 
 export function durasiPerjalanan(dari: string, ke: string, moda: string): number {
-  return Math.max(10, Math.round(jarakKota(dari, ke) * MENIT_PER_JARAK * (MODA[moda]?.kali ?? 1)));
+  // Roket ke orbit dihitung satu lompatan, dari kota mana pun.
+  const jarak = dari === 'orbit' || ke === 'orbit' ? 2 : jarakKota(dari, ke);
+  return Math.max(10, Math.round(jarak * MENIT_PER_JARAK * (MODA[moda]?.kali ?? 1)));
 }
 
 export function ongkosPerjalanan(s: SimulasiState, dari: string, ke: string, moda: string): number {
-  return Math.round(((MODA[moda]?.ongkos ?? 0) * jarakKota(dari, ke) * (s.indeks ?? 1)) / 1000) * 1000;
+  const jarak = dari === 'orbit' || ke === 'orbit' ? 1 : jarakKota(dari, ke);
+  return Math.round(((MODA[moda]?.ongkos ?? 0) * jarak * (s.indeks ?? 1)) / 1000) * 1000;
 }
 
 export function aksiBerangkat(masuk: SimulasiState, i: number, moda: string): HasilAksi {
   if (masuk.perjalanan) return gagal(masuk, 'Kamu sedang dalam perjalanan.');
   if (i < 0 || i >= masuk.cabang.length || i === masuk.cabangAktif) return gagal(masuk, 'Cabang tujuan tidak ada.');
-  if (!modaTersedia(masuk).includes(moda)) return gagal(masuk, 'Kendaraan itu belum kamu miliki.');
   const tujuan = daftarCabang(masuk)[i].lokasi;
   const dari = kotaDari(masuk.lokasi);
   const ke = kotaDari(tujuan);
+  if (dari !== ke && !modaTersedia(masuk, dari, ke).includes(moda)) return gagal(masuk, 'Kendaraan itu tidak bisa dipakai untuk perjalanan ini.');
   if (dari === ke) {
     const s = structuredClone(masuk);
     simpanAktif(s);
@@ -5215,7 +5269,7 @@ export function aksiJualPribadi(masuk: SimulasiState, id: string): HasilAksi {
 export const SYARAT_TAMAT = { nilai: 3_000_000_000, kota: 3 };
 
 export function syaratTamat(s: SimulasiState): { kota: number; nilai: number; cabangKota: number; terpenuhi: boolean } {
-  const kota = KOTA.filter((k) => kotaTerbuka(s, k.id)).length;
+  const kota = KOTA.filter((k) => k.id !== 'orbit' && kotaTerbuka(s, k.id)).length;
   const cabangKota = new Set(daftarCabang(s).map((c) => kotaDari(c.lokasi))).size;
   const nilai = nilaiUsaha(s);
   return { kota, nilai, cabangKota, terpenuhi: kota >= SYARAT_TAMAT.kota && cabangKota >= SYARAT_TAMAT.kota && nilai >= SYARAT_TAMAT.nilai };
@@ -5235,4 +5289,110 @@ export function aksiSelesaiAdeganTamat(masuk: SimulasiState): HasilAksi {
   const s = structuredClone(masuk);
   s.adeganTamat = false;
   return { state: s, pesan: 'Selamat, juragan! Permainan berlanjut bebas.' };
+}
+
+
+/* ================================================================== */
+/* Kejutan: mantan bos, tamu misterius, reality show                  */
+/* ================================================================== */
+
+export const LEVEL_BOS = 8;
+export const NAMA_BOS = 'Laundry Pak Gunawan';
+export const LEVEL_REALITY = 10;
+export const FAKTOR_TENAR = 1.4;
+export const MENIT_HANTU = 16 * 60;
+export const PELUANG_HANTU = 0.006;
+
+/** Pagi hari: mantan bos membuka laundry saingan, dan sesekali kru TV datang syuting. */
+function pagiKejutan(s: SimulasiState): void {
+  if (s.tantangan) return;
+  if (!s.bosMuncul && level(s) >= LEVEL_BOS) {
+    const bebas = LOKASI.filter((l) => l.kota === 'asri' && l.id !== 'pusat' && cabangDi(s, l.id) < 0 && !s.saingan.some((r) => r.lokasi === l.id))
+      .sort((a, b) => jarakBlok(a.id, s.cabang[0]?.lokasi ?? 'pusat') - jarakBlok(b.id, s.cabang[0]?.lokasi ?? 'pusat'));
+    if (bebas.length > 0) {
+      const l = bebas[0];
+      s.saingan.push({ lokasi: l.id, nama: NAMA_BOS, tahan: 30, kuat: 0.65, bos: true });
+      s.bosMuncul = true;
+      s.adeganBos = 'muncul';
+      catat(s, `Mantan bosmu, Pak Gunawan, membuka ${NAMA_BOS} di ${l.nama}. Dia ingin membuktikan kamu tidak ada apa-apanya.`);
+    }
+  }
+  if (!s.realityShow && level(s) >= LEVEL_REALITY && acak(s) < 0.04) {
+    s.realityShow = { hari: hari(s.menit), rating: 50 };
+    catat(s, 'Kru reality show "Juragan Laundry" datang syuting hari ini! Setiap ulasan dan keterlambatan disiarkan.');
+  }
+}
+
+export function aksiSelesaiAdeganBos(masuk: SimulasiState, rekrut = false): HasilAksi {
+  if (!masuk.adeganBos) return gagal(masuk, '');
+  const s = structuredClone(masuk);
+  const kalah = s.adeganBos === 'kalah';
+  s.adeganBos = null;
+  if (!kalah) return { state: s, pesan: `Saatnya membuktikan diri. Kalahkan ${NAMA_BOS}!` };
+  if (rekrut) {
+    const c = daftarCabang(s).find((x) => !x.manajer);
+    if (c) {
+      diCabang(s, c.lokasi, () => {
+        s.manajer = true;
+        s.manajerInternal = true;
+      });
+      catat(s, `Pak Gunawan kini manajer cabang ${infoLokasi(c.lokasi).nama} dengan gaji staf sendiri. Dulu bos, sekarang anak buah.`);
+      return { state: s, pesan: `Pak Gunawan jadi manajer cabang ${infoLokasi(c.lokasi).nama}.` };
+    }
+    s.reputasi = jepit(s.reputasi + 3, 0, 100);
+    catat(s, 'Pak Gunawan jadi konsultan usaha. Ceritanya menyebar, reputasi +3.');
+    return { state: s, pesan: 'Semua cabang sudah punya manajer, Pak Gunawan jadi konsultan. Reputasi +3.' };
+  }
+  s.reputasi = jepit(s.reputasi + 1, 0, 100);
+  catat(s, 'Kamu memaafkan Pak Gunawan dan membiarkannya pergi. Reputasi +1.');
+  return { state: s, pesan: 'Kamu memaafkannya. Reputasi +1.' };
+}
+
+/** Tengah malam saat shift malam, tamu misterius kadang datang membawa kebaya kuno. */
+function datangHantu(s: SimulasiState): void {
+  if (!s.shiftMalam || s.menit % 1440 < MENIT_HANTU) return;
+  if (s.pesanan.some((p) => p.hantu && ['tawaran', 'antrian', 'proses', 'siap'].includes(p.status))) return;
+  if (acak(s) >= PELUANG_HANTU) return;
+  const p = buatPesanan(s);
+  p.nama = 'Tamu bersuara lirih';
+  p.kain = 'Kebaya kuno';
+  p.ikon = 'gantungan';
+  p.khusus = 'Kebaya kuno';
+  p.hantu = true;
+  p.diantar = false;
+  p.kilat = false;
+  p.harga = Math.round((p.harga * 2.5) / 1000) * 1000;
+  p.tenggat = s.menit + 150;
+  p.permintaan = null;
+  s.pesanan.push(p);
+  catat(s, 'Lonceng pintu berbunyi pelan. Seorang tamu bersuara lirih menyodorkan kebaya kuno… padahal di luar tidak ada siapa-siapa.');
+}
+
+function tolakHantu(s: SimulasiState): void {
+  s.kedip = s.menit + 30;
+  for (const info of Object.values(s.stafInfo)) info.semangat = Math.max(0, (info.semangat ?? 70) - 5);
+  catat(s, 'Tamu itu menghilang. Lampu toko berkedip dan staf merinding. Semangat staf -5.');
+}
+
+/** Hasil reality show saat toko tutup. */
+function tutupReality(s: SimulasiState): { rating: number; hasil: string } | undefined {
+  const r = s.realityShow;
+  if (!r) return undefined;
+  s.realityShow = null;
+  const rating = Math.round(r.rating);
+  if (rating >= 70) {
+    s.tenar = 2 * 1440;
+    s.reputasi = jepit(s.reputasi + 5, 0, 100);
+    catat(s, `Reality show tayang dengan rating ${rating}! Tokomu jadi perbincangan: pelanggan lebih ramai dua hari, reputasi +5.`);
+    return { rating, hasil: 'Rating tinggi: pelanggan +40% dua hari dan reputasi +5.' };
+  }
+  if (rating < 40) {
+    s.viral = Math.max(s.viral ?? 0, 360);
+    s.reputasi = jepit(s.reputasi - 5, 0, 100);
+    catat(s, `Reality show tayang dengan rating ${rating}. Penonton menertawakan kekacauan tokomu. Reputasi -5.`);
+    return { rating, hasil: 'Rating jeblok: jadi bahan tertawaan dan reputasi -5.' };
+  }
+  s.reputasi = jepit(s.reputasi + 1, 0, 100);
+  catat(s, `Reality show tayang dengan rating ${rating}. Lumayan, reputasi +1.`);
+  return { rating, hasil: 'Rating biasa saja: reputasi +1.' };
 }

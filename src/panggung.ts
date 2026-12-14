@@ -586,6 +586,15 @@ export class Panggung {
   /** Hiasan musiman: lebaran (Ramadan sampai mudik) dan agustusan. */
   private musiman = new Map<string, THREE.Group>();
   private natal: THREE.Group | null = null;
+  /** Lampu berkedip sampai menit simulasi ini. */
+  private kedipSampai = 0;
+  /** Kru TV reality show. */
+  private kruTv: THREE.Group | null = null;
+  /** Kendali langsung pemilik dengan joystick atau keyboard. */
+  private kendali = false;
+  private masukan = { x: 0, z: 0 };
+  /** Cucian melayang di stasiun orbit. */
+  private melayang: THREE.Object3D[] = [];
   /** Rak jemur di teras depan, kain tampil saat ada cucian. */
   private rakJemur: Array<{ grup: THREE.Group; kain: THREE.Group }> = [];
   private layarTv: THREE.MeshStandardMaterial | null = null;
@@ -771,7 +780,7 @@ export class Panggung {
     const lantai = new THREE.Mesh(
       new THREE.BoxGeometry(14.8, 0.2, 12.2),
       new THREE.MeshStandardMaterial({
-        map: teksturLantai(this.opsi.gaya?.lantai ?? (this.opsi.mewah ? (this.opsi.mewah === 2 ? 0xf2e6c9 : 0xeeece6) : null)),
+        map: teksturLantai(this.opsi.gaya?.lantai ?? (this.opsi.mewah ? (this.opsi.mewah === 3 ? 0x9aa3ad : this.opsi.mewah === 2 ? 0xf2e6c9 : 0xeeece6) : null)),
         roughness: this.opsi.mewah ? 0.25 : 0.75,
         metalness: this.opsi.mewah ? 0.1 : 0,
       }),
@@ -791,7 +800,8 @@ export class Panggung {
     const panjangA = ujungPintu - -5.3;
     t(kotak(0.2, 3.3, panjangA, this.bahanDinding), -7.1, 1.65, -5.3 + panjangA / 2);
     t(kotak(0.24, 0.32, panjangA, lis), -7.1, 0.16, -5.3 + panjangA / 2);
-    if (this.opsi.mewah) this.bangunMewah();
+    if (this.opsi.mewah === 3) this.bangunOrbit();
+    else if (this.opsi.mewah) this.bangunMewah();
     const awalB = KORIDOR + 0.65;
     const panjangB = 7.05 - awalB;
     t(kotak(0.2, 3.3, panjangB, this.bahanDinding), -7.1, 1.65, awalB + panjangB / 2);
@@ -1194,6 +1204,147 @@ export class Panggung {
       this.musiman.set(id, g);
       this.scene.add(g);
     }
+  }
+
+  /** Kru TV: kamerawan, lampu sorot, dan papan "REC" saat reality show. */
+  private sinkronKruTv(aktif: boolean): void {
+    if (aktif && !this.kruTv) {
+      const g = new THREE.Group();
+      const kru = new Tokoh({ baju: 0x222222, celana: 0x2a2d33, kulit: KULIT[2], rambut: RAMBUT[0] });
+      kru.taruh(v(-2.2, 3.6), -Math.PI * 0.75);
+      const kamera = kotak(0.5, 0.32, 0.3, 0x2a2a2a);
+      kamera.position.set(0.1, 1.55, 0.25);
+      const lensa = silinder(0.08, 0.1, 0.2, 0x111111, 10);
+      lensa.rotation.x = Math.PI / 2;
+      lensa.position.set(0.1, 1.55, 0.48);
+      kru.grup.add(kamera, lensa);
+      const lampu = new THREE.Group();
+      const tiang = silinder(0.03, 0.03, 2, 0x444444, 6);
+      tiang.position.y = 1;
+      const kotakLampu = kotak(0.45, 0.35, 0.25, bahan(0xfff6d8, { emissive: 0xfff0c0, emissiveIntensity: 1 }));
+      kotakLampu.position.y = 2.05;
+      lampu.add(tiang, kotakLampu);
+      lampu.position.set(-3.2, 0, 2.6);
+      lampu.rotation.y = -0.6;
+      const rec = spriteTeks(512, 96, 0.45);
+      this.gambarLabelSederhana(rec.c, '● REC  Juragan Laundry', '#c0392b');
+      rec.tekstur.needsUpdate = true;
+      rec.sprite.position.set(-2.2, 2.6, 3.6);
+      g.add(kru.grup, lampu, rec.sprite);
+      this.scene.add(g);
+      this.kruTv = g;
+    }
+    if (this.kruTv) this.kruTv.visible = aktif;
+  }
+
+  /** Stasiun orbit: dinding logam gelap, jendela Bumi, bintang, dan cucian melayang. */
+  private bangunOrbit(): void {
+    const jendela = new THREE.Group();
+    const bingkai = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 12, 40), bahan(0xb9c4cc, { metalness: 0.8, roughness: 0.3 }));
+    const kaca = new THREE.Mesh(new THREE.CircleGeometry(1.12, 40), new THREE.MeshBasicMaterial({ color: 0x050a1a }));
+    kaca.position.z = -0.02;
+    const bumi = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2f6fcf, emissive: 0x123a7a, emissiveIntensity: 0.6, roughness: 0.6 }));
+    bumi.position.set(0.3, -0.25, -0.35);
+    const daratan = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 8, 0, 1.6, 0.6, 1), new THREE.MeshStandardMaterial({ color: 0x4f9a4a, emissive: 0x1f4a1a, emissiveIntensity: 0.5 }));
+    daratan.position.copy(bumi.position);
+    jendela.add(kaca, bumi, daratan, bingkai);
+    for (let i = 0; i < 30; i += 1) {
+      const a = (i * 2.39) % (Math.PI * 2);
+      const r = 0.2 + ((i * 0.37) % 0.85);
+      const bintang = new THREE.Mesh(new THREE.SphereGeometry(0.015, 4, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      bintang.position.set(Math.cos(a) * r, Math.sin(a) * r, -0.01);
+      jendela.add(bintang);
+    }
+    jendela.position.set(-0.6, 2.0, -5.08);
+    this.scene.add(jendela);
+    // Lampu strip biru di sepanjang lantai, khas stasiun antariksa.
+    const strip = bahan(0x6fd3ff, { emissive: 0x3fb3ff, emissiveIntensity: 1.2 });
+    this.tambah(kotak(14.6, 0.04, 0.05, strip), 0.3, 0.35, -5.05);
+    this.tambah(kotak(0.05, 0.04, 11.8, strip), -6.95, 0.35, 0.95);
+    // Cucian melayang tanpa gravitasi.
+    [0xd65a4a, 0x3d6aa8, 0xf3efe3, 0xe0a83c, 0x2f8f8a, 0x8a4b7a].forEach((w, i) => {
+      const baju = kotak(0.45, 0.5, 0.04, w);
+      baju.position.set(-4 + i * 1.6, 0, -2 + (i % 3) * 1.6);
+      baju.userData.dasarY = 2.1 + (i % 2) * 0.4;
+      baju.userData.fase = i * 1.3;
+      baju.castShadow = false;
+      this.scene.add(baju);
+      this.melayang.push(baju);
+    });
+  }
+
+  /** Mode main langsung: pemilik digerakkan pemain, staf lain tetap otomatis. */
+  setKendali(nyala: boolean): void {
+    this.kendali = nyala;
+    const t = this.pemilik.tokoh;
+    this.pemilik.tugas = [];
+    t.mainHp = false;
+    t.duduk = false;
+    t.tunda = 0;
+    t.jalan([], null);
+    if (!nyala) this.pemilik.diRumah = false;
+  }
+
+  /** Arah gerak dari joystick atau keyboard, -1..1 di layar (x ke kanan, y ke atas). */
+  setMasukan(x: number, y: number): void {
+    // Kamera menghadap diagonal: putar masukan layar ke bidang lantai.
+    const a = Math.atan2(this.kamera.position.x - this.kontrol.target.x, this.kamera.position.z - this.kontrol.target.z);
+    const maju = -y;
+    this.masukan.x = x * Math.cos(a) + maju * Math.sin(a);
+    this.masukan.z = -x * Math.sin(a) + maju * Math.cos(a);
+  }
+
+  private gerakKendali(dt: number): void {
+    const t = this.pemilik.tokoh;
+    const { x, z } = this.masukan;
+    const p = t.grup.position;
+    if (Math.hypot(x, z) < 0.15) {
+      if (t.bergerak) t.jalan([], null);
+      return;
+    }
+    const tuju = v(
+      THREE.MathUtils.clamp(p.x + x * 0.6, -6.6, 7.2),
+      THREE.MathUtils.clamp(p.z + z * 0.6, -4.6, 6.8),
+    );
+    t.kecepatan = 3;
+    t.jalan([tuju], null);
+    // Kamera mengikuti pemilik dengan lembut.
+    const geser = p.clone().setY(this.kontrol.target.y).sub(this.kontrol.target).multiplyScalar(Math.min(1, dt * 2));
+    this.kontrol.target.add(geser);
+    this.kamera.position.add(geser);
+    void dt;
+  }
+
+  /** Aksi di dekat pemilik: mesin, keranjang, atau pelanggan terdekat dalam jangkauan. */
+  aksiTerdekat(): boolean {
+    const p = this.pemilik.tokoh.grup.position;
+    let terbaik: { jenis: 'mesin' | 'pesanan'; id: number; jarak: number } | null = null;
+    const pos = new THREE.Vector3();
+    for (const [id, d] of this.mesin) {
+      d.tubuh.getWorldPosition(pos);
+      const j = Math.hypot(pos.x - p.x, pos.z - p.z);
+      if (j < 1.8 && (!terbaik || j < terbaik.jarak)) terbaik = { jenis: 'mesin', id, jarak: j };
+    }
+    for (const [id, c] of this.pelanggan) {
+      if (c.pergi) continue;
+      const q = c.tokoh.grup.position;
+      const j = Math.hypot(q.x - p.x, q.z - p.z);
+      if (j < 1.6 && (!terbaik || j < terbaik.jarak)) terbaik = { jenis: 'pesanan', id, jarak: j };
+    }
+    for (const [id, k] of this.keranjang) {
+      const q = k.grup.position;
+      const j = Math.hypot(q.x - p.x, q.z - p.z);
+      if (j < 1.4 && (!terbaik || j < terbaik.jarak)) terbaik = { jenis: 'pesanan', id, jarak: j };
+    }
+    if (!terbaik) return false;
+    if (terbaik.jenis === 'mesin') {
+      const d = this.mesin.get(terbaik.id);
+      if (d) d.pantul = Math.max(d.pantul, 0.5);
+      this.opsi.onPilihMesin(terbaik.id);
+    } else {
+      this.opsi.onPilihPesanan?.(terbaik.id);
+    }
+    return true;
   }
 
   /** Cabang di kota mewah: lampu gantung emas, karpet merah, dan pot emas. */
@@ -1716,6 +1867,7 @@ export class Panggung {
 
   private updatePekerja(p: Pekerja): void {
     const t = p.tokoh;
+    if (this.kendali && p === this.pemilik) return;
     // Ada tugas (misalnya memperbaiki mesin): berhenti main HP dan segera bergerak.
     if (p.tugas.length > 0 && t.mainHp && t.tunda > 0) t.tunda = 0;
     if (t.bergerak || t.kerja > 0 || t.tunda > 0) return;
@@ -1888,6 +2040,13 @@ export class Panggung {
     tokoh.tangan.add(lipat);
     tokoh.grup.traverse((o) => {
       o.userData.pesananId = p.id;
+      // Tamu misterius tampak pucat dan tembus pandang.
+      const m = o as THREE.Mesh;
+      if (p.hantu && m.isMesh && m.material) {
+        const asli = m.material as THREE.MeshStandardMaterial;
+        m.material = new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9fb8ff, emissiveIntensity: 0.35, transparent: true, opacity: 0.45, roughness: asli.roughness ?? 0.8 });
+        m.castShadow = false;
+      }
     });
     const g = spriteTeks(160, 96, 0.5);
     g.sprite.position.y = 1.95;
@@ -2382,7 +2541,7 @@ export class Panggung {
   perbarui(sim: SimulasiState): void {
     if ((sim.lokasi ?? 'pusat') !== this.lokasi) {
       this.lokasi = sim.lokasi ?? 'pusat';
-      this.bahanDinding.color.setHex(this.opsi.gaya?.dinding ?? WARNA_LOKASI[this.lokasi] ?? (this.opsi.mewah === 2 ? 0xf3e7cf : this.opsi.mewah ? 0xf1eee8 : WARNA.dinding));
+      this.bahanDinding.color.setHex(this.opsi.gaya?.dinding ?? WARNA_LOKASI[this.lokasi] ?? (this.opsi.mewah === 3 ? 0x3a4560 : this.opsi.mewah === 2 ? 0xf3e7cf : this.opsi.mewah ? 0xf1eee8 : WARNA.dinding));
     }
     this.cuaca = sim.cuaca ?? 'cerah';
     this.padam = sim.acara?.id === 'padam';
@@ -2409,6 +2568,8 @@ export class Panggung {
     this.sinkronKeranjang(sim);
     this.sinkronAntar(sim);
     this.sinkronJemuran(sim);
+    this.kedipSampai = sim.kedip ?? 0;
+    this.sinkronKruTv(!!sim.realityShow);
     this.pertama = false;
   }
 
@@ -2466,7 +2627,8 @@ export class Panggung {
     const latar = new THREE.Color(0xeae4d5)
       .lerp(new THREE.Color(0x9aa3ad), (1 - redup) * 1.4)
       .lerp(new THREE.Color(0x3a3c52), halus(17.5, 20.5, jam) * 0.85);
-    (this.scene.background as THREE.Color).copy(latar);
+    (this.scene.background as THREE.Color).copy(this.opsi.mewah === 3 ? new THREE.Color(0x070b18) : latar);
+    if (this.opsi.mewah === 3) for (const k of this.kacaJendela) { k.color.setHex(0x0a1430); k.emissive.setHex(0x0a1430); }
     const menitJam = jam * 60;
     this.jarumJam.rotation.z = -((menitJam / 720) % 1) * Math.PI * 2;
     this.jarumMenit.rotation.z = -((menitJam % 60) / 60) * Math.PI * 2;
@@ -2551,6 +2713,17 @@ export class Panggung {
     this.gerakKucing(dt, t);
     for (const r of this.rakJemur) {
       if (r.kain.visible) r.kain.children.forEach((o, k) => { o.rotation.x = Math.sin(t * 2.2 + k) * 0.12; });
+    }
+    if (this.kedipSampai > this.menitSim) {
+      // Tamu misterius ditolak: lampu toko berkedip tak beraturan.
+      const kedip = Math.sin(t * 23) + Math.sin(t * 37) > 1.2;
+      this.hemi.intensity *= kedip ? 0.25 : 1;
+    }
+    if (this.kendali) this.gerakKendali(dt);
+    for (const o of this.melayang) {
+      o.position.y = (o.userData.dasarY as number) + Math.sin(t * 0.8 + (o.userData.fase as number)) * 0.25;
+      o.rotation.z = Math.sin(t * 0.5 + (o.userData.fase as number)) * 0.6;
+      o.rotation.y += dt * 0.3;
     }
     if (this.natal?.visible) {
       // Lampu Natal berkedip bergantian dan bintang di puncak pohon berputar.

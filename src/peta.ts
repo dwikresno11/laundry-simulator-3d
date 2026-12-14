@@ -419,7 +419,9 @@ export class PetaKota {
 
   private bangunJalan(): void {
     const luas = PITCH * (2 * N + 1) + 40;
-    const rumput = new THREE.Mesh(new THREE.PlaneGeometry(luas + 80, luas + 80), bahan(0x9bb57a));
+    const rumput = this.mewah === 3
+      ? new THREE.Mesh(new THREE.PlaneGeometry(luas + 6, luas + 6), bahan(0x3a4252, { metalness: 0.6, roughness: 0.5 }))
+      : new THREE.Mesh(new THREE.PlaneGeometry(luas + 80, luas + 80), bahan(0x9bb57a));
     rumput.rotation.x = -Math.PI / 2;
     rumput.position.y = -0.02;
     rumput.receiveShadow = true;
@@ -1221,6 +1223,10 @@ export class PetaKota {
   /* ---------------- tepi kota ---------------- */
 
   private bangunTepiKota(): void {
+    if (this.mewah === 3) {
+      this.bangunAngkasa();
+      return;
+    }
     this.bangunSawah();
     this.bangunDanau();
     this.bangunRel();
@@ -1270,6 +1276,63 @@ export class PetaKota {
       atap.castShadow = true;
       this.scene.add(rumah, atap);
     }
+  }
+
+  /** Stasiun orbit: bintang, Bumi raksasa, cincin stasiun, panel surya, dan roket di landasan. */
+  private bangunAngkasa(): void {
+    const n = 900;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 90 + Math.random() * 120;
+      pos.set([Math.cos(a) * r, -30 + Math.random() * 160, Math.sin(a) * r], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, sizeAttenuation: false })));
+    const bumi = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), new THREE.MeshStandardMaterial({ color: 0x2f6fcf, emissive: 0x0f2f6a, emissiveIntensity: 0.6, roughness: 0.7 }));
+    bumi.position.set(-40, -75, -120);
+    const daratan = new THREE.Mesh(new THREE.SphereGeometry(60.4, 24, 16, 0, 1.8, 0.4, 1.2), new THREE.MeshStandardMaterial({ color: 0x4f9a4a, emissive: 0x1a3a18, emissiveIntensity: 0.5 }));
+    daratan.position.copy(bumi.position);
+    this.scene.add(bumi, daratan);
+    // Cincin stasiun mengelilingi kota.
+    const cincin = new THREE.Mesh(new THREE.TorusGeometry(TEPI + 12, 1.2, 12, 96), bahan(0xb9c4cc, { metalness: 0.8, roughness: 0.3 }));
+    cincin.rotation.x = Math.PI / 2;
+    cincin.position.y = 0.6;
+    this.scene.add(cincin);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const lengan = kotak(10, 0.6, 1, bahan(0x9aa3ad, { metalness: 0.7, roughness: 0.4 }));
+      lengan.position.set(Math.cos(a) * (TEPI + 6), 0.5, Math.sin(a) * (TEPI + 6));
+      lengan.rotation.y = -a;
+      this.scene.add(lengan);
+    }
+    // Panel surya besar.
+    for (const [x, z] of [[TEPI + 22, -10], [TEPI + 22, 10], [-TEPI - 22, -10], [-TEPI - 22, 10]] as const) {
+      const panel = kotak(14, 0.2, 7, bahan(0x1e3a7a, { metalness: 0.6, roughness: 0.3, emissive: 0x0a1a40, emissiveIntensity: 0.4 }));
+      panel.position.set(x, 2, z);
+      const tiang = kotak(0.4, 2, 0.4, bahan(0x9aa3ad));
+      tiang.position.set(x, 0, z);
+      this.scene.add(panel, tiang);
+    }
+    // Roket di landasan.
+    const roket = new THREE.Group();
+    const badan = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 7, 16), bahan(0xf3efe3));
+    badan.position.y = 3.5;
+    const kepala = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2, 16), bahan(0xd0202a));
+    kepala.position.y = 8;
+    roket.add(badan, kepala);
+    for (let i = 0; i < 3; i += 1) {
+      const sirip = kotak(0.1, 1.6, 1.2, bahan(0xd0202a));
+      const a = (i / 3) * Math.PI * 2;
+      sirip.position.set(Math.cos(a) * 1, 0.8, Math.sin(a) * 1);
+      sirip.rotation.y = -a;
+      roket.add(sirip);
+    }
+    const landas = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 0.3, 24), bahan(0x55606b));
+    roket.add(landas);
+    roket.position.set(0, 0, Z_BANDARA - 6);
+    this.scene.add(roket);
   }
 
   /** Lapangan golf menggantikan sawah di kota mewah. */
@@ -1530,6 +1593,7 @@ export class PetaKota {
   }
 
   private gerakKereta(dt: number): void {
+    if (!this.kereta) return;
     const zPeron = PITCH + 4;
     if (this.keretaTunggu > 0) {
       this.keretaTunggu -= dt;
@@ -1787,8 +1851,8 @@ export class PetaKota {
     const langit = new THREE.Color(0xbfdcea)
       .lerp(new THREE.Color(0xffc98f), Math.max(0, 1 - Math.abs(jam - 17.8) / 1.4) * 0.7)
       .lerp(new THREE.Color(0x1d2748), malam);
-    (this.scene.background as THREE.Color).copy(langit);
-    for (const m of this.jendela) m.emissiveIntensity = malam * 1.1;
+    (this.scene.background as THREE.Color).copy(this.mewah === 3 ? new THREE.Color(0x05070f) : langit);
+    for (const m of this.jendela) m.emissiveIntensity = this.mewah === 3 ? 1 : malam * 1.1;
     this.lampuJalan.emissiveIntensity = malam * 2;
   }
 
@@ -2369,7 +2433,7 @@ export class PetaKota {
       this.scene.add(m);
       this.merpati.push({ m, x: m.position.x, z: m.position.z, fase: i * 1.7 });
     }
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < (this.mewah === 3 ? 0 : 5); i += 1) {
       const g = new THREE.Group();
       const badan = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bahan(i === 0 ? 0xf3efe3 : 0x8a6a3c));
       badan.scale.set(1.4, 0.8, 1);
@@ -2746,8 +2810,8 @@ export class PetaKota {
       pr.jadi.visible = lv >= pr.minLevel;
       pr.bangun.visible = lv < pr.minLevel;
     }
-    if (this.tol) this.tol.visible = lv >= LEVEL_TOL;
-    for (const m of this.mobilTol) m.m.visible = lv >= LEVEL_TOL;
+    if (this.tol) this.tol.visible = lv >= LEVEL_TOL && this.mewah !== 3;
+    for (const m of this.mobilTol) m.m.visible = lv >= LEVEL_TOL && this.mewah !== 3;
     if (this.pasarMalam) this.pasarMalam.visible = pasarMalamAktif(sim.menit);
     const kontrak = new Set(fasilitasBerkontrak(sim));
     for (const [id, f] of this.fasilitas) f.lencana.visible = kontrak.has(id);
@@ -2794,7 +2858,7 @@ export class PetaKota {
       const g = this.hiasan[id];
       if (g) g.visible = ev === id;
     }
-    this.hujanPeta.visible = sim.cuaca === 'hujan';
+    this.hujanPeta.visible = sim.cuaca === 'hujan' && this.mewah !== 3;
     if (this.rumahPemilik) {
       const milik = sim.milikPribadi ?? [];
       const r = this.rumahPemilik;
@@ -2803,7 +2867,7 @@ export class PetaKota {
       r.sport.visible = r.rumah.visible && milik.includes('mobil-sport');
       r.heli.visible = r.rumah.visible && milik.includes('helikopter');
     }
-    const kemarau = kalender(hari(sim.menit)).musim === 'kemarau' && sim.cuaca === 'cerah';
+    const kemarau = kalender(hari(sim.menit)).musim === 'kemarau' && sim.cuaca === 'cerah' && this.mewah !== 3;
     for (const l of this.layangan) l.visible = kemarau;
     // Kurir saingan bolak-balik dari gerainya.
     for (const r of sim.saingan ?? []) {
@@ -2949,4 +3013,4 @@ function infoAman(id: string): Lokasi {
   return LOKASI.find((l) => l.id === id) ?? LOKASI[0];
 }
 
-const KOTA_URUT = ['asri', 'permata', 'mahkota'];
+const KOTA_URUT = ['asri', 'permata', 'mahkota', 'orbit'];

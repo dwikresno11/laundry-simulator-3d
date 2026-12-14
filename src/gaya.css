@@ -1018,3 +1018,11 @@ html.kurangi-gerak .komik-melaju { animation: none; }
 .pilih-moda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tag-antar.vip { background: #2a2420; color: #ffd23f; border-color: #2a2420; }
 .tag-antar.sultan { background: #d4af37; color: #221d19; border-color: #b8922a; }
+
+/* ---------- Main langsung ---------- */
+.kendali-layar { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.joystick { pointer-events: auto; width: 120px; height: 120px; border-radius: 50%; background: rgba(30, 58, 95, 0.18); border: 2px solid rgba(30, 58, 95, 0.35); display: grid; place-items: center; touch-action: none; backdrop-filter: blur(2px); margin-left: 54px; }
+.joystick .tuas { width: 52px; height: 52px; border-radius: 50%; background: rgba(30, 58, 95, 0.85); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+.tombol-aksi { pointer-events: auto; width: 84px; height: 84px; border-radius: 50%; border: 0; background: #d9a53b; color: #1d1813; font: 800 1rem var(--sans); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); cursor: pointer; margin-right: 56px; }
+.tombol-bulat.aktif { background: var(--biru); color: #fffdf8; }
+.tag-antar.hantu { background: #e8eeff; color: #3a4a7a; border-color: #b8c6ef; }

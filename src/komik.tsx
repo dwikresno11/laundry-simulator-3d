@@ -684,3 +684,76 @@ export function HalamanTamat({ halaman, d }: { halaman: number; d: DataTamat }) 
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Komik mantan bos                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Satu halaman: mantan bos membuka laundry saingan, atau mengaku kalah. */
+export function HalamanBos({ kalah, gaya, nama }: { kalah: boolean; gaya: GayaTokoh; nama: string }) {
+  const tokoBos = (tutup: boolean) => (
+    <g>
+      <rect x="30" y="60" width="240" height="190" fill="#d9d2c4" stroke={TINTA} strokeWidth="4" />
+      <rect x="20" y="40" width="260" height="34" fill="#a5432f" stroke={TINTA} strokeWidth="4" />
+      <text x="150" y="64" textAnchor="middle" fontWeight="800" fontSize="15" fill="#fff4e8" fontFamily="system-ui, sans-serif">LAUNDRY PAK GUNAWAN</text>
+      {tutup ? (
+        <g transform="rotate(-6 150 150)">
+          <rect x="90" y="120" width="120" height="56" fill="#fffdf6" stroke={TINTA} strokeWidth="3" />
+          <text x="150" y="146" textAnchor="middle" fontWeight="800" fontSize="20" fill="#c0392b" fontFamily="system-ui, sans-serif">BANGKRUT</text>
+          <text x="150" y="166" textAnchor="middle" fontWeight="700" fontSize="11" fill={TINTA} fontFamily="system-ui, sans-serif">Ruko dijual</text>
+        </g>
+      ) : (
+        [60, 120, 180].map((x) => (
+          <g key={x}>
+            <rect x={x} y="140" width="44" height="60" rx="5" fill="#e9e5dc" stroke={TINTA} strokeWidth="3" />
+            <circle cx={x + 22} cy="172" r="14" fill="#8fb7c4" stroke={TINTA} strokeWidth="3" />
+          </g>
+        ))
+      )}
+    </g>
+  );
+  if (!kalah) {
+    return (
+      <div className="komik-halaman h3" key="bos1">
+        <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+          <Narasi p={{ kiri: '0', atas: '0', lebar: '50%' }} urut={0}>Suatu pagi, ruko di seberang jalan dibuka.</Narasi>
+          <Balon p={{ kanan: '3%', atas: '8%', lebar: '44%' }} ekor="kanan" urut={1}>Kamu? Buka laundry? Tokoku akan menghabisimu!</Balon>
+        </>}>
+          <rect width="400" height="300" fill="#e8e1d2" />
+          <rect width="400" height="300" fill="url(#komik-titik)" />
+          <g transform="translate(-6 40) scale(0.82)">{tokoBos(false)}</g>
+          <Orang g={BOS} x={318} y={296} s={0.95} wajah="senyum" tangan="tunjuk" balik dasi="#a5432f" />
+        </Panel>
+        <Panel area="b" urut={1} viewBox="0 0 300 300" isi={<>
+          <Balon p={{ kiri: '4%', atas: '6%', lebar: '70%' }} ekor="kiri" urut={2}>Kita lihat saja, Pak.</Balon>
+          <Efek p={{ kanan: '4%', bawah: '8%' }} warna="#e8433a" urut={3} putar={8}>TANTANGAN!</Efek>
+        </>}>
+          <rect width="300" height="300" fill="#f3c04b" />
+          <Sinar cx={150} cy={180} warna="#f7d679" />
+          <rect width="300" height="300" fill="url(#komik-titik)" />
+          <Orang g={gaya} x={150} y={300} s={1.2} wajah="datar" tangan="dagu" />
+        </Panel>
+      </div>
+    );
+  }
+  return (
+    <div className="komik-halaman h3" key="bos2">
+      <Panel area="a" urut={0} viewBox="0 0 400 300" isi={<>
+        <Narasi p={{ kiri: '0', atas: '0', lebar: '52%' }} urut={0}>Beberapa minggu kemudian.</Narasi>
+        <Balon p={{ kanan: '3%', atas: '8%', lebar: '46%' }} ekor="kanan" urut={1}>Saya salah menilaimu, {nama}. Boleh saya bekerja di tempatmu?</Balon>
+      </>}>
+        <rect width="400" height="300" fill="#b8b2a6" />
+        <rect width="400" height="300" fill="url(#komik-titik)" />
+        <g transform="translate(-6 40) scale(0.82)">{tokoBos(true)}</g>
+        <Orang g={BOS} x={318} y={296} s={0.95} wajah="sedih" tangan="bawa" balik dasi="#a5432f" />
+      </Panel>
+      <Panel area="b" urut={1} viewBox="0 0 300 300" isi={<>
+        <Narasi p={{ kiri: '0', bawah: '0', lebar: '92%' }} urut={2}>Dulu dia yang memberi surat. Sekarang kamu yang memutuskan.</Narasi>
+      </>}>
+        <rect width="300" height="300" fill="#dfe8ee" />
+        <Sinar cx={150} cy={150} warna="#eef3f7" />
+        <Orang g={gaya} x={150} y={280} s={1.15} wajah="pikir" tangan="dagu" />
+      </Panel>
+    </div>
+  );
+}

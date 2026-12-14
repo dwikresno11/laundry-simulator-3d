@@ -1624,7 +1624,7 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
 {
   // Kota baru: syarat level, nilai usaha, dan izin; harga dan pendapatan berlipat di kota mewah.
   let s = F.buatAwal(70707);
-  const total = F.LOKASI.length === 51 && F.infoLokasi('permata-pusat').harga === 60_000_000 && F.infoLokasi('mahkota-alun').harga === 630_000_000;
+  const total = F.LOKASI.length === 68 && F.infoLokasi('permata-pusat').harga === 60_000_000 && F.infoLokasi('mahkota-alun').harga === 630_000_000;
   const tolakLevel = F.aksiBukaKota(s, 'permata').state === s;
   s.selesai = 99999;
   s.uang = 100_000_000;
@@ -1670,7 +1670,7 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   let vip = false;
   let v = F.buatAwal(80809);
   v.selesai = 99999;
-  for (let i = 0; i < 3000 && !vip; i += 1) {
+  for (let i = 0; i < 12000 && !vip; i += 1) {
     v = F.menitBerikut(v);
     if (v.laporanTerakhir) v = F.aksiTutupLaporan(v).state;
     if (v.pesanan.some((p) => p.vip)) vip = true;
@@ -1681,4 +1681,54 @@ function siapSerah(s: SimulasiState, isi: Partial<SimulasiState['pesanan'][numbe
   s = F.aksiSelesaiAdeganTamat(F.aksiTutupLaporan(s).state).state;
   cek('kota, sultan, VIP, milik pribadi, tamat', jalan && tiba && heli && sultan && vip && syarat.terpenuhi && tamat && !s.adeganTamat,
     { jalan, tiba, heli, sultan, vip, syarat, tamat });
+}
+{
+  // Mantan bos, tamu misterius, reality show, dan stasiun orbit.
+  let s = F.buatAwal(11111);
+  s.uang = 1e9;
+  s.selesai = 2000;
+  while (!s.laporanTerakhir) s = F.menitBerikut(s);
+  s = F.aksiTutupLaporan(s).state;
+  const bos = s.saingan.find((r) => r.bos);
+  const muncul = !!bos && s.adeganBos === 'muncul' && s.bosMuncul;
+  s = F.aksiSelesaiAdeganBos(s).state;
+  s.saingan = s.saingan.map((r) => (r.bos ? { ...r, tahan: 1 } : r));
+  while (!s.laporanTerakhir) s = F.menitBerikut(s);
+  const kalah = s.adeganBos === 'kalah' && !s.saingan.some((r) => r.bos);
+  s = F.aksiSelesaiAdeganBos(F.aksiTutupLaporan(s).state, true).state;
+  const manajer = F.daftarCabang(s).some((c) => c.manajer);
+  // Tamu misterius saat shift malam.
+  let h = F.buatAwal(22222);
+  h = F.aksiAturShiftMalam(h, true).state;
+  let hantu = false;
+  for (let i = 0; i < 40 && !hantu; i += 1) {
+    while (h.menit % 1440 < F.MENIT_HANTU && !h.laporanTerakhir) h = F.menitBerikut(h);
+    for (let j = 0; j < 170 && !h.laporanTerakhir; j += 1) {
+      h = F.menitBerikut(h);
+      if (h.pesanan.some((p) => p.hantu)) { hantu = true; break; }
+    }
+    if (h.laporanTerakhir) h = F.aksiTutupLaporan(h).state;
+  }
+  const tamu = h.pesanan.find((p) => p.hantu && p.status === 'tawaran');
+  const kedip = tamu ? F.aksiTolak(h, tamu.id).state.kedip > h.menit : false;
+  // Reality show: rating tinggi membuat tenar.
+  let r = F.buatAwal(33333);
+  r.menit = F.menitTutup(r) - 1;
+  r.pesanan = [];
+  r.realityShow = { hari: F.hari(r.menit), rating: 90 };
+  while (!r.laporanTerakhir) r = F.menitBerikut(r);
+  const tenar = r.tenar > 0 && r.laporanTerakhir.reality?.rating === 90;
+  // Orbit: butuh tamat, hanya roket.
+  let o = F.buatAwal(44444);
+  o.selesai = 999999;
+  o.uang = 50_000_000_000;
+  const tolakOrbit = F.aksiBukaKota(o, 'orbit').state === o;
+  o.tamat = true;
+  o = F.aksiBukaKota(o, 'orbit').state;
+  o = F.aksiBeliCabang(o, 'orbit-pusat').state;
+  const roket = F.modaTersedia(o, 'orbit', 'asri').join() === 'roket' && F.modaTerbaik(o, 'asri', 'orbit') === 'roket';
+  o = F.aksiPindahCabang(o, 0).state;
+  const terbang = o.perjalanan?.moda === 'roket' && F.infoLokasi('orbit-pusat').nama === 'Modul inti';
+  cek('bos, hantu, reality show, orbit', muncul && kalah && manajer && hantu && kedip && tenar && tolakOrbit && roket && terbang,
+    { muncul, kalah, manajer, hantu, kedip, tenar, tolakOrbit, roket, terbang });
 }

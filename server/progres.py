@@ -47,9 +47,9 @@ HARGA_LAHAN = {
     "alun": 60_000_000,
 }
 # Kota mewah memakai tata letak lahan yang sama dengan harga berlipat, sama seperti LOKASI di simulasi.ts.
-for _kota, _faktor in (("permata", 2), ("mahkota", 3.5)):
+for _kota, _faktor in (("permata", 2), ("mahkota", 3.5), ("orbit", 6)):
     for _id, _harga in list(HARGA_LAHAN.items()):
-        if "-" in _id and _id.split("-")[0] in ("permata", "mahkota"):
+        if "-" in _id and _id.split("-")[0] in ("permata", "mahkota", "orbit"):
             continue
         HARGA_LAHAN[f"{_kota}-{_id}"] = int(math.floor(max(_harga, 10_000_000) * _faktor * 3 / 1_000_000 + 0.5)) * 1_000_000
 HARGA_MESIN = {"cuci": 1_800_000, "kering": 1_500_000, "setrika": 900_000}
