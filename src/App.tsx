@@ -2263,15 +2263,6 @@ export default function App() {
       </header>
 
       <div className="tombol-samping">
-        {(() => {
-          const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length + chatBelumDibaca(sim);
-          return (
-            <button className="tombol-bulat tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); tutupSemuaMenu(); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg>
-              {baru > 0 && <span className="lencana-notif">{baru > 9 ? '9+' : baru}</span>}
-            </button>
-          );
-        })()}
         {!modeKota && (
           <button className={`tombol-bulat${kendali ? ' aktif' : ''}`} onClick={() => { suara.aksi('tab'); setKendali((x) => !x); }} aria-pressed={kendali} aria-label="Main langsung sebagai pemilik" title="Main langsung: gerakkan pemilik (WASD/joystick, spasi untuk aksi)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5" /><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.5h.01" /></svg>
@@ -3009,30 +3000,43 @@ export default function App() {
             </div>
           );
         })()}
-      <nav className="dok-ikon" aria-label="Menu permainan">
-        <button
-          className={`tombol-kota${modeKota ? ' aktif' : ''}`}
-          onClick={() => bukaKota(!modeKota)}
-          aria-label={modeKota ? 'Kembali ke laundry' : 'Peta kota'}
-          aria-pressed={modeKota}
-          title={modeKota ? 'Kembali ke laundry' : 'Peta kota'}
-        >
-          <IkonUI nama={modeKota ? 'masuk' : 'peta'} />
-        </button>
-        <span className="pemisah-dok" aria-hidden="true" />
-        {(['antrean', 'mesin', 'toko', 'bisnis', 'keuangan', 'laporan'] as Tab[]).map((id) => {
-          const lencana = id === 'antrean' ? tawaran.length + siap.filter((p) => !p.diantar || sim.stafAntar === 0).length + sim.komplain.length
-            : id === 'mesin' ? sim.mesin.filter((m) => m.rusak).length
-              : id === 'keuangan' ? sim.tawaranInvestor.length
-                : id === 'bisnis' ? sim.tawaranKontrak.length + sim.tawaranWaralaba.length + (misiAktif(sim)?.cek(sim) ? 1 : 0) : 0;
+      {(() => {
+        const lencanaMenu = (id: Tab) => id === 'antrean' ? tawaran.length + siap.filter((p) => !p.diantar || sim.stafAntar === 0).length + sim.komplain.length
+          : id === 'mesin' ? sim.mesin.filter((m) => m.rusak).length
+            : id === 'keuangan' ? sim.tawaranInvestor.length
+              : id === 'bisnis' ? sim.tawaranKontrak.length + sim.tawaranWaralaba.length + (misiAktif(sim)?.cek(sim) ? 1 : 0) : 0;
+        const tombolMenu = (id: Tab) => {
+          const lencana = lencanaMenu(id);
+          const aktif = tab === id || tabKiri === id;
           return (
-            <button key={id} className={tab === id || tabKiri === id ? 'aktif' : ''} onClick={() => bukaMenu(id)} aria-label={NAMA_MENU[id]} aria-pressed={tab === id || tabKiri === id} title={NAMA_MENU[id]}>
-              <IkonUI nama={id} />
+            <button key={id} className={`tombol-rel warna-${id}${aktif ? ' aktif' : ''}`} onClick={() => bukaMenu(id)} aria-label={NAMA_MENU[id]} aria-pressed={aktif} title={NAMA_MENU[id]}>
+              <span className="ikon-rel"><IkonUI nama={id} /></span>
+              <span className="label-rel">{NAMA_MENU[id]}</span>
               {lencana > 0 && <span className={`lencana-ikon${id === 'mesin' || (id === 'antrean' && sim.komplain.length > 0) ? ' bahaya' : ''}`}>{lencana}</span>}
             </button>
           );
-        })}
-      </nav>
+        };
+        const baru = sim.investasi.berita.filter((b) => b.hari > beritaDibaca).length + chatBelumDibaca(sim);
+        return (
+          <>
+            <nav className="rel rel-kiri" aria-label="Menu kerja">
+              <button className={`tombol-rel warna-peta${modeKota ? ' aktif' : ''}`} onClick={() => bukaKota(!modeKota)} aria-label={modeKota ? 'Kembali ke laundry' : 'Peta kota'} aria-pressed={modeKota} title={modeKota ? 'Kembali ke laundry' : 'Peta kota'}>
+                <span className="ikon-rel"><IkonUI nama={modeKota ? 'masuk' : 'peta'} /></span>
+                <span className="label-rel">{modeKota ? 'Toko' : 'Peta'}</span>
+              </button>
+              {(['antrean', 'mesin', 'toko'] as Tab[]).map(tombolMenu)}
+            </nav>
+            <nav className="rel rel-kanan" aria-label="Menu usaha">
+              {(['bisnis', 'keuangan', 'laporan'] as Tab[]).map(tombolMenu)}
+              <button className="tombol-rel warna-ponsel tombol-telepon" onClick={() => { suara.aksi('tab'); setNotifTerbuka(false); tutupSemuaMenu(); setTeleponTerbuka(true); }} aria-label={baru > 0 ? `Ponsel, ${baru} berita baru` : 'Ponsel'} title="Ponsel">
+                <span className="ikon-rel"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 5.5h3M11 18.5h2" /></svg></span>
+                <span className="label-rel">Ponsel</span>
+                {baru > 0 && <span className="lencana-ikon">{baru > 9 ? '9+' : baru}</span>}
+              </button>
+            </nav>
+          </>
+        );
+      })()}
     </div>
   );
 }
